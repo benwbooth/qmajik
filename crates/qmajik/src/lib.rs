@@ -17,6 +17,7 @@
 
 pub mod actorsys;
 pub mod backend;
+pub mod campaign;
 mod catalog_symbols;
 pub mod catalogs;
 pub mod cellrm;

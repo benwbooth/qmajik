@@ -1937,11 +1937,11 @@ pub fn parley_with_monster(
     let actor_temperament = game.actors.get(actor).disposition.temperament();
     let hero_temperament = game.actors.get(hero).disposition.temperament();
     let target_temperament = game.actors.get(target).disposition.temperament();
-    if (actor_temperament == ActorTemperament::Timid as u8
+    if (actor_temperament == ActorTemperament::LawfulGood as u8
         && hero_temperament > PARLEY_HERO_HIGH_LIMIT)
-        || (actor_temperament == ActorTemperament::Wary as u8
+        || (actor_temperament == ActorTemperament::LawfulEvil as u8
             && hero_temperament < PARLEY_HERO_LOW_LIMIT)
-        || target_temperament == ActorTemperament::AlwaysHuntsTwo as u8
+        || target_temperament == ActorTemperament::ChaoticEvil as u8
     {
         services.write_message_line("the monster sneers at you and attacks!");
         return false;
@@ -2388,6 +2388,10 @@ pub fn parley_with_monster(
                 let Some(selected) = services.choose_inventory_item(game, actor, false) else {
                     continue;
                 };
+                if game.items.get(selected).is_campaign_artifact() {
+                    services.write_message_line("the Touchstone is not for sale");
+                    continue;
+                }
                 let value = sell_price_basis(game, actor, selected);
                 let payment = value / PARLEY_SELL_PRICE_DIVISOR + 1;
                 services.write_message_line(&format!("I will pay {payment}. Sell? (y/n)"));

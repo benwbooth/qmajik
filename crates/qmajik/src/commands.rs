@@ -1254,13 +1254,17 @@ pub fn bash_direction(
         services.write_message_line("you bash with your shield!");
         let damage = services.random_below(8);
         let _ = intercept_damage_with_shield(state, game, services, actor, damage);
-        game.items.get_mut(selected).quality =
-            game.items.get(selected).quality.wrapping_sub(damage as u8);
+        if !game.items.get(selected).is_campaign_artifact() {
+            game.items.get_mut(selected).quality =
+                game.items.get(selected).quality.wrapping_sub(damage as u8);
+        }
     } else {
         services.write_message_line("you bash it!");
         let damage = services.random_below(4);
-        game.items.get_mut(selected).quality =
-            game.items.get(selected).quality.wrapping_sub(damage as u8);
+        if !game.items.get(selected).is_campaign_artifact() {
+            game.items.get_mut(selected).quality =
+                game.items.get(selected).quality.wrapping_sub(damage as u8);
+        }
         if services.random_below(PHYSICAL_MISHAP_ROLL_FACES) < BASH_OBJECT_RECOIL_LIMIT {
             apply_bash_recoil(state, game, services, actor);
         }
@@ -1402,7 +1406,9 @@ pub fn kick_direction(
         }
     }
     let damage = services.random_below(4);
-    game.items.get_mut(item).quality = game.items.get(item).quality.wrapping_sub(damage as u8);
+    if !game.items.get(item).is_campaign_artifact() {
+        game.items.get_mut(item).quality = game.items.get(item).quality.wrapping_sub(damage as u8);
+    }
     // Preserve the same unsigned-byte comparison as the recovered C.
     if GameInt::from(game.items.get(item).quality) < 0 {
         services.play_sound_effect(SoundEffect::CrackleDescending);
@@ -2344,7 +2350,8 @@ pub fn resolve_item_impact(
         EffectTagId::ItemImpact.id(),
         actor,
     );
-    let impact_protected = item_snapshot.flags.0 == ItemFlags::IMPACT_PROTECTED;
+    let impact_protected = item_snapshot.flags.0 == ItemFlags::IMPACT_PROTECTED
+        || item_snapshot.is_campaign_artifact();
     let shatters = !impact_protected
         && services.random_below(PHYSICAL_MISHAP_ROLL_FACES) < IMPACT_SHATTER_LIMIT
         && game
@@ -2473,12 +2480,15 @@ pub fn intercept_damage_with_shield(
         let owner = WorldGameServices::describe_actor(services, game, actor);
         format!("the {owner}'s shield ")
     };
+    let campaign_artifact = game.items.get(shield).is_campaign_artifact();
     let action = if services.random_below(PERCENT_ROLL_FACES)
         < block_skill * SHIELD_BLOCK_SKILL_MULTIPLIER
     {
         let wear = amount / SHIELD_DURABILITY_DIVISOR;
-        game.items.get_mut(shield).quality =
-            game.items.get(shield).quality.wrapping_sub(wear as u8);
+        if !campaign_artifact {
+            game.items.get_mut(shield).quality =
+                game.items.get(shield).quality.wrapping_sub(wear as u8);
+        }
         amount = 1;
         "blocks "
     } else {
@@ -2487,11 +2497,13 @@ pub fn intercept_damage_with_shield(
         } else {
             0
         };
-        game.items.get_mut(shield).quality = game
-            .items
-            .get(shield)
-            .quality
-            .wrapping_sub((absorbed / SHIELD_DURABILITY_DIVISOR) as u8);
+        if !campaign_artifact {
+            game.items.get_mut(shield).quality = game
+                .items
+                .get(shield)
+                .quality
+                .wrapping_sub((absorbed / SHIELD_DURABILITY_DIVISOR) as u8);
+        }
         amount -= absorbed;
         if amount <= 0 {
             amount = 1;
@@ -2499,7 +2511,7 @@ pub fn intercept_damage_with_shield(
         "deflects "
     };
     services.write_message_line(&format!("{prefix}{action}the blow!"));
-    if game.items.get(shield).quality == 0 {
+    if !campaign_artifact && game.items.get(shield).quality == 0 {
         if game.hero == Some(actor) {
             services.write_message_line("your shield is broken!");
         }

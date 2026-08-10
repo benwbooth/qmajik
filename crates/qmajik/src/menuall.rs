@@ -5,6 +5,7 @@
 //! menu targets and arena identities instead of the recovered global union
 //! buffer and pointer casts.
 
+use crate::campaign::fastener_capacity;
 use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::cellrm::{
     add_actor_to_cell, add_object_chain_to_cell, cell_accepts_object, cell_transmits_sight,
@@ -1053,12 +1054,15 @@ pub fn select_pin_anchor_slot(
     let equipment = game.actors.get(actor).equipment.clone()?;
     clear_screen_entries(state);
     for (index, item) in equipment.items.into_iter().enumerate() {
-        if game
-            .menu_catalog
-            .equipment_slot_at(index)
-            .is_some_and(|definition| definition.accepts_fasteners)
-        {
-            if let Some(item) = item {
+        if let Some(item) = item {
+            let is_touchstone_slot = index == EquipmentSlot::ShieldArm.index()
+                && game.items.get(item).quest_role == crate::model::QuestItemRole::Touchstone;
+            if is_touchstone_slot
+                || game
+                    .menu_catalog
+                    .equipment_slot_at(index)
+                    .is_some_and(|definition| definition.accepts_fasteners)
+            {
                 let caption = game
                     .menu_catalog
                     .equipment_slot_at(index)
@@ -2001,7 +2005,8 @@ pub fn wear_item(
             };
             tail = next;
         }
-        if chain_length > 7 {
+        let capacity = fastener_capacity(game.items.get(anchor).quest_role);
+        if chain_length > capacity {
             services.write_message_line("no room for more pins!");
             return false;
         }
@@ -2065,7 +2070,21 @@ pub fn wear_item(
     services.walk_mutating_item_effects(game, selected, EffectTagId::OnWear.id());
     let pace = services.pace_after_effects(game, actor);
     game.actors.get_mut(actor).stored_moves += pace;
-    services.check_gem_win_condition(game, actor, selected);
+    // A newly fastened sapphire is the tail; the victory predicate begins at
+    // its Touchstone anchor. Ordinary worn items remain their own candidate.
+    let victory_candidate = if descriptor
+        .flags
+        .contains(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED)
+    {
+        let mut anchor = selected;
+        while let Some(previous) = game.items.get(anchor).previous {
+            anchor = previous;
+        }
+        anchor
+    } else {
+        selected
+    };
+    services.check_gem_win_condition(game, actor, victory_candidate);
     true
 }
 

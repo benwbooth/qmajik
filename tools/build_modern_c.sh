@@ -72,6 +72,12 @@ for source_file in "$repo_root"/recomp/source/*.c; do
     objects+=("$object_file")
 done
 
+runtime_state_object="$object_root/qmajik_runtime_state.o"
+"${source_common[@]}" -w -c \
+    "$repo_root/recomp/modern/qmajik_runtime_state.c" \
+    -o "$runtime_state_object"
+objects+=("$runtime_state_object")
+
 host_object="$object_root/qmajik_modern.o"
 "${host_common[@]}" -w -c "$repo_root/recomp/modern/qmajik_modern.c" \
     -o "$host_object"

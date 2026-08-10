@@ -9,6 +9,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use crate::campaign::{depth_contains_sapphire, STARTING_DUNGEON_LEVEL};
 use crate::catalog_symbols::{EffectKindId, EffectTagId};
 use crate::cellrm::{cell_accepts_object, cell_transmits_sight};
 use crate::display::DosColour;
@@ -18,9 +19,9 @@ use crate::mapall::{
 };
 use crate::model::{
     ActionDefinitionFlags, Actor, ActorAttribute, ActorModes, ActorStateFlags, ActorTemperament,
-    Calendar, Direction, EffectFlags, EffectKind, EffectRecord, EffectTag, EventCallback,
-    EventRecord, GameClock, GameInt, GameState, GameWord, Id, Item, ItemDescriptorFlags, ItemFlags,
-    MapGrid, Position, TerrainKind, Viewport,
+    Calendar, CampaignStatus, Direction, EffectFlags, EffectKind, EffectRecord, EffectTag,
+    EventCallback, EventRecord, GameClock, GameInt, GameState, GameWord, Id, Item,
+    ItemDescriptorFlags, ItemFlags, MapGrid, Position, TerrainFixtureKind, TerrainKind, Viewport,
 };
 use crate::platform::{GameKey, KeyCode, KeyInput, MessageSink, RandomSource};
 use crate::poolmem::{allocate_pool_record, free_record_chain, PoolState};
@@ -38,12 +39,12 @@ pub const VIEW_COLUMNS: GameInt = 16;
 const MAXIMUM_VIEW_TOP: GameInt = 76;
 const MAXIMUM_VIEW_LEFT: GameInt = 34;
 const INITIAL_SCROLL_MARGIN: GameInt = 4;
-const INITIAL_DUNGEON_LEVEL: GameInt = 75;
 const INITIAL_WORLD_EVENT_DELAY: GameInt = 5_000;
 const STARTUP_DELAY_MILLISECONDS: u32 = 1;
 
 const REGENERATION_ROLL_FACES: GameInt = 10;
 const REGENERATION_ROLL_UNDER: GameInt = 2;
+const HERO_REGENERATION_ROLL_UNDER: GameInt = 3;
 const REGENERATION_STAT_DIVISOR: GameInt = 6;
 
 const DIRECTION_RETRY_LIMIT: usize = 16;
@@ -228,6 +229,33 @@ pub enum GameExit {
     HostRequested,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Direction and fixture identities involved in one dungeon-level transition.
+enum StairTravel {
+    /// Move toward the surface through an upstairs fixture.
+    Up,
+    /// Move deeper through a downstairs fixture.
+    Down,
+}
+
+impl StairTravel {
+    /// Fixture required beneath the hero before travel may begin.
+    const fn departure_fixture(self) -> TerrainFixtureKind {
+        match self {
+            Self::Up => TerrainFixtureKind::Upstairs,
+            Self::Down => TerrainFixtureKind::Downstairs,
+        }
+    }
+
+    /// Opposite fixture beside which the party arrives on the new level.
+    const fn arrival_fixture(self) -> TerrainFixtureKind {
+        match self {
+            Self::Up => TerrainFixtureKind::Downstairs,
+            Self::Down => TerrainFixtureKind::Upstairs,
+        }
+    }
+}
+
 /// Cross-unit calls and host presentation used by the recovered entry unit.
 /// Integer handler selectors remain data; the final composition dispatches
 /// them to the matching translated Rust function.
@@ -258,6 +286,8 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
     fn refresh_creature_panel(&mut self, game: &GameState, actor: Id<Actor>);
     /// Generate terrain and populate records for the current dungeon level.
     fn generate_level_map(&mut self, state: &mut MapState, game: &mut GameState);
+    /// Detach the hero and companions before the old level is razed.
+    fn prepare_party_for_level_transition(&mut self, game: &mut GameState, hero: Id<Actor>);
     /// Place the player and companions at a valid level-entry position.
     fn replant_party(&mut self, game: &mut GameState, offset: Position);
     /// Refresh actor view edges.
@@ -345,6 +375,8 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
     fn render_continue_prompt(&mut self, prompt: &str);
     /// Shut down cleanly after a normal game exit.
     fn terminate_game(&mut self, game: &GameState) -> !;
+    /// Present the completed-campaign epilogue and shut down successfully.
+    fn show_victory_ending(&mut self, game: &GameState) -> !;
     /// Report recovered pool exhaustion and terminate safely.
     fn out_of_memory(&mut self, message: &str) -> !;
     /// Abort after detecting an impossible scheduler/event invariant.
@@ -359,7 +391,7 @@ fn initialized_game_state() -> GameState {
             columns: VIEW_COLUMNS as u8,
             ..Viewport::default()
         },
-        dungeon_level: INITIAL_DUNGEON_LEVEL,
+        dungeon_level: STARTING_DUNGEON_LEVEL,
         calendar: Calendar {
             ticks: 10,
             hour: 23,
@@ -380,7 +412,8 @@ fn initialized_game_state() -> GameState {
 /// tables, and the kind name slots; clears every pool counter and list
 /// head; brings up graphics and the title; then builds level 75 and
 /// spins the game loop -- events due this tick, the phase turns, the
-/// calendar.
+/// calendar. The native full campaign begins at depth one; the DOS source and
+/// its checksum-exact level-75 bootstrap remain unchanged.
 /// C: `gameinit.c::main`.
 // @c-function main
 pub fn main(state: &mut GameInitState, services: &mut impl GameInitServices) -> GameExit {
@@ -413,6 +446,9 @@ pub fn main(state: &mut GameInitState, services: &mut impl GameInitServices) -> 
         let clock = game.game_clock;
         dispatch_deferred_events(state, &mut game, services, clock);
         run_phase_turns(state, &mut game, services, clock);
+        if game.campaign_status == CampaignStatus::Victorious {
+            services.show_victory_ending(&game);
+        }
         game.game_clock = game.game_clock.wrapping_add(1);
         services.advance_calendar_clock(&mut game);
     }
@@ -427,17 +463,38 @@ pub fn initialize_level(
     game: &mut GameState,
     services: &mut impl GameInitServices,
 ) {
+    initialize_level_at_fixture(state, game, services, None);
+}
+
+/// Generate a level and, when travelling by stairs, land beside the matching
+/// return staircase instead of at an unrelated random floor cell.
+fn initialize_level_at_fixture(
+    state: &mut GameInitState,
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    arrival_fixture: Option<TerrainFixtureKind>,
+) {
     services.clear_screen();
     services.draw_dungeon_level_heading(game);
     let hero = game.hero.expect("new-game setup creates the hero");
     services.refresh_creature_panel(game, hero);
     let saved_display_updates = game.map_showing;
     game.map_showing = false;
+    clear_level_events(state, game);
     clear_terrain_grid(game);
     services.generate_level_map(&mut state.map, game);
-    services.replant_party(game, Position::default());
+    let entry = arrival_fixture
+        .and_then(|fixture| find_fixture_position(game, fixture))
+        .unwrap_or_default();
+    services.replant_party(game, entry);
     services.draw_dungeon_level_heading(game);
-    services.write_message_line("you are deep in the dungeon");
+    if depth_contains_sapphire(game.dungeon_level) {
+        services.write_message_line("a sapphire hums somewhere on this level");
+    } else if game.dungeon_level == STARTING_DUNGEON_LEVEL {
+        services.write_message_line("your quest begins at the dungeon entrance");
+    } else {
+        services.write_message_line("you enter another dungeon level");
+    }
 
     game.viewport.top =
         clamp_view_top(GameInt::from(game.actors.get(hero).position.row) - LEVEL_VIEW_ROW_MARGIN)
@@ -449,6 +506,103 @@ pub fn initialize_level(
     crate::deitysys::ensure_level_events(game);
     services.refresh_actor_view_edges(game, hero);
     game.map_showing = saved_display_updates;
+}
+
+/// Remove recurring callbacks whose delay is derived from dungeon depth.
+///
+/// Stair travel must replace these records before `ensure_level_events`
+/// computes the destination level's schedule; otherwise the first floor's
+/// period would silently survive for the entire campaign.
+fn clear_level_events(state: &mut GameInitState, game: &mut GameState) {
+    let level_events: Vec<_> = game
+        .event_queue
+        .iter()
+        .copied()
+        .filter(|event| {
+            matches!(
+                game.event_records.get(*event).callback,
+                EventCallback::LevelPeriodic | EventCallback::LevelDeep
+            )
+        })
+        .collect();
+    for event in level_events {
+        recycle_event(state, game, event);
+    }
+}
+
+/// Locate the first fixture of `kind` in row-major map order.
+fn find_fixture_position(game: &GameState, kind: TerrainFixtureKind) -> Option<Position> {
+    for row in 0..MAP_ROWS as u8 {
+        for column in 0..MAP_COLUMNS as u8 {
+            let position = Position::new(row, column);
+            let mut item = game.map.cell(position).floor_items;
+            while let Some(item_id) = item {
+                let record = game.items.get(item_id);
+                if record.item_class == crate::model::ItemClass::TerrainAndFixtures as u8
+                    && record.kind == kind as u8
+                {
+                    return Some(position);
+                }
+                item = record.next;
+            }
+        }
+    }
+    None
+}
+
+/// Use the staircase beneath the hero and rebuild the adjacent dungeon level.
+///
+/// The party is collected and detached before map generation because the
+/// recovered razing pass frees every actor still linked into the old map.
+fn travel_by_stairs(
+    state: &mut GameInitState,
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    hero: Id<Actor>,
+    travel: StairTravel,
+) -> bool {
+    let position = game.actors.get(hero).position;
+    if find_fixture_position_at(game, position, travel.departure_fixture()).is_none() {
+        let direction = match travel {
+            StairTravel::Up => "upstairs",
+            StairTravel::Down => "downstairs",
+        };
+        services.write_message_line(&format!("there are no {direction} here"));
+        return false;
+    }
+    if travel == StairTravel::Up && game.dungeon_level == STARTING_DUNGEON_LEVEL {
+        services.write_message_line("the dungeon entrance is already above you");
+        return false;
+    }
+
+    let pace = services.pace_after_effects(game, hero);
+    game.actors.get_mut(hero).stored_moves = game.actors.get(hero).stored_moves.wrapping_add(pace);
+    services.prepare_party_for_level_transition(game, hero);
+    match travel {
+        StairTravel::Up => game.dungeon_level -= 1,
+        StairTravel::Down => game.dungeon_level += 1,
+    }
+    initialize_level_at_fixture(state, game, services, Some(travel.arrival_fixture()));
+    true
+}
+
+/// Return the matching fixture under one exact map position.
+fn find_fixture_position_at(
+    game: &GameState,
+    position: Position,
+    kind: TerrainFixtureKind,
+) -> Option<Id<Item>> {
+    let mut item = game.map.cell(position).floor_items;
+    while let Some(item_id) = item {
+        let record = game.items.get(item_id);
+        if record.item_class == crate::model::ItemClass::TerrainAndFixtures as u8
+            && record.kind == kind as u8
+        {
+            return Some(item_id);
+        }
+        item = record.next;
+    }
+    None
 }
 
 /// The out-of-memory bailout (MAJIK+0x04716, catalog 17 OUT_OF_MEMORY):
@@ -499,7 +653,12 @@ pub fn run_phase_turns(
         let mut player_result = 0;
         game.focus_actor = Some(actor_id);
 
-        if services.random_below(REGENERATION_ROLL_FACES) < REGENERATION_ROLL_UNDER {
+        let regeneration_threshold = if game.hero == Some(actor_id) {
+            HERO_REGENERATION_ROLL_UNDER
+        } else {
+            REGENERATION_ROLL_UNDER
+        };
+        if services.random_below(REGENERATION_ROLL_FACES) < regeneration_threshold {
             let recovered = GameInt::from(
                 game.actors.get(actor_id).stats.base_stats[ActorAttribute::Constitution.index()],
             ) / REGENERATION_STAT_DIVISOR
@@ -513,7 +672,7 @@ pub fn run_phase_turns(
                 services.draw_hit_points(game, actor_id);
             }
         }
-        if services.random_below(REGENERATION_ROLL_FACES) < REGENERATION_ROLL_UNDER {
+        if services.random_below(REGENERATION_ROLL_FACES) < regeneration_threshold {
             let recovered = GameInt::from(
                 game.actors.get(actor_id).stats.base_stats[ActorAttribute::Intelligence.index()],
             ) / REGENERATION_STAT_DIVISOR
@@ -800,21 +959,21 @@ pub fn update_actor_awareness(
     let always_hunts = matches!(
         temperament_kind,
         Some(
-            ActorTemperament::AlwaysHuntsOne
-                | ActorTemperament::AlwaysHuntsTwo
-                | ActorTemperament::AlwaysHuntsThree
-                | ActorTemperament::AlwaysHuntsFour
+            ActorTemperament::NeutralEvil
+                | ActorTemperament::ChaoticEvil
+                | ActorTemperament::TrueNeutral
+                | ActorTemperament::ChaoticNeutral
         )
     );
     if !always_hunts {
-        let timid_rejects = temperament_kind != Some(ActorTemperament::Timid)
+        let lawful_good_rejects = temperament_kind != Some(ActorTemperament::LawfulGood)
             || game.actors.get(hero).disposition.temperament() <= TIMID_HERO_LIMIT;
-        let wary_rejects = temperament_kind != Some(ActorTemperament::Wary)
+        let lawful_evil_rejects = temperament_kind != Some(ActorTemperament::LawfulEvil)
             || game.actors.get(hero).disposition.temperament() >= WARY_HERO_MINIMUM;
-        if timid_rejects && wary_rejects {
+        if lawful_good_rejects && lawful_evil_rejects {
             if matches!(
                 temperament_kind,
-                Some(ActorTemperament::Reconsiders | ActorTemperament::AlwaysHuntsFour)
+                Some(ActorTemperament::ChaoticGood | ActorTemperament::ChaoticNeutral)
             ) {
                 if services.random_below(RECONSIDER_ROLL_FACES) < RECONSIDER_ROLL_UNDER {
                     return false;
@@ -1583,8 +1742,10 @@ pub fn player_input_loop(
             services.update_actor_rest(game, actor);
             interacted = key == GameKey::Period.code();
             turn_spent = true;
-        } else if matches!(key as u8, b'<' | b'>') {
-            services.write_message_line("these stairs are broken!");
+        } else if key as u8 == b'<' {
+            turn_spent = travel_by_stairs(state, game, services, actor, StairTravel::Up);
+        } else if key as u8 == b'>' {
+            turn_spent = travel_by_stairs(state, game, services, actor, StairTravel::Down);
         } else if key == GameKey::Insert.code() {
             let position = game.actors.get(actor).position;
             game.viewport.top =
@@ -2152,6 +2313,7 @@ mod tests {
         fn draw_dungeon_level_heading(&mut self, _game: &GameState) {}
         fn refresh_creature_panel(&mut self, _game: &GameState, _actor: Id<Actor>) {}
         fn generate_level_map(&mut self, _state: &mut MapState, _game: &mut GameState) {}
+        fn prepare_party_for_level_transition(&mut self, _game: &mut GameState, _hero: Id<Actor>) {}
         fn replant_party(&mut self, _game: &mut GameState, _offset: Position) {}
         fn refresh_actor_view_edges(&mut self, _game: &mut GameState, _actor: Id<Actor>) {}
         fn draw_hit_points(&mut self, _game: &GameState, _actor: Id<Actor>) {}
@@ -2243,6 +2405,9 @@ mod tests {
         fn terminate_game(&mut self, _game: &GameState) -> ! {
             panic!("terminated")
         }
+        fn show_victory_ending(&mut self, _game: &GameState) -> ! {
+            panic!("victory")
+        }
         fn out_of_memory(&mut self, message: &str) -> ! {
             panic!("{message}")
         }
@@ -2261,6 +2426,82 @@ mod tests {
             },
             ..GameState::default()
         }
+    }
+
+    #[test]
+    fn native_campaign_starts_at_the_dungeon_entrance() {
+        let game = initialized_game_state();
+        assert_eq!(game.dungeon_level, STARTING_DUNGEON_LEVEL);
+        assert_eq!(game.campaign_status, CampaignStatus::Exploring);
+    }
+
+    #[test]
+    fn stair_lookup_uses_semantic_fixture_kind_and_exact_position() {
+        let mut game = map_game();
+        let stairs_position = Position::new(12, 7);
+        let stairs = game.items.insert(Item {
+            item_class: crate::model::ItemClass::TerrainAndFixtures as u8,
+            kind: TerrainFixtureKind::Downstairs as u8,
+            row: stairs_position.row,
+            column: stairs_position.column,
+            ..Item::default()
+        });
+        game.map.cell_mut(stairs_position).floor_items = Some(stairs);
+
+        assert_eq!(
+            find_fixture_position(&game, TerrainFixtureKind::Downstairs),
+            Some(stairs_position)
+        );
+        assert_eq!(
+            find_fixture_position_at(&game, stairs_position, TerrainFixtureKind::Downstairs),
+            Some(stairs)
+        );
+        assert_eq!(
+            find_fixture_position_at(&game, stairs_position, TerrainFixtureKind::Upstairs),
+            None
+        );
+    }
+
+    #[test]
+    fn downstairs_transition_advances_the_campaign_depth() {
+        let mut state = GameInitState::default();
+        let mut game = map_game();
+        let stairs_position = Position::new(12, 7);
+        let hero = game.actors.insert(Actor {
+            position: stairs_position,
+            ..Actor::default()
+        });
+        game.hero = Some(hero);
+        game.focus_actor = Some(hero);
+        game.dungeon_level = STARTING_DUNGEON_LEVEL;
+        game.map.cell_mut(stairs_position).actor = Some(hero);
+        let stairs = game.items.insert(Item {
+            item_class: crate::model::ItemClass::TerrainAndFixtures as u8,
+            kind: TerrainFixtureKind::Downstairs as u8,
+            row: stairs_position.row,
+            column: stairs_position.column,
+            ..Item::default()
+        });
+        game.map.cell_mut(stairs_position).floor_items = Some(stairs);
+        let mut services = Services::default();
+
+        assert!(travel_by_stairs(
+            &mut state,
+            &mut game,
+            &mut services,
+            hero,
+            StairTravel::Down,
+        ));
+        assert_eq!(game.dungeon_level, STARTING_DUNGEON_LEVEL + 1);
+        assert_eq!(game.event_queue.len(), 1);
+        assert_eq!(
+            game.event_records.get(game.event_queue[0]).callback,
+            EventCallback::LevelPeriodic
+        );
+        assert!(services
+            .messages
+            .iter()
+            .any(|message| message.contains("sapphire hums")));
     }
 
     #[test]

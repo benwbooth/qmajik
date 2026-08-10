@@ -4,19 +4,19 @@
 //! serialized tables, list-table indices, and raw pointers with semantic Rust
 //! records. Calls owned by other C units are explicit in [`WorldGameServices`].
 
+use crate::campaign::REQUIRED_SAPPHIRE_COUNT;
 use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::model::{
-    action_record_kind, Actor, ActorModes, ActorStateFlags, Arena, EffectHandler, EffectRecord,
-    EffectTag, GameInt, GameState, GameWord, GemVariant, GeneralItemKind, Id, Item, ItemCatalog,
-    ItemCategoryFlags, ItemClass, ItemDescriptorFlags, ItemFlags, ItemKindCapabilities,
-    ItemMaterial, ItemVariant, Position, RestrictedMagicKind, SpellTraditions, SpellbookVariant,
-    TerrainFixtureKind, TerrainGlyph, TerrainKind,
+    action_record_kind, Actor, ActorModes, ActorStateFlags, Arena, CampaignStatus, EffectHandler,
+    EffectRecord, EffectTag, GameInt, GameState, GameWord, GemVariant, GeneralItemKind, Id, Item,
+    ItemCatalog, ItemCategoryFlags, ItemClass, ItemDescriptorFlags, ItemFlags,
+    ItemKindCapabilities, ItemMaterial, ItemVariant, Position, QuestItemRole, RestrictedMagicKind,
+    SpellTraditions, SpellbookVariant, TerrainFixtureKind, TerrainGlyph, TerrainKind,
 };
 use crate::platform::{KeyInput, MessageSink, RandomSource};
 
 const RANDOM_TEXT_CHARACTER_BASE: u8 = b'@';
 const RANDOM_TEXT_CHARACTER_COUNT: GameInt = 58;
-const GEM_CHAIN_REQUIRED_FOLLOWERS: usize = 13;
 
 const ITEM_QUANTITY_LABEL_ROLL_FACES: GameInt = 60;
 const ITEM_QUANTITY_LABEL_THRESHOLD: GameInt = 21;
@@ -129,8 +129,8 @@ pub trait WorldGameServices: RandomSource + MessageSink + KeyInput {
 /// Gem victory messages.
 pub const GEM_VICTORY_MESSAGES: [&str; 3] = [
     "you have collected all the gems!",
-    "you are a winner!!!",
-    "please retire this character",
+    "the Touchstone blazes with Majik!",
+    "the dungeon's curse is broken!",
 ];
 
 /// The item factory's byte clear (image 0xD5D1; catalog 17).
@@ -492,7 +492,15 @@ pub fn manufacture_item(
             let power = if item_level < FACTORY_BONUS_MINIMUM_LEVEL {
                 0
             } else {
-                services.random_below(item_level / FACTORY_POWER_LEVEL_DIVISOR)
+                let range = item_level / FACTORY_POWER_LEVEL_DIVISOR;
+                // The historical depth-75 scenario never exposed the zero
+                // quotient at ranks 3. A full campaign does, so that shallow
+                // bonus is zero instead of asking the RNG for d0.
+                if range != 0 {
+                    services.random_below(range)
+                } else {
+                    0
+                }
             };
             attach_item_effect(
                 game,
@@ -696,7 +704,6 @@ pub fn map_cell_glyph(
         }
         return magnitude as u16;
     }
-
     if let Some(actor) = cell.actor {
         let actor_record = game.actors.get(actor);
         let mut glyph = if !actor_record.state_flags.contains(ActorStateFlags::HIDDEN)
@@ -779,6 +786,9 @@ pub fn format_item_display_name(
     item: Id<Item>,
 ) -> String {
     let item_snapshot = game.items.get(item).clone();
+    if item_snapshot.quest_role == QuestItemRole::Touchstone {
+        return " Touchstone".to_owned();
+    }
     let mut display_name = String::new();
     let mut plural = false;
 
@@ -1503,37 +1513,32 @@ pub fn apply_material_reaction(
     amount.wrapping_mul(2)
 }
 
-/// Judge whether the worn item wins the game: the item itself must be
-/// the shield-kind anchor at
-/// variant seven, and exactly thirteen items of the second special kind
-/// (the gem kind, again variant seven) must hang off its
-/// flags-linked chain. On success the three victory messages print.
+/// Judge whether the worn item wins the restored campaign: the item itself
+/// must be the Touchstone and thirteen Sapphire variants must hang from its
+/// flags-linked chain. On success the victory messages print and the main loop
+/// advances to the epilogue.
 /// C: `worldsys.c::check_gem_win_condition`.
 ///
 /// Validate the touchstone/gem chain and emit the original victory messages.
 // @c-function check_gem_win_condition
 pub fn check_gem_win_condition(
-    items: &Arena<Item>,
-    catalog: &ItemCatalog,
+    game: &mut GameState,
     item: Id<Item>,
     messages: &mut impl MessageSink,
 ) -> bool {
-    if !is_gem_win_chain(items, catalog, item) {
+    if !is_gem_win_chain(game, item) {
         return false;
     }
     for message in GEM_VICTORY_MESSAGES {
         messages.write_message_line(message);
     }
+    game.campaign_status = CampaignStatus::Victorious;
     true
 }
 
-fn is_gem_win_chain(items: &Arena<Item>, catalog: &ItemCatalog, item: Id<Item>) -> bool {
-    let anchor = items.get(item);
-    if !catalog
-        .kind(anchor.item_class, anchor.kind)
-        .capabilities
-        .contains(ItemKindCapabilities::GEM_CHAIN_ANCHOR)
-        || anchor.variant != GemVariant::Sapphire as u8
+fn is_gem_win_chain(game: &GameState, item: Id<Item>) -> bool {
+    let anchor = game.items.get(item);
+    if anchor.quest_role != QuestItemRole::Touchstone
         || !anchor.flags.contains(crate::model::ItemFlags::CHAINED)
     {
         return false;
@@ -1542,8 +1547,9 @@ fn is_gem_win_chain(items: &Arena<Item>, catalog: &ItemCatalog, item: Id<Item>) 
     let mut cursor = anchor.next;
     let mut followers = 0;
     while let Some(item_id) = cursor {
-        let follower = items.get(item_id);
-        if !catalog
+        let follower = game.items.get(item_id);
+        if !game
+            .item_catalog
             .kind(follower.item_class, follower.kind)
             .capabilities
             .contains(ItemKindCapabilities::GEM_CHAIN_FOLLOWER)
@@ -1552,7 +1558,7 @@ fn is_gem_win_chain(items: &Arena<Item>, catalog: &ItemCatalog, item: Id<Item>) 
             return false;
         }
         followers += 1;
-        if followers == GEM_CHAIN_REQUIRED_FOLLOWERS {
+        if followers == REQUIRED_SAPPHIRE_COUNT {
             return true;
         }
         cursor = if follower.flags.contains(crate::model::ItemFlags::CHAINED) {
@@ -1818,7 +1824,7 @@ mod tests {
     }
 
     #[test]
-    fn thirteen_matching_followers_emit_the_original_win_messages() {
+    fn thirteen_matching_followers_complete_the_campaign() {
         let catalog = ItemCatalog {
             classes: test_item_classes(vec![vec![
                 ItemKind {
@@ -1833,21 +1839,24 @@ mod tests {
             ..Default::default()
         };
 
-        let mut items = Arena::default();
-        let anchor = items.insert(Item {
+        let mut game = GameState {
+            item_catalog: catalog,
+            ..GameState::default()
+        };
+        let anchor = game.items.insert(Item {
             item_class: 0,
             kind: 0,
-            variant: GemVariant::Sapphire as u8,
+            quest_role: QuestItemRole::Touchstone,
             flags: ItemFlags(ItemFlags::CHAINED),
             ..Item::default()
         });
         let mut previous = anchor;
-        for index in 0..GEM_CHAIN_REQUIRED_FOLLOWERS {
-            let follower = items.insert(Item {
+        for index in 0..REQUIRED_SAPPHIRE_COUNT {
+            let follower = game.items.insert(Item {
                 item_class: 0,
                 kind: 1,
                 variant: GemVariant::Sapphire as u8,
-                flags: ItemFlags(if index + 1 < GEM_CHAIN_REQUIRED_FOLLOWERS {
+                flags: ItemFlags(if index + 1 < REQUIRED_SAPPHIRE_COUNT {
                     ItemFlags::CHAINED
                 } else {
                     0
@@ -1855,18 +1864,14 @@ mod tests {
                 previous: Some(previous),
                 ..Item::default()
             });
-            items.get_mut(previous).next = Some(follower);
+            game.items.get_mut(previous).next = Some(follower);
             previous = follower;
         }
 
         let mut messages = Messages::default();
-        assert!(check_gem_win_condition(
-            &items,
-            &catalog,
-            anchor,
-            &mut messages
-        ));
+        assert!(check_gem_win_condition(&mut game, anchor, &mut messages));
         assert_eq!(messages.0, GEM_VICTORY_MESSAGES);
+        assert_eq!(game.campaign_status, CampaignStatus::Victorious);
     }
 
     #[test]
@@ -1881,29 +1886,28 @@ mod tests {
             ]]),
             ..Default::default()
         };
-        let mut items = Arena::default();
-        let anchor = items.insert(Item {
+        let mut game = GameState {
+            item_catalog: catalog,
+            ..GameState::default()
+        };
+        let anchor = game.items.insert(Item {
             item_class: 0,
             kind: 0,
-            variant: GemVariant::Sapphire as u8,
+            quest_role: QuestItemRole::Touchstone,
             flags: ItemFlags(ItemFlags::CHAINED),
             ..Default::default()
         });
-        let wrong = items.insert(Item {
+        let wrong = game.items.insert(Item {
             item_class: 0,
             kind: 1,
             variant: GemVariant::Sapphire as u8,
             ..Default::default()
         });
-        items.get_mut(anchor).next = Some(wrong);
+        game.items.get_mut(anchor).next = Some(wrong);
         let mut messages = Messages::default();
-        assert!(!check_gem_win_condition(
-            &items,
-            &catalog,
-            anchor,
-            &mut messages
-        ));
+        assert!(!check_gem_win_condition(&mut game, anchor, &mut messages));
         assert!(messages.0.is_empty());
+        assert_eq!(game.campaign_status, CampaignStatus::Exploring);
     }
 
     #[test]
@@ -2002,6 +2006,43 @@ mod tests {
             .effects
             .find_by_kind(record.effects, EffectKindId::Suffix.id())
             .is_some());
+    }
+
+    #[test]
+    fn shallow_item_power_bonus_never_requests_a_zero_sided_die() {
+        let mut game = GameState::default();
+        game.item_catalog.classes = test_item_classes(vec![vec![ItemKind {
+            variants: test_catalog_slice(vec![ItemVariant {
+                name: "shallow armour",
+                rank: 1,
+                grade: 1,
+                flags: ItemDescriptorFlags::HAS_ARMOUR_DICE,
+                ..ItemVariant::default()
+            }]),
+            random_variant_limit: 1,
+            ..ItemKind::default()
+        }]]);
+        // Quality d3, cursed-bonus trigger, and property-chain stop. The old
+        // level-75-only expression attempted d(level/4), which is d0 here.
+        let mut services = TestServices::with_random([1, 1, 20]);
+        let item = manufacture_item(
+            &mut game,
+            &mut services,
+            ItemManufactureRequest {
+                item_class: 0,
+                kind: Some(0),
+                variant: Some(0),
+                level: 3,
+                enchantment: None,
+                property_group: None,
+            },
+        )
+        .expect("rank-three armour remains manufacturable");
+        let power = game
+            .effects
+            .find_by_kind(game.items.get(item).effects, EffectKindId::PowerBonus.id())
+            .expect("the forced cursed roll attaches its zero shallow bonus");
+        assert_eq!(game.effects.get(power).magnitude, 0);
     }
 
     #[test]

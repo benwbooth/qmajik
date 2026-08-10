@@ -59,7 +59,7 @@ const LEVEL_SCALING_DIVISOR: u8 = 10;
 const DEFENCE_SCALING_DIVISOR: u16 = 4;
 const STAT_SCALING_DIVISOR: u8 = 5;
 const HERO_EXPERIENCE_PER_LEVEL: u32 = 250;
-const HERO_FIRST_POWER_LEVEL: u8 = 10;
+const HERO_LIGHTNING_RESISTANCE_LEVEL: u8 = 10;
 const HERO_SEE_HIDDEN_LEVEL: u8 = 16;
 const HERO_SECOND_POWER_LEVEL: u8 = 20;
 const HERO_THIRD_POWER_LEVEL: u8 = 25;
@@ -106,18 +106,23 @@ const DEATH_LOOT_MINIMUM: GameInt = 1;
 const CORPSE_ROLL: GameInt = 20;
 const CORPSE_THRESHOLD: GameInt = 8;
 
-const POPULATION_LEVEL_MULTIPLIER: GameInt = 2;
-const POPULATION_BASE_ACTORS: GameInt = 8;
-const POPULATION_NORMAL_LIMIT: GameInt = 30;
-const POPULATION_REDUCED_LIMIT: GameInt = 20;
-const POPULATION_HUNTING_THRESHOLD: GameInt = 11;
-const POPULATION_BAND_DEPTH_START: GameInt = 30;
+// Full-campaign population curve. The shareware scenario expected a level-20
+// hero and therefore opened with depth*2+8 creatures, half of them hunting.
+// A level-one campaign needs enough encounters to advance without surrounding
+// the player before retreat and equipment choices become meaningful.
+const POPULATION_LEVEL_MULTIPLIER: GameInt = 1;
+const POPULATION_BASE_ACTORS: GameInt = 5;
+const POPULATION_NORMAL_LIMIT: GameInt = 24;
+const POPULATION_REDUCED_LIMIT: GameInt = 16;
+const POPULATION_HUNTING_THRESHOLD: GameInt = 7;
+const POPULATION_GENERATION_LEVEL_DIVISOR: GameInt = 4;
+const POPULATION_BAND_DEPTH_START: GameInt = 18;
 const POPULATION_BAND_DEPTH_DIVISOR: GameInt = 2;
 const POPULATION_MAXIMUM_BAND_SIZE: GameInt = 10;
 const POPULATION_BAND_DECAY_ROLL: GameInt = 10;
 const POPULATION_BAND_DECAY_THRESHOLD: GameInt = 5;
 const POPULATION_BAND_DECAY_DIVISOR: GameInt = 4;
-const POPULATION_FOLLOWER_HUNTING_THRESHOLD: GameInt = 7;
+const POPULATION_FOLLOWER_HUNTING_THRESHOLD: GameInt = 5;
 const POPULATION_TURN_DELAY_ROLL: GameInt = 10;
 const POPULATION_TURN_DELAY_BASE: GameInt = 1;
 
@@ -653,12 +658,12 @@ fn initialize_actor_stats(
         pace = attributes.pace.saturating_sub(scaled_tenths).max(1);
     } else if levelled {
         experience = experience.wrapping_add(u32::from(actor_level) * HERO_EXPERIENCE_PER_LEVEL);
-        if actor_level > HERO_FIRST_POWER_LEVEL {
+        if actor_level > HERO_LIGHTNING_RESISTANCE_LEVEL {
             prepend_actor_effect(
                 game,
                 actor,
                 EffectRecord {
-                    kind: EffectKindId::HeroFirstPower.id(),
+                    kind: EffectKindId::LightningResistance.id(),
                     magnitude: actor_level.into(),
                     ..EffectRecord::default()
                 },
@@ -843,7 +848,7 @@ pub fn create_creature(
             record.variant.0 = variant as u8;
             record.glyph = template.attributes.glyph;
             let temperament = match template.generation.temperament {
-                crate::model::TemperamentProfile::Timid => ActorTemperament::Timid as u8,
+                crate::model::TemperamentProfile::Timid => ActorTemperament::LawfulGood as u8,
                 crate::model::TemperamentProfile::Fixed(temperament) => temperament as u8,
                 crate::model::TemperamentProfile::Random => {
                     (services.random_below(ActorTemperament::ALL.len() as GameInt) - 1) as u8
@@ -851,9 +856,9 @@ pub fn create_creature(
                 crate::model::TemperamentProfile::MostlyTimid => {
                     let _discarded = services.random_below(TIMID_DISCARDED_ROLL);
                     if services.random_below(TIMID_TEST_ROLL) < TIMID_TEST_LIMIT {
-                        ActorTemperament::Timid as u8
+                        ActorTemperament::LawfulGood as u8
                     } else {
-                        ActorTemperament::Wary as u8
+                        ActorTemperament::LawfulEvil as u8
                     }
                 }
             };
@@ -1496,12 +1501,12 @@ fn link_actor_chain_into_world(game: &mut GameState, leader: Id<Actor>) {
     game.creature_head = Some(leader);
 }
 
-/// Stocks a level with creatures: level*2+8 of them, capped at thirty
-/// (twenty on a marked level; catalog section 18).  Kinds roll d22-1
+/// Stock a full-campaign level with `depth+5` creatures, capped at twenty-four
+/// (sixteen on a marked level). Kinds roll d22-1
 /// per creature - or once for all when fixed_kind is 1 - refusing kinds
-/// 1 and 17; each is made at level/3+1 with a rolled variant, armed
-/// with mode 1 (11 in 20) or 2, and banked until clock + d10 + 1.
-/// Past level 30, a creature outleveling (level-30)/2 becomes a band
+/// 1 and 17; each is made at level/4+1 with a rolled variant, with roughly
+/// thirty percent immediately hunting and the remainder asleep.
+/// Past level 18, a creature outleveling the current depth band becomes a band
 /// leader: up to ten more of its kind follow at a level that decays by
 /// a quarter half the time, are seeded near the leader, and the band
 /// ends with loot dropped at the leader's feet.
@@ -1540,7 +1545,7 @@ pub fn populate_level_actors(
             if !reuse_one_random_kind {
                 creature_kind = (services.random_below(CREATURE_KIND_ROLL) - 1) as usize;
             }
-            let generation_level = depth / GENERATION_LEVEL_DIVISOR + 1;
+            let generation_level = depth / POPULATION_GENERATION_LEVEL_DIVISOR + 1;
             let available = count_templates_within_level(game, creature_kind, generation_level);
             let variant = (available != 0)
                 .then(|| (services.random_below(available as GameInt) - 1) as usize);
@@ -2328,44 +2333,44 @@ mod tests {
                 special_equipment_grant: ActorGrant::default(),
                 temperament_descriptions: &[
                     TemperamentDescription {
-                        temperament: ActorTemperament::Timid,
+                        temperament: ActorTemperament::LawfulGood,
                         text: "choice 0",
                     },
                     TemperamentDescription {
-                        temperament: ActorTemperament::ReservedOne,
+                        temperament: ActorTemperament::NeutralGood,
                         text: "choice 1",
                     },
                     TemperamentDescription {
-                        temperament: ActorTemperament::Reconsiders,
+                        temperament: ActorTemperament::ChaoticGood,
                         text: "choice 2",
                     },
                     TemperamentDescription {
-                        temperament: ActorTemperament::ReservedThree,
+                        temperament: ActorTemperament::LawfulNeutral,
                         text: "choice 3",
                     },
                     TemperamentDescription {
-                        temperament: ActorTemperament::AlwaysHuntsThree,
+                        temperament: ActorTemperament::TrueNeutral,
                         text: "choice 4",
                     },
                     TemperamentDescription {
-                        temperament: ActorTemperament::AlwaysHuntsFour,
+                        temperament: ActorTemperament::ChaoticNeutral,
                         text: "choice 5",
                     },
                     TemperamentDescription {
-                        temperament: ActorTemperament::Wary,
+                        temperament: ActorTemperament::LawfulEvil,
                         text: "choice 6",
                     },
                     TemperamentDescription {
-                        temperament: ActorTemperament::AlwaysHuntsOne,
+                        temperament: ActorTemperament::NeutralEvil,
                         text: "choice 7",
                     },
                     TemperamentDescription {
-                        temperament: ActorTemperament::AlwaysHuntsTwo,
+                        temperament: ActorTemperament::ChaoticEvil,
                         text: "choice 8",
                     },
                 ],
                 experience_requirements: &[ClassExperienceRequirement {
-                    class: AdvancementClass::ReservedZero,
+                    class: AdvancementClass::Townsperson,
                     base: 100,
                 }],
                 death_phrases: &[" dies"; 7],

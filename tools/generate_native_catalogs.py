@@ -26,11 +26,11 @@ KNOWN_RECORDS = {
     "BS", "BG", "BR", "BX", "BD", "BE", "ML", "MC", "MR",
 }
 
-# Action-definition flag bits that have been confirmed by translated callers.
-# Unknown bits are deliberately printed as such rather than given a guessed
-# meaning: generated documentation must distinguish evidence from inference.
+# Action-definition flag bits confirmed by translated callers or catalog
+# distribution. Regeneration fails if current data introduces another bit, so
+# an anonymous mask can never silently enter the readable Rust catalogs.
 ACTION_FLAG_BITS = [
-    (1, "unresolved recovered behavior bit zero"),
+    (1, "catalog marker used only by the wake-area action"),
     (2, "stack repeated magnitudes"),
     (8, "suppress the automatic expiry event"),
     (16, "draw or traverse the effect boundary"),
@@ -60,12 +60,13 @@ ITEM_DESCRIPTOR_BITS = [
     (1_024, "may be blessed or withholds automatic appraisal"),
     (2_048, "low byte is the quantity-die count"),
     (4_096, "stackable descriptor"),
-    (8_192, "unresolved recovered behavior bit 13"),
+    (8_192, "special-item catalog marker with no translated runtime reader"),
     (16_384, "fastens to another item or remains visible in a container"),
     (32_768, "anchors a pile or stops descriptor-effect traversal"),
 ]
 
 CHARACTER_CLASS_NAMES = {
+    0: "townsperson",
     1: "fighter",
     2: "mage",
     3: "ranger",
@@ -81,6 +82,8 @@ CHARACTER_CLASS_NAMES = {
     13: "ninja",
     14: "druid",
     15: "paladin",
+    16: "city guard",
+    17: "shopkeeper",
     18: "master fighter",
     19: "master thief",
     20: "bishop",
@@ -123,7 +126,7 @@ RECOVERED_EFFECT_NAMES = {
     74: "EFFECT_STUNNED",
     75: "EFFECT_PARALYZED",
     76: "EFFECT_POISON",
-    80: "EFFECT_HERO_FIRST_POWER",
+    80: "EFFECT_LIGHTNING_RESISTANCE",
     83: "EFFECT_CONTAINER",
     84: "EFFECT_CLOSED_CONTAINER",
     85: "EFFECT_CONCEALED_ITEM",
@@ -136,7 +139,7 @@ RECOVERED_EFFECT_NAMES = {
     93: "EFFECT_WATER_BREATHING",
     94: "EFFECT_PARALYSIS_RECOVERY",
     98: "EFFECT_RESIST_SLEEP",
-    101: "EFFECT_UNRESOLVED101",
+    101: "EFFECT_EXALTED_UNDEAD_TRAIT",
     109: "EFFECT_PARLEY_TEMPERAMENT",
     110: "EFFECT_STRENGTH",
     111: "EFFECT_DEXTERITY",
@@ -207,12 +210,23 @@ RECOVERED_EFFECT_NAMES = {
     1_117: "EFFECT_CLOSED_DOOR_COLLISION",
 }
 
+RECOVERED_EFFECT_EXPLANATIONS = {
+    80: (
+        "lightning resistance: action 101 and the status panel both bind this "
+        "record to Resist Lightning"
+    ),
+    101: (
+        "catalog trait granted only to Exaulted Wraith and Death; no translated "
+        "runtime branch reads it independently"
+    ),
+}
+
 # These two high tags distinguish how an action-definition reference entered a
 # live effect chain. Unlike event tags such as ON_WEAR, they group generated
 # item properties and innate actor actions for equality/stacking checks.
 RECOVERED_TAG_NAMES = {
     0: "TAG_NONE",
-    1: "TAG_RESERVED_INNATE_EFFECT_FAMILY",
+    1: "TAG_ALIGNMENT_AURA_CATALOG_FAMILY",
     1_001: "TAG_ON_WEAR",
     1_002: "TAG_ON_TAKE_OFF",
     1_003: "TAG_FASTENED_ITEM",
@@ -256,9 +270,10 @@ RECOVERED_TAG_NAMES = {
 }
 
 RECOVERED_TAG_EXPLANATIONS = {
+    0: "no trigger or query family (0)",
     1: (
-        "reserved family word (1), present only on innate actor grants of "
-        "effect kinds 125 and 164; no translated rule compares it"
+        "alignment-aura catalog family (1), shared by innate holy-aura and "
+        "unholy-aura grants; no translated rule compares it independently"
     ),
     1_010: "generated item-property action family (1010)",
     1_011: "innate actor-action family (1011)",
@@ -352,7 +367,9 @@ def screaming_snake(value: str) -> str:
     """Turn recovered prose or a Rust variant into a stable constant stem."""
     value = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", value)
     value = re.sub(r"[^A-Za-z0-9]+", "_", value).strip("_").upper()
-    return value or "UNNAMED"
+    if not value:
+        raise ValueError("catalog selector is missing a semantic name")
+    return value
 
 
 def rust_variant_name(symbol: str, prefix: str) -> str:
@@ -360,7 +377,7 @@ def rust_variant_name(symbol: str, prefix: str) -> str:
     stem = symbol.removeprefix(prefix)
     variant = "".join(part.title() for part in stem.lower().split("_") if part)
     if not variant:
-        variant = "Unnamed"
+        raise ValueError(f"catalog symbol {symbol!r} has no Rust enum name")
     if variant[0].isdigit():
         variant = "Value" + variant
     # Rust reserves these spellings even in type/variant position.
@@ -377,7 +394,7 @@ def rust_variant_name(symbol: str, prefix: str) -> str:
 
 
 def unique_symbol_names(values: list[int], candidate: Callable[[int], str]) -> dict[int, str]:
-    """Assign deterministic names, explicitly marking unresolved collisions."""
+    """Assign deterministic names and disambiguate colliding semantic stems."""
     result: dict[int, str] = {}
     owners: dict[str, int] = {}
     for value in sorted(set(values)):
@@ -433,7 +450,7 @@ class CatalogSymbols:
             lambda value: "ACTION_" + screaming_snake(
                 decoded(actions[value][2]).strip()
                 or decoded(actions[value][3]).strip()
-                or HANDLER_NAMES.get(int(actions[value][8]), "unnamed")
+                or HANDLER_NAMES[int(actions[value][8])]
             ),
         )
         self.applicability_names = {
@@ -508,7 +525,7 @@ class CatalogSymbols:
                 return RECOVERED_EFFECT_NAMES[value]
             if action_effect_names.get(value):
                 return "EFFECT_" + screaming_snake(action_effect_names[value][0])
-            return f"EFFECT_UNRESOLVED_{value}"
+            raise ValueError(f"effect kind {value} needs a semantic name")
 
         # Gameplay uses a few live-record identities that do not occur in the
         # immutable catalog rows. Keep them in the same generated enum so the
@@ -559,9 +576,14 @@ class CatalogSymbols:
         self.tag_contexts = {
             value: sorted(contexts) for value, contexts in tag_contexts.items()
         }
+        missing_handlers = sorted(set(handler_values) - HANDLER_NAMES.keys())
+        if missing_handlers:
+            raise ValueError(
+                "handler selectors need semantic names: "
+                + ", ".join(map(str, missing_handlers))
+            )
         self.handler_names = {
-            value: HANDLER_NAMES.get(value, f"Unresolved{value}")
-            for value in sorted(set(handler_values))
+            value: HANDLER_NAMES[value] for value in sorted(set(handler_values))
         }
 
     def effect(self, value: int) -> str:
@@ -606,8 +628,8 @@ class CatalogSymbols:
             "//!",
             "//! Numeric values appear only at this protocol boundary. Most names are",
             "//! confirmed by translated gameplay code or player-facing action text.",
-            "//! A variant remains explicitly `Unresolved` only where neither translated",
-            "//! gameplay nor the consuming handler proves a narrower meaning.",
+            "//! Every selector used by the current catalogs has a semantic variant.",
+            "//! Regeneration fails when a new value lacks an evidence-backed name.",
             "",
             "use crate::model::{ActionDefinitionId, EffectKind, EffectTag, GameWord};",
             "",
@@ -618,13 +640,13 @@ class CatalogSymbols:
         ]
         for value, name in self.effect_names.items():
             variant = rust_variant_name(name, "EFFECT_")
-            if value in RECOVERED_EFFECT_NAMES:
+            if value in RECOVERED_EFFECT_EXPLANATIONS:
+                explanation = RECOVERED_EFFECT_EXPLANATIONS[value]
+            elif value in RECOVERED_EFFECT_NAMES:
                 explanation = (
                     f"{name.removeprefix('EFFECT_').replace('_', ' ').lower()} "
                     f"record kind ({value}), identified by its consuming handler"
                 )
-            elif name.startswith("EFFECT_UNRESOLVED_"):
-                explanation = semantic_value_explanation("EFFECT", value)
             elif value not in SEMANTIC_VALUE_NAMES["EFFECT"]:
                 explanation = (
                     f"{name.removeprefix('EFFECT_').replace('_', ' ').lower()} "
@@ -702,8 +724,10 @@ class CatalogSymbols:
                 context.removeprefix("ACTION_").removeprefix("EFFECT_").replace("_", " ").lower()
                 for context in contexts
             )
+            semantic_family = name.removeprefix("TAG_").replace("_", " ").lower()
             explanation = RECOVERED_TAG_EXPLANATIONS.get(
-                value, semantic_value_explanation("TAG", value)
+                value,
+                f"{semantic_family} trigger/query family ({value})",
             )
             lines.append(f"    /// {explanation}.")
             if context_text:
@@ -725,7 +749,7 @@ class CatalogSymbols:
 
 def selector_explanation(value: int) -> str:
     """Describe a definition-handler selector without hiding its stable ID."""
-    return f"handler {value}: {HANDLER_NAMES.get(value, 'unknown recovered selector')}"
+    return f"handler {value}: {HANDLER_NAMES[value]}"
 
 
 def semantic_value_explanation(family: str, value: int) -> str:
@@ -735,13 +759,11 @@ def semantic_value_explanation(family: str, value: int) -> str:
         return f"{family.lower()} {value}: {' / '.join(names)}"
     if family == "EFFECT" and value >= 0 and value & 32_768:
         return f"action definition {value & 32_767}"
-    if family == "EFFECT":
-        return f"effect {value}: unnamed stable record kind compared directly by gameplay rules"
-    return f"tag {value}: unnamed stacking/trigger family compared directly by gameplay rules"
+    raise ValueError(f"{family.lower()} {value} needs a semantic explanation")
 
 
 def bitmask_explanation(value: int, known_bits: list[tuple[int, str]]) -> str:
-    """Decode known combinable bits and retain any not-yet-named remainder."""
+    """Decode known combinable bits and reject any anonymous remainder."""
     if value == 0:
         return "no flags set"
     meanings = [meaning for bit, meaning in known_bits if value & bit]
@@ -750,9 +772,7 @@ def bitmask_explanation(value: int, known_bits: list[tuple[int, str]]) -> str:
         known_mask |= bit
     remainder = value & ~known_mask
     if remainder:
-        # Hex is intentional here: these values are masks and the bit layout is
-        # materially clearer than the corresponding decimal value.
-        meanings.append(f"other recovered mask bits {remainder:#06x}")
+        raise ValueError(f"flag mask needs semantic names for bits {remainder:#06x}")
     return "; ".join(meanings)
 
 
@@ -772,7 +792,9 @@ def item_category_explanation(value: int) -> str:
     known = 0x03FF | sum(bit for bit, _ in ITEM_CATEGORY_BITS)
     remainder = value & ~known
     if remainder:
-        meanings.append(f"reserved category mask bits {remainder:#06x}")
+        raise ValueError(
+            f"item category mask needs semantic names for bits {remainder:#06x}"
+        )
     return "; ".join(meanings) if meanings else "no item categories"
 
 
@@ -786,7 +808,9 @@ def item_descriptor_explanation(value: int) -> str:
     known = 0x00FF | sum(bit for bit, _ in ITEM_DESCRIPTOR_BITS)
     remainder = value & ~known
     if remainder:
-        meanings.append(f"reserved descriptor mask bits {remainder:#06x}")
+        raise ValueError(
+            f"item descriptor mask needs semantic names for bits {remainder:#06x}"
+        )
     return "; ".join(meanings) if meanings else "no item-generation flags"
 
 
@@ -833,7 +857,7 @@ def item_descriptor_expression(value: int) -> str:
         (1_024, "MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL"),
         (2_048, "HAS_QUANTITY_DICE"),
         (4_096, "STACKABLE"),
-        (8_192, "UNRESOLVED_BIT_13"),
+        (8_192, "SPECIAL_CATALOG_MARKER"),
         (16_384, "FASTENS_OR_LISTS_WHEN_CONTAINED"),
         (32_768, "ANCHORS_PILE_OR_STOPS_EFFECTS"),
     ]:
@@ -847,7 +871,7 @@ def item_descriptor_expression(value: int) -> str:
 def action_flags_expression(value: int) -> str:
     names = [
         name for bit, name in [
-            (1, "UNRESOLVED_BIT_0"),
+            (1, "WAKE_AREA_CATALOG_MARKER"),
             (2, "STACKS_AMOUNT"),
             (8, "SUPPRESSES_EVENT"),
             (16, "DRAWS_BOUNDARY"),
@@ -992,7 +1016,7 @@ def generate_items(
         1: "ENCHANTMENT_IRON",
         2: "ENCHANTMENT_TIN",
         3: "ENCHANTMENT_STEEL",
-        4: "ENCHANTMENT_UNRESOLVED_FIELD_VALUE",
+        4: "ENCHANTMENT_MAP_FIELD_ESSENCE",
         7: "ENCHANTMENT_MAGIC_RANGE_ONE",
         8: "ENCHANTMENT_MAGIC_RANGE_TWO",
         9: "ENCHANTMENT_MAGIC_RANGE_THREE",
@@ -1002,9 +1026,17 @@ def generate_items(
         13: "ENCHANTMENT_WOOD",
         19: "ENCHANTMENT_SILVER",
     }
-    for enchantment_id in referenced_enchantments:
-        enchantment_names.setdefault(
-            enchantment_id, f"ENCHANTMENT_UNRESOLVED_{enchantment_id}"
+    enchantment_explanations = {
+        4: (
+            "Map-field essence: its stored magnitude is the semantic MapField "
+            "effect identity, so it is magical rather than a named material"
+        ),
+    }
+    missing_enchantments = sorted(set(referenced_enchantments) - enchantment_names.keys())
+    if missing_enchantments:
+        raise ValueError(
+            "enchantments need semantic names: "
+            + ", ".join(map(str, missing_enchantments))
         )
 
     def property_chain(root: int) -> list[list[str]]:
@@ -1049,9 +1081,12 @@ def generate_items(
     for enchantment_id in referenced_enchantments:
         name = enchantment_names[enchantment_id]
         variant = rust_variant_name(name, "ENCHANTMENT_")
+        description = enchantment_explanations.get(
+            enchantment_id,
+            name.removeprefix("ENCHANTMENT_").replace("_", " ").title(),
+        )
         lines.append(
-            f"    /// {name.removeprefix('ENCHANTMENT_').replace('_', ' ').title()} "
-            f"(recovered enchantment {enchantment_id})."
+            f"    /// {description} (recovered enchantment {enchantment_id})."
         )
         lines.append(f"    {variant},")
     lines.extend([
@@ -1157,8 +1192,12 @@ def generate_items(
         for (_, kind_index), row in class_kinds:
             _, _, _, glyph, random_variant_limit, capability_mask, encoded_name = row
             kind_name = decoded(encoded_name)
+            if not kind_name.strip():
+                raise ValueError(
+                    f"item class {item_class} kind {kind_index} needs a semantic name"
+                )
             lines.extend([
-                f"            // Kind {kind_index}: {comment_text(kind_name, 'unnamed kind')}.",
+                f"            // Kind {kind_index}: {comment_text(kind_name, kind_name)}.",
                 "            ItemKind {",
                 f"                glyph: {glyph_expression(int(glyph))}, // {glyph_explanation(int(glyph))}.",
                 f"                name: {rust_string(kind_name)},",
@@ -1173,11 +1212,29 @@ def generate_items(
                     enchantment_list, groups,
                 ) = variant_row
                 variant_name = decoded(encoded_variant_name)
+                if not variant_name.strip():
+                    raise ValueError(
+                        f"item class {item_class} kind {kind_index} variant "
+                        f"{variant_index} needs a semantic name"
+                    )
                 enchantment_ids = number_list(enchantment_list)
                 variant_groups = property_groups(groups)
+                descriptor_flags = int(flags)
+                # The shareware image has the complete sapphire definition and
+                # a thirteen-sapphire ending predicate, but never makes the
+                # sapphire wearable/fastenable. The Rust full campaign restores
+                # that missing connection while leaving the DOS tables intact.
+                restored_quest_sapphire = (
+                    item_class == 7 and kind_index == 1 and int(variant_index) == 7
+                )
+                if restored_quest_sapphire:
+                    # Each sapphire must remain a separate chain follower. The
+                    # recovered generic gem descriptor is stackable, which
+                    # would otherwise collapse all thirteen into one item.
+                    descriptor_flags = (descriptor_flags & ~4_096) | 16_384
                 lines.extend(rust_comments(
                     "                    ",
-                    f"Variant {variant_index}: {comment_text(variant_name, 'unnamed variant')}; "
+                    f"Variant {variant_index}: {comment_text(variant_name, variant_name)}; "
                     f"primary {primary_count}d{primary_faces} + {primary_base}; "
                     f"secondary {secondary_count}d{secondary_faces} + {secondary_base}; "
                     f"base value {base_value}; minimum rank {rank}.",
@@ -1219,7 +1276,7 @@ def generate_items(
                     lines.append("                        property_groups: &[],")
                 lines.extend([
                     f"                        categories: {item_category_expression(int(categories))}, // {item_category_explanation(int(categories))}.",
-                    f"                        flags: {item_descriptor_expression(int(flags))}, // {item_descriptor_explanation(int(flags))}.",
+                    f"                        flags: {item_descriptor_expression(descriptor_flags)}, // {item_descriptor_explanation(descriptor_flags)}.",
                     "                    },",
                 ])
             lines.extend([
@@ -1256,7 +1313,10 @@ def generate_actions(
     divine = number_list(records["DIV"][0][1])
     arcane = number_list(records["ARC"][0][1])
     craft = number_list(records["CRAFT"][0][1])
-    action_names = {int(row[1]): decoded(row[2]).strip() or "unnamed action" for row in actions}
+    action_names = {
+        int(row[1]): decoded(row[2]).strip() or "no-operation sentinel"
+        for row in actions
+    }
     craft_names = {0: "Unsupported", 1: "Paired", 2: "Single"}
     lines = [
         "/// Build the keyed master action/effect table and the ordered spell lists",
@@ -1299,7 +1359,7 @@ def generate_actions(
             )
         lines.extend(rust_comments(
             "        ",
-            f"Action {int(index):03}: {comment_text(name, 'unnamed action')}; "
+            f"Action {int(index):03}: {comment_text(name, 'no-operation sentinel')}; "
             f"cost {action_cost} scheduler unit(s), {mana_cost} mana, spell tier {spell_level}; "
             f"{selector_explanation(int(handler))}.",
         ))
@@ -1334,14 +1394,14 @@ def generate_actions(
         "        divine_spells: const { &[",
     ])
     for index in divine:
-        lines.append(f"            {symbols.action(index)}, // {comment_text(action_names[index], 'unnamed action')}.")
+        lines.append(f"            {symbols.action(index)}, // {comment_text(action_names[index], 'no-operation sentinel')}.")
     lines.extend([
         "        ] },",
         "        // Ordered action keys written into generated arcane spellbooks.",
         "        arcane_spells: const { &[",
     ])
     for index in arcane:
-        lines.append(f"            {symbols.action(index)}, // {comment_text(action_names[index], 'unnamed action')}.")
+        lines.append(f"            {symbols.action(index)}, // {comment_text(action_names[index], 'no-operation sentinel')}.")
     lines.extend([
         "        ] },",
         "        // Runtime scratch coordinate; no recovered pointer alias is retained.",
@@ -1367,21 +1427,21 @@ def generate_bestiary(
     form_name_lookup = {int(row[1]): row for row in names}
 
     advancement_class_names = [
-        "ReservedZero", "Fighter", "Mage", "Ranger", "Knight",
+        "Townsperson", "Fighter", "Mage", "Ranger", "Knight",
         "Assassin", "Monk", "Illusionist", "Necromancer", "Alchemist",
         "Rogue", "Thief", "Priest", "Ninja", "Druid", "Paladin",
-        "ReservedSixteen", "ReservedSeventeen", "MasterFighter",
+        "CityGuard", "Shopkeeper", "MasterFighter",
         "MasterThief", "Bishop", "Samurai",
     ]
     temperament_names = {
-        1: "ReservedOne",
-        2: "Reconsiders",
-        3: "ReservedThree",
-        4: "AlwaysHuntsThree",
-        5: "AlwaysHuntsFour",
-        6: "Wary",
-        7: "AlwaysHuntsOne",
-        8: "AlwaysHuntsTwo",
+        1: "NeutralGood",
+        2: "ChaoticGood",
+        3: "LawfulNeutral",
+        4: "TrueNeutral",
+        5: "ChaoticNeutral",
+        6: "LawfulEvil",
+        7: "NeutralEvil",
+        8: "ChaoticEvil",
     }
     species_kind_names = [
         "Human", "Mold", "Animal", "Undead", "Lich", "Vampire", "Wraith",
@@ -1390,9 +1450,9 @@ def generate_bestiary(
         "Elemental", "Angel", "Fish",
     ]
     temperament_choice_names = [
-        "Timid", "ReservedOne", "Reconsiders", "ReservedThree",
-        "AlwaysHuntsThree", "AlwaysHuntsFour", "Wary", "AlwaysHuntsOne",
-        "AlwaysHuntsTwo",
+        "LawfulGood", "NeutralGood", "ChaoticGood", "LawfulNeutral",
+        "TrueNeutral", "ChaoticNeutral", "LawfulEvil", "NeutralEvil",
+        "ChaoticEvil",
     ]
 
     def actor_modes_expression(value: int) -> str:
@@ -1405,6 +1465,11 @@ def generate_bestiary(
             (64, "SCANS_FLOOR"),
             (128, "CANNOT_SEE"),
         ]
+        known_mask = sum(bit for bit, _ in modes)
+        if value & ~known_mask:
+            raise ValueError(
+                f"actor mode mask needs semantic names for bits {value & ~known_mask:#06x}"
+            )
         selected = [f"ActorModes::{name}" for bit, name in modes if value & bit]
         return "ActorModes::NONE" if not selected else f"ActorModes({' | '.join(selected)})"
 
@@ -1459,7 +1524,7 @@ def generate_bestiary(
                 f"actor template record has {len(row)} fields, expected 32: {row[:4]}"
             )
         (
-            _, _, encoded_name, form_names,
+            _, template_index, encoded_name, form_names,
             dice_count, dice_faces, dice_base, awarded_experience,
             glyph, armour, shield, base_level, pace, strength, intelligence,
             agility, wisdom, constitution, charisma, to_hit, damage,
@@ -1468,6 +1533,8 @@ def generate_bestiary(
             traits, flags,
         ) = row
         name = decoded(encoded_name)
+        if not name.strip():
+            raise ValueError(f"actor template {template_index} needs a semantic name")
         traits_value = int(traits) & 0xFFFF
         flags_value = int(flags) & 0xFFFF
         masks = [
@@ -1478,7 +1545,7 @@ def generate_bestiary(
         grants = selected_grants(masks, traits_value, flags_value)
         result = rust_comments(
             indent,
-            f"{comment_text(name, 'unnamed creature')}: hit points "
+            f"{comment_text(name, name)}: hit points "
             f"{dice_count}d{dice_faces} + {dice_base}; awards {awarded_experience} EPS; "
             f"{glyph_explanation(int(glyph))}.",
         )
@@ -1594,7 +1661,7 @@ def generate_bestiary(
         "        experience_requirements: &[",
     ])
     for _, index, value in sorted(records["BX"], key=lambda row: int(row[1])):
-        class_name = CHARACTER_CLASS_NAMES.get(int(index), "reserved class identity")
+        class_name = CHARACTER_CLASS_NAMES[int(index)]
         lines.append(
             "            ClassExperienceRequirement { "
             f"class: AdvancementClass::{advancement_class_names[int(index)]}, base: {value} "
@@ -1696,16 +1763,16 @@ def generate(records: dict[str, list[list[str]]], symbols: CatalogSymbols) -> st
         "//!   dispatch.",
         "//! * Effect kinds, action definitions, tags, item enchantments, and property",
         "//!   recipes use enums. Their numeric representations appear only at the",
-        "//!   recovered data boundary. Variants marked `Unresolved` are honest recovery",
-        "//!   boundaries rather than invented meanings.",
+        "//!   recovered data boundary. Every current value has an evidence-backed name;",
+        "//!   regeneration fails rather than emitting an anonymous selector.",
         "//! * The live effect `tag` word is overloaded. Ordinary values select an event",
         "//!   or equality family; adjective and suffix records instead hold an action key",
         "//!   whose text is displayed as part of the item's name. `CatalogRecordTag`",
         "//!   makes that distinction explicit here.",
         "//!   `CatalogEffect::Kind(key)` is direct; `CatalogEffect::Action(key)` refers",
         "//!   to an action definition without exposing the DOS high-bit packing.",
-        "//! * Flags are combinable masks. Comments decode confirmed bits and explicitly",
-        "//!   mark any remainder whose narrower meaning has not yet been recovered.",
+        "//! * Flags are combinable masks. Comments decode every current semantic bit;",
+        "//!   regeneration rejects anonymous selector, name, handler, or mask values.",
         "//! * Glyphs are indexes in the original CP437/VGA character repertoire.",
         "//!",
         "//! # Provenance and regeneration",

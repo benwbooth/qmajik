@@ -1928,7 +1928,7 @@ impl MenuGameServices for NativeRuntime {
     }
 
     fn check_gem_win_condition(&mut self, game: &mut GameState, _actor: Id<Actor>, item: Id<Item>) {
-        let _ = worldsys::check_gem_win_condition(&game.items, &game.item_catalog, item, self);
+        let _ = worldsys::check_gem_win_condition(game, item, self);
     }
 
     fn show_cursed_item_message(&mut self) {
@@ -2037,6 +2037,13 @@ impl GameInitServices for NativeRuntime {
     fn generate_level_map(&mut self, state: &mut MapState, game: &mut GameState) {
         crate::mapall::generate_level_map(state, game, self);
         Self::trace_runtime_marker("level-generated");
+    }
+
+    fn prepare_party_for_level_transition(&mut self, game: &mut GameState, hero: Id<Actor>) {
+        self.with_effect_state(|effects, services| {
+            crate::parley::collect_party(&mut effects.parley, game, hero);
+            crate::parley::detach_party_for_transit(&mut effects.parley, game, services);
+        });
     }
 
     fn replant_party(&mut self, game: &mut GameState, offset: Position) {
@@ -2456,6 +2463,11 @@ impl GameInitServices for NativeRuntime {
     fn terminate_game(&mut self, _game: &GameState) -> ! {
         Self::trace_runtime_marker("quit-confirmed");
         crate::statview::draw_six_line_panel(self)
+    }
+
+    fn show_victory_ending(&mut self, _game: &GameState) -> ! {
+        Self::trace_runtime_marker("campaign-complete");
+        crate::statview::draw_victory_panel(self)
     }
 
     fn out_of_memory(&mut self, message: &str) -> ! {

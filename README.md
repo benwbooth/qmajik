@@ -1,12 +1,14 @@
 # Quik Majik Adventure
 
 This repository preserves and ports *Quik Majik Adventure* (1991) in three
-forms built from the same recovered behavior:
+related forms:
 
 - the original 16-bit DOS game and data files;
 - a checksum-exact Turbo C 2.01 reconstruction, also compilable as 32-bit and
   64-bit SDL3 C;
-- a direct, file-for-file 64-bit Rust translation using SDL2.
+- a module-for-module 64-bit Rust translation using SDL2, extended into a
+  playable full campaign with level-one progression, working stairs, restored
+  quest items, an attainable ending, and a gentler dungeon curve.
 
 ## Repository map
 
@@ -32,7 +34,7 @@ The modern C builds do not contain separate decompilations. Both compile
 recomp/source + Turbo C 2.01         -> 16-bit DOS MAJIK.EXE
 recomp/source + i686 Clang + SDL3    -> 32-bit modern C game
 recomp/source + x86-64 Clang + SDL3  -> 64-bit modern C game
-recomp/source translated modulewise  -> 64-bit Rust game
+recomp/source translated modulewise + campaign.rs -> 64-bit Rust full campaign
 ```
 
 ## Run the Rust game
@@ -57,7 +59,7 @@ the native window, keyboard, timing, and PC-speaker implementation.
 
 - [Player guide](docs/PLAYER_GUIDE.md) covers every command, classes, stats,
   experience and levelling, combat, inventory, spells, deities, monsters,
-  items, survival strategy, and the recovered victory condition.
+  items, survival strategy, and the restored full-campaign victory quest.
 - [Source guide](docs/DEVELOPER_GUIDE.md) explains the three maintained builds,
   all gameplay modules, the semantic 64-bit data model, platform shims,
   constants and enum policy, rendering, timing, and verification invariants.
@@ -127,14 +129,15 @@ cargo clippy --workspace --all-targets -- -D warnings
 nix develop path:.#modern64-c -c tools/verify_modern_shim.sh
 tools/check_native_rust_port.py --require-complete
 tools/test_native_rust_runtime.sh
-tools/test_native_rust_frame_parity.sh
 tools/verify_exact.sh
 ```
 
 `check_native_rust_port.py` requires a tagged Rust counterpart for every
-function exported by the nineteen modern C objects. The framebuffer parity
-gate executes deterministic command sequences in both native implementations
-and compares their complete indexed frames byte-for-byte.
+function exported by the nineteen modern C objects. The older framebuffer
+parity tool remains useful when working from the historical
+`all-oracles-rust-port-complete` tag, but full-frame parity after new-game setup
+is intentionally not an acceptance gate for the Rust full campaign: its start,
+generation balance, stairs, quest distribution, and ending now differ.
 
 ## Generated local state
 

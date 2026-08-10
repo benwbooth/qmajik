@@ -109,7 +109,7 @@ audit, not a count of unexplained identities.
 | `crates/qmajik/src/runtime/dispatch.rs` | 6 | Handler table length, no-result/no-key sentinels, the enum's immutable `ALL` table, and out-of-range test boundaries. |
 | `crates/qmajik/src/source_units.rs` | 1 | Immutable C-to-Rust source-unit mapping table. |
 | `crates/qmajik/src/statall.rs` | 70 | Status effect formulas, durations, odds, field upkeep values, and typed vulnerable-species lists. Bless/curse marker IDs use `ActionId`. |
-| `crates/qmajik/src/statview.rs` | 25 | Rumor/UI geometry, shareware start magnitudes, menu text, and typed statistic/condition/class/item tables. Input base and reveal glyphs are enums. |
+| `crates/qmajik/src/statview.rs` | 25 | Rumor/UI geometry, full-campaign starting inventory, menu text, and typed statistic/condition/class/item tables. Input base and reveal glyphs are enums. |
 | `crates/qmajik/src/typeall.rs` | 24 | Bounds, effect formulas, distances, and reaction/order tables. Reaction identity and terrain glyphs are enums. |
 | `crates/qmajik/src/worldsys.rs` | 66 | Item-generation/economy probabilities, quality formulas, pile counts, spellbook sizes, and typed material-reaction data. Item, gem, title, material, and glyph identities are enums. |
 | `crates/recomp/src/bgiovr.rs` | 6 | Exact object-module names, gateway bytes, header size, and code-relative table offsets. Hexadecimal is retained for binary layout. |
@@ -136,8 +136,10 @@ audit, not a count of unexplained identities.
 in `tools/generate_native_catalogs.py`; hand-editing generated rows would be
 lost on the next regeneration. The generator now emits enum variants for all
 known action/effect/tag/handler identities and for glyph-valued catalog data.
-Unknown recovered values keep explicit `Unresolved...` enum names rather than
-silently reverting to bare integers.
+Every selector used by the current catalogs now has an evidence-backed enum
+name. The generator fails when a newly recovered effect, tag, handler,
+enchantment, item/actor name, or flag bit lacks a semantic explanation rather
+than silently emitting either a bare integer or an anonymous placeholder.
 
 ## Checksum boundary
 

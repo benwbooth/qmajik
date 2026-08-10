@@ -2,8 +2,8 @@
 //!
 //! Numeric values appear only at this protocol boundary. Most names are
 //! confirmed by translated gameplay code or player-facing action text.
-//! A variant remains explicitly `Unresolved` only where neither translated
-//! gameplay nor the consuming handler proves a narrower meaning.
+//! Every selector used by the current catalogs has a semantic variant.
+//! Regeneration fails when a new value lacks an evidence-backed name.
 
 use crate::model::{ActionDefinitionId, EffectKind, EffectTag, GameWord};
 
@@ -75,8 +75,8 @@ pub(crate) enum EffectKindId {
     Paralyzed = 75,
     /// poison record kind (76), identified by its consuming handler.
     Poison = 76,
-    /// hero first power record kind (80), identified by its consuming handler.
-    HeroFirstPower = 80,
+    /// lightning resistance: action 101 and the status panel both bind this record to Resist Lightning.
+    LightningResistance = 80,
     /// container record kind (83), identified by its consuming handler.
     Container = 83,
     /// closed container record kind (84), identified by its consuming handler.
@@ -101,8 +101,8 @@ pub(crate) enum EffectKindId {
     ParalysisRecovery = 94,
     /// resist sleep record kind (98), identified by its consuming handler.
     ResistSleep = 98,
-    /// unresolved101 record kind (101), identified by its consuming handler.
-    Unresolved101 = 101,
+    /// catalog trait granted only to Exaulted Wraith and Death; no translated runtime branch reads it independently.
+    ExaltedUndeadTrait = 101,
     /// parley temperament record kind (109), identified by its consuming handler.
     ParleyTemperament = 109,
     /// strength record kind (110), identified by its consuming handler.
@@ -687,31 +687,31 @@ impl ActionId {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u16)]
 pub(crate) enum EffectTagId {
-    /// tag 0: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// no trigger or query family (0).
     None = 0,
-    /// reserved family word (1), present only on innate actor grants of effect kinds 125 and 164; no translated rule compares it.
+    /// alignment-aura catalog family (1), shared by innate holy-aura and unholy-aura grants; no translated rule compares it independently.
     /// Catalog contexts: holy aura, unholy aura.
-    ReservedInnateEffectFamily = 1,
-    /// tag 1001: unnamed stacking/trigger family compared directly by gameplay rules.
+    AlignmentAuraCatalogFamily = 1,
+    /// on wear trigger/query family (1001).
     /// Catalog contexts: accuracy, aid enemy, amplify damage, blind monster, breathe water, charisma, clumsiness, constitution, dexterity, displacement, fly, hallucination, intelligence, invisibility, irrationality, knowledge, levitate, protection, resist cold, resist fear, resist heat, resist lightning, resist paralyze, resist sleep, resist stun, see invisible, see in dark, see through walls, shield enemy, slowness, speed, strength, stupidity, succuming, teleport control, ugliness, unmask monster, vulnerability, walk through walls, weakness, wisdom, actor curse.
     OnWear = 1001,
-    /// tag 1002: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// on take off trigger/query family (1002).
     /// Catalog contexts: accuracy, aid enemy, amplify damage, blind monster, breathe water, charisma, clumsiness, constitution, dexterity, displacement, fly, hallucination, intelligence, invisibility, irrationality, knowledge, levitate, protection, resist cold, resist fear, resist heat, resist lightning, resist paralyze, resist sleep, resist stun, see invisible, see in dark, see through walls, shield enemy, slowness, speed, strength, stupidity, succuming, teleport control, ugliness, unmask monster, vulnerability, walk through walls, weakness, wisdom, actor curse.
     OnTakeOff = 1002,
-    /// tag 1003: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// fastened item trigger/query family (1003).
     /// Catalog contexts: accuracy, aid enemy, amplify damage, blind monster, fly, mastery, see through walls, shield enemy, unmask monster, vulnerability, walk through walls, weakness, actor curse.
     FastenedItem = 1003,
-    /// tag 1004: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// on pick up trigger/query family (1004).
     /// Catalog contexts: accuracy, aid enemy, amplify damage, blind monster, fly, make item light source, mastery, see through walls, shield enemy, unmask monster, vulnerability, walk through walls, weakness, actor curse, time telling item.
     OnPickUp = 1004,
-    /// tag 1005: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// on operate trigger/query family (1005).
     /// Catalog contexts: closed door collision, hazard trigger.
     OnOperate = 1005,
-    /// tag 1006: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// departure trigger/query family (1006).
     Departure = 1006,
-    /// tag 1008: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// entity arrival trigger/query family (1008).
     EntityArrival = 1008,
-    /// tag 1009: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// arrival trigger/query family (1009).
     /// Catalog contexts: active cell value.
     Arrival = 1009,
     /// generated item-property action family (1010).
@@ -720,75 +720,75 @@ pub(crate) enum EffectTagId {
     /// innate actor-action family (1011).
     /// Catalog contexts: acid cloud, alchemy, bite, blind monster, burning, charm monster, claw, clone self, cold ball, concussion, confusion, crush, curse, drown monster, entangle, fear, fireball, fire bolt, fog cloud, hallucination, jump to target, levitate, life suck, lightning ball, lightning bolt, line of cold, magic missle, make item dark source, make item light source, monster fly, monster land, monster pray, move to target, paralyze, phase door, poison, poison cloud, possess monster, random move, run away, shopkeeper, silence, slime, spray web, steal, sting, stink, stink cloud, stone touch, strike, summon demon, summon undead, telekinese object, teleportation, teleport to me, tentacle strike, throw monster, vampregain, vamptobat, vamptowolf, creature disguise, none.
     InnateActorAction = 1011,
-    /// tag 1016: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// item operate trigger/query family (1016).
     ItemOperate = 1016,
-    /// tag 1020: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// on read trigger/query family (1020).
     /// Catalog contexts: air elemental control, cold ball, confusion, dispell magic, earth elemental control, exorcise, fireball, fire bolt, fire elemental control, fog cloud, heal, invisibility, line of cold, line of fire, line of lightning, make wall, poison cloud, protect from evil, protect from good, purify, remove curse, see invisible, silence, smoke cloud, spray web, stink cloud, summon demon, tame monster, teleportation, teleport group, tunnelling, walk through walls, water elemental control.
     OnRead = 1020,
-    /// tag 1021: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// before pick up trigger/query family (1021).
     BeforePickUp = 1021,
-    /// tag 1022: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// pre action phase trigger/query family (1022).
     /// Catalog contexts: actor regeneration tick.
     PreActionPhase = 1022,
-    /// tag 1023: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// item use trigger/query family (1023).
     /// Catalog contexts: food, hallucination, invisibility, poison, see invisible, spoiled item.
     ItemUse = 1023,
-    /// tag 1026: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// item impact trigger/query family (1026).
     /// Catalog contexts: concussion, fire bolt, heal, lightning bolt, line of cold, paralyze, slay dragon, slay evil, slay good, poison finisher, poison item companion.
     ItemImpact = 1026,
-    /// tag 1029: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// touch primary trigger/query family (1029).
     TouchPrimary = 1029,
-    /// tag 1030: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// strength trigger/query family (1030).
     Strength = 1030,
-    /// tag 1032: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// to hit bonus trigger/query family (1032).
     ToHitBonus = 1032,
-    /// tag 1033: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// damage bonus trigger/query family (1033).
     DamageBonus = 1033,
-    /// tag 1034: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// armour or power trigger/query family (1034).
     ArmourOrPower = 1034,
-    /// tag 1035: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// touch secondary trigger/query family (1035).
     TouchSecondary = 1035,
-    /// tag 1038: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// touch resistance trigger/query family (1038).
     TouchResistance = 1038,
-    /// tag 1040: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// seeing trigger/query family (1040).
     Seeing = 1040,
-    /// tag 1041: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// target to hit modifier trigger/query family (1041).
     TargetToHitModifier = 1041,
-    /// tag 1042: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// effect protection trigger/query family (1042).
     EffectProtection = 1042,
-    /// tag 1043: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// field upkeep trigger/query family (1043).
     /// Catalog contexts: active cell value, concealed item, door guard.
     FieldUpkeep = 1043,
-    /// tag 1044: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// action phase trigger/query family (1044).
     /// Catalog contexts: wandering.
     ActionPhase = 1044,
-    /// tag 1047: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// taught spell trigger/query family (1047).
     /// Catalog contexts: demon control, fireball, fire bolt, lightning bolt, line of cold, line of fire, throw item, tunnelling.
     TaughtSpell = 1047,
-    /// tag 1048: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// pace trigger/query family (1048).
     Pace = 1048,
-    /// tag 1049: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// item release trigger/query family (1049).
     ItemRelease = 1049,
-    /// tag 1051: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// intelligence trigger/query family (1051).
     Intelligence = 1051,
-    /// tag 1052: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// item shatter trigger/query family (1052).
     /// Catalog contexts: blind monster, charisma, clumsiness, confusion, constitution, cure blindness, cure poison, detect item, detect monster, dexterity, hallucination, intelligence, irrationality, knowledge, paralyze, poison, resist cold, resist fear, resist heat, resist lightning, resist sleep, see in dark, slowness, speed, strength, stupidity, succuming, ugliness, weakness, wisdom.
     ItemShatter = 1052,
-    /// tag 1054: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// dexterity trigger/query family (1054).
     Dexterity = 1054,
-    /// tag 1118: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// map field trigger/query family (1118).
     /// Catalog contexts: acid cloud, cold ball, fireball, smoke cloud, teleportation, teleport group, trap door, water pool, active cell value, cell value, hazard.
     MapField = 1118,
-    /// tag 1119: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// post trigger trigger/query family (1119).
     /// Catalog contexts: concussion, trap door, hazard.
     PostTrigger = 1119,
-    /// tag 1120: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// wisdom trigger/query family (1120).
     Wisdom = 1120,
-    /// tag 1121: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// constitution trigger/query family (1121).
     Constitution = 1121,
-    /// tag 1122: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// charisma trigger/query family (1122).
     Charisma = 1122,
-    /// tag 1124: unnamed stacking/trigger family compared directly by gameplay rules.
+    /// spell library trigger/query family (1124).
     SpellLibrary = 1124,
 }
 

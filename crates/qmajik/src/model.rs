@@ -293,6 +293,18 @@ impl<T> Arena<T> {
     pub fn is_empty(&self) -> bool {
         self.records.is_empty()
     }
+
+    /// Iterate over every allocated slot with its stable typed identity.
+    ///
+    /// Pool-managed records remain present after release, so callers that need
+    /// only live objects must still inspect the record's semantic lifecycle
+    /// flags.
+    pub fn iter(&self) -> impl Iterator<Item = (Id<T>, &T)> {
+        self.records
+            .iter()
+            .enumerate()
+            .map(|(index, record)| (Id::from_index(index), record))
+    }
 }
 
 impl Arena<EffectRecord> {
@@ -576,6 +588,12 @@ pub struct Item {
     pub item_class: u8,
     /// First effect attached to this record.
     pub effects: Option<Id<EffectRecord>>,
+    /// Optional role introduced by the restored native campaign.
+    ///
+    /// Ordinary recovered items use [`QuestItemRole::None`]. Keeping the role
+    /// separate from the DOS catalog's variant byte avoids pretending that
+    /// the missing commercial touchstone definition survived in shareware.
+    pub quest_role: QuestItemRole,
 }
 
 impl Item {
@@ -583,6 +601,29 @@ impl Item {
     pub const fn position(&self) -> Position {
         Position::new(self.row, self.column)
     }
+
+    /// Report whether this item is required to complete the native campaign.
+    ///
+    /// Campaign artifacts ignore ordinary durability loss because the
+    /// recovered interface has neither saves nor a way to replace its missing
+    /// commercial quest anchor.
+    pub const fn is_campaign_artifact(&self) -> bool {
+        !matches!(self.quest_role, QuestItemRole::None)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// Campaign-only meaning carried by a live item.
+///
+/// The shareware data contains a victory test for a shield-like anchor whose
+/// concrete definition is absent. The native full campaign marks its restored
+/// touchstone explicitly instead of overloading an unrelated shield variant.
+pub enum QuestItemRole {
+    /// Ordinary recovered item with no campaign-specific identity.
+    #[default]
+    None,
+    /// Shield-like touchstone to which the thirteen sapphires are fastened.
+    Touchstone,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -879,18 +920,18 @@ impl CharacterClass {
     }
 }
 
-/// Identity of one row in the recovered class-advancement table.
+/// Identity of one row in the recovered human-advancement table.
 ///
-/// This domain is slightly wider than [`CharacterClass`]: the serialized
-/// table contains three reserved rows that still have defined experience
-/// thresholds. It is nevertheless a closed 22-row identity set, so an enum
-/// describes it more accurately than associated `ActorVariant` constants.
+/// This domain is slightly wider than [`CharacterClass`]: townsperson, city
+/// guard, and shopkeeper rows have defined thresholds even though they are not
+/// player classes. It is nevertheless a closed 22-row identity set, so an
+/// enum describes it more accurately than associated `ActorVariant` constants.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[repr(u8)]
 pub enum AdvancementClass {
-    /// Reserved/non-player row zero.
+    /// Townsperson template row.
     #[default]
-    ReservedZero = 0,
+    Townsperson = 0,
     /// Fighter advancement row.
     Fighter = 1,
     /// Mage advancement row.
@@ -921,10 +962,10 @@ pub enum AdvancementClass {
     Druid = 14,
     /// Paladin advancement row.
     Paladin = 15,
-    /// Reserved/non-player row sixteen.
-    ReservedSixteen = 16,
-    /// Reserved/non-player row seventeen.
-    ReservedSeventeen = 17,
+    /// City-guard template row.
+    CityGuard = 16,
+    /// Shopkeeper template row.
+    Shopkeeper = 17,
     /// Master-fighter advancement row.
     MasterFighter = 18,
     /// Master-thief advancement row.
@@ -939,7 +980,7 @@ impl AdvancementClass {
     /// Interpret an actor variant as a class-advancement row.
     pub const fn from_actor_variant(variant: ActorVariant) -> Option<Self> {
         match variant.0 {
-            0 => Some(Self::ReservedZero),
+            0 => Some(Self::Townsperson),
             1 => Some(Self::Fighter),
             2 => Some(Self::Mage),
             3 => Some(Self::Ranger),
@@ -955,8 +996,8 @@ impl AdvancementClass {
             13 => Some(Self::Ninja),
             14 => Some(Self::Druid),
             15 => Some(Self::Paladin),
-            16 => Some(Self::ReservedSixteen),
-            17 => Some(Self::ReservedSeventeen),
+            16 => Some(Self::CityGuard),
+            17 => Some(Self::Shopkeeper),
             18 => Some(Self::MasterFighter),
             19 => Some(Self::MasterThief),
             20 => Some(Self::Bishop),
@@ -1336,7 +1377,7 @@ pub enum EventCallback {
     /// Invoke one entry from the recovered effect/definition handler table.
     ///
     /// The runtime validates this open serialized selector against its closed
-    /// [`crate::runtime::dispatch::DefinitionHandler`] enum before dispatch.
+    /// `runtime::dispatch::DefinitionHandler` enum before dispatch.
     EffectHandler(EffectHandler),
 }
 
@@ -1388,6 +1429,8 @@ pub struct GameState {
     pub game_clock: GameClock,
     /// Current dungeon depth displayed as `DunLev`.
     pub dungeon_level: GameInt,
+    /// Progress through the restored native campaign ending.
+    pub campaign_status: CampaignStatus,
     /// Whether casting asks for a level instead of using the hero's level.
     pub prompt_for_spell_level: bool,
     /// Terrain-art choice used for all five rubble character aliases.
@@ -1410,6 +1453,16 @@ pub struct GameState {
     pub bestiary: BestiaryCatalog,
     /// Menu labels, slot captions, and equipment routing.
     pub menu_catalog: MenuCatalog,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// High-level state of the restored native campaign.
+pub enum CampaignStatus {
+    /// The hero is still exploring and assembling the sapphire chain.
+    #[default]
+    Exploring,
+    /// The touchstone carries all thirteen sapphires and the ending is due.
+    Victorious,
 }
 
 /// Text tables owned by the recovered menu/display data segment. Native code
@@ -1570,57 +1623,61 @@ pub struct ActorTemplateAttributes {
     pub modes: ActorModes,
 }
 
-/// Stable monster-AI temperament stored in [`ActorDisposition`].
+/// Stable alignment/AI disposition stored in [`ActorDisposition`].
+///
+/// The recovered table uses the conventional three-by-three alignment order.
+/// Gameplay also assigns pursuit behavior to those same values, documented on
+/// each variant below.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 #[repr(u8)]
 pub enum ActorTemperament {
-    /// Avoids engagement unless the hero is sufficiently vulnerable.
+    /// Lawful good; avoids engagement unless the hero is sufficiently vulnerable.
     #[default]
-    Timid = 0,
-    /// Recovered temperament with no narrower behavior name yet.
-    ReservedOne = 1,
-    /// May reconsider pursuit on each AI decision.
-    Reconsiders = 2,
-    /// Recovered temperament with no narrower behavior name yet.
-    ReservedThree = 3,
-    /// One of the four dispositions that always accepts a visible quarry.
-    AlwaysHuntsThree = 4,
-    /// One of the four dispositions that always accepts a visible quarry.
-    AlwaysHuntsFour = 5,
-    /// Engages only when the hero is not too threatening.
-    Wary = 6,
-    /// One of the four dispositions that always accepts a visible quarry.
-    AlwaysHuntsOne = 7,
-    /// One of the four dispositions that always accepts a visible quarry.
-    AlwaysHuntsTwo = 8,
+    LawfulGood = 0,
+    /// Neutral good; does not begin pursuit merely from seeing the hero.
+    NeutralGood = 1,
+    /// Chaotic good; may reconsider pursuit on each AI decision.
+    ChaoticGood = 2,
+    /// Lawful neutral; does not begin pursuit merely from seeing the hero.
+    LawfulNeutral = 3,
+    /// True neutral; always accepts a visible quarry.
+    TrueNeutral = 4,
+    /// Chaotic neutral; accepts a visible quarry but may reconsider pursuit.
+    ChaoticNeutral = 5,
+    /// Lawful evil; engages only when the hero is not too threatening.
+    LawfulEvil = 6,
+    /// Neutral evil; always accepts a visible quarry.
+    NeutralEvil = 7,
+    /// Chaotic evil; always accepts a visible quarry and rejects parley.
+    ChaoticEvil = 8,
 }
 
 impl ActorTemperament {
     /// Every temperament in its recovered table order.
     pub const ALL: [Self; 9] = [
-        Self::Timid,
-        Self::ReservedOne,
-        Self::Reconsiders,
-        Self::ReservedThree,
-        Self::AlwaysHuntsThree,
-        Self::AlwaysHuntsFour,
-        Self::Wary,
-        Self::AlwaysHuntsOne,
-        Self::AlwaysHuntsTwo,
+        Self::LawfulGood,
+        Self::NeutralGood,
+        Self::ChaoticGood,
+        Self::LawfulNeutral,
+        Self::TrueNeutral,
+        Self::ChaoticNeutral,
+        Self::LawfulEvil,
+        Self::NeutralEvil,
+        Self::ChaoticEvil,
     ];
 
     /// Convert the stored zero-based temperament value into a semantic key.
     pub const fn from_ordinal(value: u8) -> Option<Self> {
         match value {
-            0 => Some(Self::Timid),
-            1 => Some(Self::ReservedOne),
-            2 => Some(Self::Reconsiders),
-            3 => Some(Self::ReservedThree),
-            4 => Some(Self::AlwaysHuntsThree),
-            5 => Some(Self::AlwaysHuntsFour),
-            6 => Some(Self::Wary),
-            7 => Some(Self::AlwaysHuntsOne),
-            8 => Some(Self::AlwaysHuntsTwo),
+            0 => Some(Self::LawfulGood),
+            1 => Some(Self::NeutralGood),
+            2 => Some(Self::ChaoticGood),
+            3 => Some(Self::LawfulNeutral),
+            4 => Some(Self::TrueNeutral),
+            5 => Some(Self::ChaoticNeutral),
+            6 => Some(Self::LawfulEvil),
+            7 => Some(Self::NeutralEvil),
+            8 => Some(Self::ChaoticEvil),
             _ => None,
         }
     }
@@ -1969,6 +2026,33 @@ impl ItemClass {
             _ => None,
         }
     }
+}
+
+/// Kind keys within [`ItemClass::Armour`] and
+/// [`ItemClass::SecondaryArmour`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum ArmourKind {
+    /// Finger rings.
+    Ring = 0,
+    /// Boots and other footwear.
+    Boots = 1,
+    /// Helmets, crowns, and other headwear.
+    Headwear = 2,
+    /// Shields carried on the shield arm.
+    Shield = 3,
+    /// Body armour.
+    BodyArmour = 4,
+    /// Neck-worn amulets and necklaces.
+    Neckwear = 5,
+    /// Gloves and other hand coverings.
+    Gloves = 6,
+    /// Belts.
+    Belt = 7,
+    /// Cloaks.
+    Cloak = 8,
+    /// Wrist-worn bracers.
+    Bracers = 9,
 }
 
 /// Kind keys within [`ItemClass::GeneralItems`].
@@ -2329,8 +2413,12 @@ impl ItemDescriptorFlags {
     pub const HAS_QUANTITY_DICE: Self = Self(1 << 11);
     /// Identical items may merge into one stack.
     pub const STACKABLE: Self = Self(1 << 12);
-    /// Recovered descriptor behavior bit 13 has no proven reader yet.
-    pub const UNRESOLVED_BIT_13: Self = Self(1 << 13);
+    /// Catalog classification shared by foci, inscriptions, vessels, light
+    /// sources, special fixtures, eyewear, and the touch stone.
+    ///
+    /// No translated gameplay branch reads this bit. Its name therefore
+    /// records the proven data role without inventing an unobserved mechanic.
+    pub const SPECIAL_CATALOG_MARKER: Self = Self(1 << 13);
     /// Item fastens to another item or remains visible inside a container.
     pub const FASTENS_OR_LISTS_WHEN_CONTAINED: Self = Self(1 << 14);
     /// Item anchors a pile or stops descriptor-effect traversal.
@@ -2476,8 +2564,11 @@ pub struct ActionDefinitionFlags(pub GameWord);
 impl ActionDefinitionFlags {
     /// No optional action behavior.
     pub const NONE: Self = Self(0);
-    /// Recovered behavior bit zero has no proven reader yet.
-    pub const UNRESOLVED_BIT_0: Self = Self(1);
+    /// Marker present only on the catalog's wake-area action.
+    ///
+    /// The translated dispatcher already identifies that action by its
+    /// handler; no recovered branch independently reads this marker.
+    pub const WAKE_AREA_CATALOG_MARKER: Self = Self(1);
     /// Add repeated applications to the existing magnitude.
     pub const STACKS_AMOUNT: Self = Self(1 << 1);
     /// Do not schedule the ordinary automatic expiry event.

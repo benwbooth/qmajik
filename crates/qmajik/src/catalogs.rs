@@ -14,16 +14,16 @@
 //!   dispatch.
 //! * Effect kinds, action definitions, tags, item enchantments, and property
 //!   recipes use enums. Their numeric representations appear only at the
-//!   recovered data boundary. Variants marked `Unresolved` are honest recovery
-//!   boundaries rather than invented meanings.
+//!   recovered data boundary. Every current value has an evidence-backed name;
+//!   regeneration fails rather than emitting an anonymous selector.
 //! * The live effect `tag` word is overloaded. Ordinary values select an event
 //!   or equality family; adjective and suffix records instead hold an action key
 //!   whose text is displayed as part of the item's name. `CatalogRecordTag`
 //!   makes that distinction explicit here.
 //!   `CatalogEffect::Kind(key)` is direct; `CatalogEffect::Action(key)` refers
 //!   to an action definition without exposing the DOS high-bit packing.
-//! * Flags are combinable masks. Comments decode confirmed bits and explicitly
-//!   mark any remainder whose narrower meaning has not yet been recovered.
+//! * Flags are combinable masks. Comments decode every current semantic bit;
+//!   regeneration rejects anonymous selector, name, handler, or mask values.
 //! * Glyphs are indexes in the original CP437/VGA character repertoire.
 //!
 //! # Provenance and regeneration
@@ -58,8 +58,8 @@ enum ItemEnchantment {
     Tin,
     /// Steel (recovered enchantment 3).
     Steel,
-    /// Unresolved Field Value (recovered enchantment 4).
-    UnresolvedFieldValue,
+    /// Map-field essence: its stored magnitude is the semantic MapField effect identity, so it is magical rather than a named material (recovered enchantment 4).
+    MapFieldEssence,
     /// Magic Range One (recovered enchantment 7).
     MagicRangeOne,
     /// Magic Range Two (recovered enchantment 8).
@@ -106,7 +106,7 @@ impl ItemEnchantment {
                     base: 8,
                 },
             },
-            Self::UnresolvedFieldValue => EnchantmentDefinition {
+            Self::MapFieldEssence => EnchantmentDefinition {
                 magnitude: 1065,
                 dice: Dice {
                     count: 8,
@@ -7621,7 +7621,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // unresolved recovered behavior bit 13; fastens to another item or remains visible in a container.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // special-item catalog marker with no translated runtime reader; fastens to another item or remains visible in a container.
                     },
                     // Variant 1: hawk feather; primary 0d0 + 0; secondary 0d0 + 0; base value 100;
                     // minimum rank 1.
@@ -7746,7 +7746,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // unresolved recovered behavior bit 13; fastens to another item or remains visible in a container.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // special-item catalog marker with no translated runtime reader; fastens to another item or remains visible in a container.
                     },
                     // Variant 2: chicken feather; primary 0d0 + 0; secondary 0d0 + 0; base value
                     // 100; minimum rank 1.
@@ -7871,7 +7871,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // unresolved recovered behavior bit 13; fastens to another item or remains visible in a container.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // special-item catalog marker with no translated runtime reader; fastens to another item or remains visible in a container.
                     },
                     // Variant 3: crow feather; primary 0d0 + 0; secondary 0d0 + 0; base value 100;
                     // minimum rank 1.
@@ -7996,7 +7996,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // unresolved recovered behavior bit 13; fastens to another item or remains visible in a container.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // special-item catalog marker with no translated runtime reader; fastens to another item or remains visible in a container.
                     },
                     // Variant 4: Harpy feather; primary 0d0 + 0; secondary 0d0 + 0; base value 100;
                     // minimum rank 1.
@@ -8121,7 +8121,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // unresolved recovered behavior bit 13; fastens to another item or remains visible in a container.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // special-item catalog marker with no translated runtime reader; fastens to another item or remains visible in a container.
                     },
                     // Variant 5: horse feather; primary 0d0 + 0; secondary 0d0 + 0; base value 100;
                     // minimum rank 1.
@@ -8246,7 +8246,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // unresolved recovered behavior bit 13; fastens to another item or remains visible in a container.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // special-item catalog marker with no translated runtime reader; fastens to another item or remains visible in a container.
                     },
                     // Variant 6: dragon feather; primary 0d0 + 0; secondary 0d0 + 0; base value
                     // 100; minimum rank 1.
@@ -8371,7 +8371,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // unresolved recovered behavior bit 13; fastens to another item or remains visible in a container.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // special-item catalog marker with no translated runtime reader; fastens to another item or remains visible in a container.
                     },
                 ],
                 random_variant_limit: 7, // Leading variants eligible for a random manufacture request.
@@ -8801,7 +8801,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 1: rod; primary 0d0 + 0; secondary 0d0 + 0; base value 100; minimum
                     // rank 8.
@@ -8929,7 +8929,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::WAND, // wand-like item.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                 ],
                 random_variant_limit: 2, // Leading variants eligible for a random manufacture request.
@@ -8959,7 +8959,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -9066,7 +9066,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::WAND, // wand-like item.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                 ],
                 random_variant_limit: 1, // Leading variants eligible for a random manufacture request.
@@ -9203,7 +9203,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::WAND, // wand-like item.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                 ],
                 random_variant_limit: 1, // Leading variants eligible for a random manufacture request.
@@ -9541,7 +9541,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 1: tome; primary 0d0 + 0; secondary 0d0 + 0; base value 1000; minimum
                     // rank 1.
@@ -9569,7 +9569,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 2: hardback book; primary 0d0 + 0; secondary 0d0 + 0; base value
                     // 1000; minimum rank 1.
@@ -9597,7 +9597,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 3: page; primary 0d0 + 0; secondary 0d0 + 0; base value 250; minimum
                     // rank 1.
@@ -9646,7 +9646,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 5: notebook; primary 0d0 + 0; secondary 0d0 + 0; base value 1000;
                     // minimum rank 1.
@@ -9674,7 +9674,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                 ],
                 random_variant_limit: 6, // Leading variants eligible for a random manufacture request.
@@ -9715,7 +9715,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 1: dwarven rune; primary 0d0 + 0; secondary 0d0 + 0; base value 500;
                     // minimum rank 1.
@@ -9747,7 +9747,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 2: druidic rune; primary 0d0 + 0; secondary 0d0 + 0; base value 500;
                     // minimum rank 1.
@@ -9779,7 +9779,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 3: rune; primary 0d0 + 0; secondary 0d0 + 0; base value 500; minimum
                     // rank 1.
@@ -9811,7 +9811,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                 ],
                 random_variant_limit: 4, // Leading variants eligible for a random manufacture request.
@@ -9852,7 +9852,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 1: clay tablet; primary 0d0 + 0; secondary 0d0 + 0; base value 50;
                     // minimum rank 1.
@@ -9877,7 +9877,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 2: wood tablet; primary 0d0 + 0; secondary 0d0 + 0; base value 50;
                     // minimum rank 1.
@@ -9909,7 +9909,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 3: steel tablet; primary 0d0 + 0; secondary 0d0 + 0; base value 50;
                     // minimum rank 1.
@@ -9934,7 +9934,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 4: cuneiform tablet; primary 0d0 + 0; secondary 0d0 + 0; base value
                     // 50; minimum rank 1.
@@ -9966,7 +9966,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                 ],
                 random_variant_limit: 5, // Leading variants eligible for a random manufacture request.
@@ -11013,7 +11013,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::QUAFFABLE, // quaffable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // may be blessed or withholds automatic appraisal; unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // may be blessed or withholds automatic appraisal; special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 1: bottle; primary 0d0 + 0; secondary 0d0 + 0; base value 10; minimum
                     // rank 1.
@@ -11034,7 +11034,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::QUAFFABLE, // quaffable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // may be blessed or withholds automatic appraisal; unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // may be blessed or withholds automatic appraisal; special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 2: jug; primary 0d0 + 0; secondary 0d0 + 0; base value 10; minimum
                     // rank 1.
@@ -11055,7 +11055,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::QUAFFABLE, // quaffable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // may be blessed or withholds automatic appraisal; unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // may be blessed or withholds automatic appraisal; special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 3: pitcher; primary 0d0 + 0; secondary 0d0 + 0; base value 10;
                     // minimum rank 1.
@@ -11076,7 +11076,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::QUAFFABLE, // quaffable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // may be blessed or withholds automatic appraisal; unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // may be blessed or withholds automatic appraisal; special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 4: canteen; primary 0d0 + 0; secondary 0d0 + 0; base value 10;
                     // minimum rank 1.
@@ -11097,7 +11097,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::QUAFFABLE, // quaffable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // may be blessed or withholds automatic appraisal; unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // may be blessed or withholds automatic appraisal; special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 5: wineskin; primary 0d0 + 0; secondary 0d0 + 0; base value 50;
                     // minimum rank 1.
@@ -11967,7 +11967,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::STACKABLE).union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // stackable descriptor; unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::STACKABLE).union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // stackable descriptor; special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 1: torch; primary 0d0 + 0; secondary 0d0 + 0; base value 25; minimum
                     // rank 1.
@@ -11992,7 +11992,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::STACKABLE).union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // stackable descriptor; unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::STACKABLE).union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // stackable descriptor; special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 2: lantern; primary 0d0 + 0; secondary 0d0 + 0; base value 50;
                     // minimum rank 1.
@@ -12017,7 +12017,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::STACKABLE).union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // stackable descriptor; unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::STACKABLE).union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // stackable descriptor; special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 3: shining rock; primary 0d0 + 0; secondary 0d0 + 0; base value 100;
                     // minimum rank 1.
@@ -12042,7 +12042,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::STACKABLE).union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // stackable descriptor; unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::STACKABLE).union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // stackable descriptor; special-item catalog marker with no translated runtime reader.
                     },
                 ],
                 random_variant_limit: 4, // Leading variants eligible for a random manufacture request.
@@ -12186,7 +12186,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -12559,7 +12559,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 2: high throne; primary 0d0 + 0; secondary 0d0 + 0; base value 0;
                     // minimum rank 1.
@@ -12580,7 +12580,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 3: throne; primary 0d0 + 0; secondary 0d0 + 0; base value 0; minimum
                     // rank 1.
@@ -15811,7 +15811,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -15936,7 +15936,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -16061,7 +16061,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -16186,7 +16186,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -16311,7 +16311,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -16436,7 +16436,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -16561,7 +16561,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -16686,7 +16686,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -16820,7 +16820,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -16945,7 +16945,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -17070,7 +17070,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -17195,7 +17195,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -17320,7 +17320,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -17445,7 +17445,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -17570,7 +17570,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -17704,7 +17704,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -17829,7 +17829,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -17954,7 +17954,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -18079,7 +18079,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -18204,7 +18204,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -18338,7 +18338,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -18463,7 +18463,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -18597,7 +18597,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -18722,7 +18722,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -19107,7 +19107,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -19135,7 +19135,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -19163,7 +19163,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -19191,7 +19191,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -19219,7 +19219,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -21179,7 +21179,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::HEAD, // wear location(s): head.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 1: pair of eyeglasses; primary 1d1 + 0; secondary 0d0 + 0; base value
                     // 5000; minimum rank 15.
@@ -21241,7 +21241,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::HEAD, // wear location(s): head.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                 ],
                 random_variant_limit: 2, // Leading variants eligible for a random manufacture request.
@@ -24051,7 +24051,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // unresolved recovered behavior bit 13; fastens to another item or remains visible in a container.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // special-item catalog marker with no translated runtime reader; fastens to another item or remains visible in a container.
                     },
                     // Variant 1: hawk feather; primary 0d0 + 0; secondary 0d0 + 0; base value 100;
                     // minimum rank 1.
@@ -24176,7 +24176,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // unresolved recovered behavior bit 13; fastens to another item or remains visible in a container.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // special-item catalog marker with no translated runtime reader; fastens to another item or remains visible in a container.
                     },
                     // Variant 2: chicken feather; primary 0d0 + 0; secondary 0d0 + 0; base value
                     // 100; minimum rank 1.
@@ -24301,7 +24301,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // unresolved recovered behavior bit 13; fastens to another item or remains visible in a container.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // special-item catalog marker with no translated runtime reader; fastens to another item or remains visible in a container.
                     },
                     // Variant 3: crow feather; primary 0d0 + 0; secondary 0d0 + 0; base value 100;
                     // minimum rank 1.
@@ -24426,7 +24426,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // unresolved recovered behavior bit 13; fastens to another item or remains visible in a container.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // special-item catalog marker with no translated runtime reader; fastens to another item or remains visible in a container.
                     },
                     // Variant 4: Harpy feather; primary 0d0 + 0; secondary 0d0 + 0; base value 100;
                     // minimum rank 1.
@@ -24551,7 +24551,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // unresolved recovered behavior bit 13; fastens to another item or remains visible in a container.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // special-item catalog marker with no translated runtime reader; fastens to another item or remains visible in a container.
                     },
                     // Variant 5: horse feather; primary 0d0 + 0; secondary 0d0 + 0; base value 100;
                     // minimum rank 1.
@@ -24676,7 +24676,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // unresolved recovered behavior bit 13; fastens to another item or remains visible in a container.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // special-item catalog marker with no translated runtime reader; fastens to another item or remains visible in a container.
                     },
                     // Variant 6: dragon feather; primary 0d0 + 0; secondary 0d0 + 0; base value
                     // 100; minimum rank 1.
@@ -24801,7 +24801,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // unresolved recovered behavior bit 13; fastens to another item or remains visible in a container.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER).union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // special-item catalog marker with no translated runtime reader; fastens to another item or remains visible in a container.
                     },
                 ],
                 random_variant_limit: 7, // Leading variants eligible for a random manufacture request.
@@ -25523,7 +25523,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 1: tome; primary 0d0 + 0; secondary 0d0 + 0; base value 1000; minimum
                     // rank 1.
@@ -25551,7 +25551,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 2: hardback book; primary 0d0 + 0; secondary 0d0 + 0; base value
                     // 1000; minimum rank 1.
@@ -25579,7 +25579,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 3: page; primary 0d0 + 0; secondary 0d0 + 0; base value 250; minimum
                     // rank 1.
@@ -25628,7 +25628,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 5: notebook; primary 0d0 + 0; secondary 0d0 + 0; base value 1000;
                     // minimum rank 1.
@@ -25656,7 +25656,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                 ],
                 random_variant_limit: 6, // Leading variants eligible for a random manufacture request.
@@ -25697,7 +25697,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 1: dwarven rune; primary 0d0 + 0; secondary 0d0 + 0; base value 500;
                     // minimum rank 1.
@@ -25729,7 +25729,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 2: druidic rune; primary 0d0 + 0; secondary 0d0 + 0; base value 500;
                     // minimum rank 1.
@@ -25761,7 +25761,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 3: rune; primary 0d0 + 0; secondary 0d0 + 0; base value 500; minimum
                     // rank 1.
@@ -25793,7 +25793,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                 ],
                 random_variant_limit: 4, // Leading variants eligible for a random manufacture request.
@@ -25834,7 +25834,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 1: clay tablet; primary 0d0 + 0; secondary 0d0 + 0; base value 50;
                     // minimum rank 1.
@@ -25859,7 +25859,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 2: wood tablet; primary 0d0 + 0; secondary 0d0 + 0; base value 50;
                     // minimum rank 1.
@@ -25891,7 +25891,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 3: steel tablet; primary 0d0 + 0; secondary 0d0 + 0; base value 50;
                     // minimum rank 1.
@@ -25916,7 +25916,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 4: cuneiform tablet; primary 0d0 + 0; secondary 0d0 + 0; base value
                     // 50; minimum rank 1.
@@ -25948,7 +25948,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::READABLE, // readable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                 ],
                 random_variant_limit: 5, // Leading variants eligible for a random manufacture request.
@@ -26995,7 +26995,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::QUAFFABLE, // quaffable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // may be blessed or withholds automatic appraisal; unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // may be blessed or withholds automatic appraisal; special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 1: bottle; primary 0d0 + 0; secondary 0d0 + 0; base value 10; minimum
                     // rank 1.
@@ -27016,7 +27016,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::QUAFFABLE, // quaffable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // may be blessed or withholds automatic appraisal; unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // may be blessed or withholds automatic appraisal; special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 2: jug; primary 0d0 + 0; secondary 0d0 + 0; base value 10; minimum
                     // rank 1.
@@ -27037,7 +27037,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::QUAFFABLE, // quaffable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // may be blessed or withholds automatic appraisal; unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // may be blessed or withholds automatic appraisal; special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 3: pitcher; primary 0d0 + 0; secondary 0d0 + 0; base value 10;
                     // minimum rank 1.
@@ -27058,7 +27058,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::QUAFFABLE, // quaffable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // may be blessed or withholds automatic appraisal; unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // may be blessed or withholds automatic appraisal; special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 4: canteen; primary 0d0 + 0; secondary 0d0 + 0; base value 10;
                     // minimum rank 1.
@@ -27079,7 +27079,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::QUAFFABLE, // quaffable.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // may be blessed or withholds automatic appraisal; unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL).union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // may be blessed or withholds automatic appraisal; special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 5: wineskin; primary 0d0 + 0; secondary 0d0 + 0; base value 50;
                     // minimum rank 1.
@@ -27516,7 +27516,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 2: high throne; primary 0d0 + 0; secondary 0d0 + 0; base value 0;
                     // minimum rank 1.
@@ -27537,7 +27537,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 3: throne; primary 0d0 + 0; secondary 0d0 + 0; base value 0; minimum
                     // rank 1.
@@ -28170,7 +28170,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -28295,7 +28295,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -28420,7 +28420,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -28545,7 +28545,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -28670,7 +28670,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -28795,7 +28795,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -28920,7 +28920,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -29045,7 +29045,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -29179,7 +29179,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -29304,7 +29304,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -29429,7 +29429,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -29554,7 +29554,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -29679,7 +29679,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -29804,7 +29804,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -29929,7 +29929,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -30063,7 +30063,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -30188,7 +30188,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -30313,7 +30313,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -30438,7 +30438,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -30563,7 +30563,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -30697,7 +30697,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -30822,7 +30822,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -30956,7 +30956,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -31081,7 +31081,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -31466,7 +31466,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -31494,7 +31494,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -31522,7 +31522,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -31550,7 +31550,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -31578,7 +31578,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ItemEnchantment::Iron.definition(),
                             ItemEnchantment::Tin.definition(),
                             ItemEnchantment::Steel.definition(),
-                            ItemEnchantment::UnresolvedFieldValue.definition(),
+                            ItemEnchantment::MapFieldEssence.definition(),
                             ItemEnchantment::Silver.definition(),
                             ItemEnchantment::Wood.definition(),
                         ],
@@ -33538,7 +33538,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::HEAD, // wear location(s): head.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 1: pair of eyeglasses; primary 1d1 + 0; secondary 0d0 + 0; base value
                     // 5000; minimum rank 15.
@@ -33600,7 +33600,7 @@ pub fn item_catalog() -> ItemCatalog {
                             ],
                         ],
                         categories: ItemCategoryFlags::HEAD, // wear location(s): head.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                 ],
                 random_variant_limit: 2, // Leading variants eligible for a random manufacture request.
@@ -33636,7 +33636,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::UNRESOLVED_BIT_13), // unresolved recovered behavior bit 13.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::SPECIAL_CATALOG_MARKER), // special-item catalog marker with no translated runtime reader.
                     },
                     // Variant 1: round stone; primary 0d0 + 0; secondary 0d0 + 0; base value 80;
                     // minimum rank 1.
@@ -33981,7 +33981,7 @@ pub fn item_catalog() -> ItemCatalog {
                         // Each group is one random choice among named recipes.
                         property_groups: &[],
                         categories: ItemCategoryFlags::NONE, // no item categories.
-                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::STACKABLE), // stackable descriptor.
+                        flags: ItemDescriptorFlags::NONE.union(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED), // fastens to another item or remains visible in a container.
                     },
                     // Variant 8: Moonstone gem; primary 0d0 + 0; secondary 0d0 + 0; base value
                     // 4000; minimum rank 18.
@@ -37428,7 +37428,7 @@ pub fn type_catalog() -> TypeCatalog {
             on_lying_handler: DefinitionHandler::NoOperation.id(),
             always_handler: DefinitionHandler::NoOperation.id(),
             amount_divisor: 1,
-            effect_kind: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+            effect_kind: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
             flags: ActionDefinitionFlags::NONE, // no flags set.
             applicability: ActionApplicability::None,
             expiry: ActionExpiry::DurationScale(6),
@@ -38096,7 +38096,7 @@ pub fn type_catalog() -> TypeCatalog {
             on_lying_handler: DefinitionHandler::NoOperation.id(),
             always_handler: DefinitionHandler::NoOperation.id(),
             amount_divisor: 6,
-            effect_kind: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+            effect_kind: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
             flags: ActionDefinitionFlags::NONE, // no flags set.
             applicability: ActionApplicability::None,
             expiry: ActionExpiry::DurationScale(8),
@@ -38234,7 +38234,7 @@ pub fn type_catalog() -> TypeCatalog {
             on_lying_handler: DefinitionHandler::NoOperation.id(),
             always_handler: DefinitionHandler::NoOperation.id(),
             amount_divisor: 6,
-            effect_kind: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+            effect_kind: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
             flags: ActionDefinitionFlags::NONE, // no flags set.
             applicability: ActionApplicability::None,
             expiry: ActionExpiry::DurationScale(8),
@@ -39120,7 +39120,7 @@ pub fn type_catalog() -> TypeCatalog {
             on_lying_handler: DefinitionHandler::NoOperation.id(),
             always_handler: DefinitionHandler::NoOperation.id(),
             amount_divisor: 1,
-            effect_kind: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+            effect_kind: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
             flags: ActionDefinitionFlags::STACKS_AMOUNT, // stack repeated magnitudes.
             applicability: ActionApplicability::None,
             expiry: ActionExpiry::DurationScale(20),
@@ -39771,8 +39771,8 @@ pub fn type_catalog() -> TypeCatalog {
             created_record_handler: DefinitionHandler::NoOperation.id(),
             craft_attachment: CraftAttachmentKind::Unsupported,
         },
-        // Action 129: unnamed action; cost 20 scheduler unit(s), 1 mana, spell tier 8; handler 0:
-        // NoOperation.
+        // Action 129: no-operation sentinel; cost 20 scheduler unit(s), 1 mana, spell tier 8;
+        // handler 0: NoOperation.
         ActionDefinition {
             id: ActionId::NoOperation.id(),
             name: "",
@@ -40182,7 +40182,7 @@ pub fn type_catalog() -> TypeCatalog {
             always_handler: DefinitionHandler::NoOperation.id(),
             amount_divisor: 1,
             effect_kind: CatalogEffect::Kind(EffectKindId::None.id()),
-            flags: ActionDefinitionFlags::UNRESOLVED_BIT_0, // unresolved recovered behavior bit zero.
+            flags: ActionDefinitionFlags::WAKE_AREA_CATALOG_MARKER, // catalog marker used only by the wake-area action.
             applicability: ActionApplicability::None,
             expiry: ActionExpiry::None,
             created_record_handler: DefinitionHandler::NoOperation.id(),
@@ -41052,7 +41052,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[ActorTemplateGrant::Effect(ActorGrant {
                 effect: CatalogEffect::Action(ActionId::RandomMove.id()),
@@ -41231,7 +41231,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: true,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::ReservedOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -41303,7 +41303,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::ReservedOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -41370,7 +41370,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -41432,7 +41432,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: true,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::ReservedOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -41581,7 +41581,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: true,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsTwo),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -41653,7 +41653,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: true,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -41725,7 +41725,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -41787,7 +41787,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -41926,7 +41926,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -42008,7 +42008,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: true,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::ReservedOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -42156,7 +42156,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -42222,7 +42222,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -42356,7 +42356,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -42495,7 +42495,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: true,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::ReservedOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -42711,7 +42711,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -42829,7 +42829,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -42990,7 +42990,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[],
         },
@@ -43031,7 +43031,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[],
         },
@@ -43072,7 +43072,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[],
         },
@@ -43113,7 +43113,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[],
         },
@@ -43154,7 +43154,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -43206,7 +43206,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[],
         },
@@ -43247,7 +43247,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[ActorTemplateGrant::Effect(ActorGrant {
                 effect: CatalogEffect::Action(ActionId::Poison.id()),
@@ -43292,7 +43292,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -43344,7 +43344,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -43420,7 +43420,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -43512,7 +43512,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -43589,7 +43589,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -43651,7 +43651,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -43713,7 +43713,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -43780,7 +43780,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -43847,7 +43847,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -43914,7 +43914,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -43986,7 +43986,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -44058,7 +44058,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -44125,7 +44125,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -44197,7 +44197,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -44269,7 +44269,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -44341,7 +44341,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -44413,7 +44413,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -44485,7 +44485,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -44557,7 +44557,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -44629,7 +44629,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -44696,7 +44696,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -44768,7 +44768,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -44864,7 +44864,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -44893,7 +44893,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -44963,7 +44963,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -44997,7 +44997,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -45067,7 +45067,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -45102,7 +45102,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -45177,7 +45177,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -45212,7 +45212,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -45265,7 +45265,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -45300,7 +45300,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -45353,7 +45353,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -45383,7 +45383,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -45441,7 +45441,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -45476,7 +45476,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -45531,7 +45531,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -45654,7 +45654,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -45793,7 +45793,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -45957,7 +45957,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -46131,7 +46131,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -46222,7 +46222,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -46305,7 +46305,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -46396,7 +46396,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -46481,7 +46481,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -46525,7 +46525,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -46568,7 +46568,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -46617,7 +46617,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -46660,7 +46660,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -46724,14 +46724,14 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::WoodVulnerability.id()),
@@ -46782,7 +46782,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -46846,14 +46846,14 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -46909,7 +46909,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -46974,14 +46974,14 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -47037,7 +47037,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -47122,7 +47122,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -47139,7 +47139,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -47195,7 +47195,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -47306,7 +47306,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -47323,7 +47323,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -47384,7 +47384,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -47500,7 +47500,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -47517,7 +47517,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -47580,7 +47580,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -47663,7 +47663,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -47746,7 +47746,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -47849,7 +47849,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -47952,7 +47952,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -48106,7 +48106,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -48260,7 +48260,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -48376,7 +48376,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved101.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::ExaltedUndeadTrait.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -48424,7 +48424,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -48540,7 +48540,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved101.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::ExaltedUndeadTrait.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -48607,7 +48607,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -48679,7 +48679,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsTwo),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -48741,7 +48741,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -48802,7 +48802,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsTwo),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -48874,7 +48874,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -48935,7 +48935,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsTwo),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -49038,7 +49038,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -49094,7 +49094,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsTwo),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -49197,7 +49197,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -49253,7 +49253,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsTwo),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -49374,7 +49374,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -49396,7 +49396,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -49462,7 +49462,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsTwo),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -49583,7 +49583,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -49605,7 +49605,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -49671,7 +49671,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsTwo),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -49797,7 +49797,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -49819,7 +49819,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -49885,7 +49885,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsTwo),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -50011,7 +50011,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -50033,7 +50033,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -50099,7 +50099,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsTwo),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -50220,7 +50220,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -50242,7 +50242,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -50308,7 +50308,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsTwo),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -50434,7 +50434,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -50456,7 +50456,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -50527,7 +50527,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsTwo),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -50653,7 +50653,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -50675,7 +50675,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -50746,7 +50746,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsTwo),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -50877,7 +50877,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -50899,7 +50899,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -50972,7 +50972,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -51044,7 +51044,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -51111,7 +51111,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -51162,7 +51162,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -51229,7 +51229,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -51285,7 +51285,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -51373,7 +51373,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -51424,7 +51424,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Wary),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::LawfulEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -51532,7 +51532,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -51593,7 +51593,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Wary),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::LawfulEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -51699,7 +51699,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -51721,7 +51721,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -51787,7 +51787,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Wary),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::LawfulEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -51888,7 +51888,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -51910,7 +51910,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -51976,7 +51976,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Wary),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::LawfulEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -52082,7 +52082,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -52104,7 +52104,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -52170,7 +52170,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Wary),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::LawfulEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -52276,7 +52276,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -52298,7 +52298,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -52366,7 +52366,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -52408,7 +52408,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -52471,7 +52471,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -52518,7 +52518,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -52581,7 +52581,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -52633,7 +52633,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -52696,7 +52696,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -52748,7 +52748,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -52811,7 +52811,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -52868,7 +52868,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -52936,7 +52936,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -52988,7 +52988,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -53061,7 +53061,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -53113,7 +53113,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -53191,7 +53191,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -53253,7 +53253,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -53333,7 +53333,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -53400,7 +53400,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -53467,7 +53467,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -53534,7 +53534,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -53601,7 +53601,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -53673,7 +53673,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -53755,7 +53755,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -53827,7 +53827,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -53914,7 +53914,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -53986,7 +53986,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -54063,7 +54063,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -54140,7 +54140,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -54217,7 +54217,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -54294,7 +54294,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -54371,7 +54371,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -54448,7 +54448,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -54540,7 +54540,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -54628,7 +54628,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -54776,7 +54776,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -54863,7 +54863,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -54973,7 +54973,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -55068,7 +55068,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -55180,7 +55180,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -55267,7 +55267,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -55324,7 +55324,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -55406,7 +55406,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -55488,7 +55488,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -55585,7 +55585,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -55692,7 +55692,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -55779,7 +55779,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -55871,7 +55871,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -55978,7 +55978,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -56070,7 +56070,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -56167,7 +56167,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -56275,7 +56275,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -56423,7 +56423,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -56513,7 +56513,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -56571,7 +56571,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -56679,7 +56679,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -56754,7 +56754,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -56812,7 +56812,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -56925,7 +56925,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -57010,7 +57010,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -57093,7 +57093,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -57183,7 +57183,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -57243,7 +57243,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Reconsiders),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -57320,7 +57320,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Reconsiders),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -57397,7 +57397,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Reconsiders),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -57499,7 +57499,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Reconsiders),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -57591,7 +57591,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Reconsiders),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -57678,7 +57678,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Reconsiders),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -57765,7 +57765,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Reconsiders),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -57848,7 +57848,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Reconsiders),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -57909,7 +57909,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::Family(EffectTagId::ActionPhase.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -57957,7 +57957,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Reconsiders),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -58018,7 +58018,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -58066,7 +58066,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::Reconsiders),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -58111,7 +58111,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -58178,7 +58178,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -58250,7 +58250,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -58337,7 +58337,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -58419,7 +58419,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -58501,7 +58501,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -58584,7 +58584,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -58697,7 +58697,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -58769,7 +58769,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -58851,7 +58851,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -58933,7 +58933,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -59005,7 +59005,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -59083,7 +59083,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -59186,7 +59186,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -59291,7 +59291,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -59358,7 +59358,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -59425,7 +59425,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -59492,7 +59492,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -59559,7 +59559,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -59626,7 +59626,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -59693,7 +59693,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -59765,7 +59765,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -59837,7 +59837,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -59920,7 +59920,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -60013,7 +60013,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -60109,7 +60109,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -60211,7 +60211,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -60307,7 +60307,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -60395,7 +60395,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -60493,7 +60493,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -60591,7 +60591,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -60658,7 +60658,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::ReservedOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -60730,7 +60730,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -60824,7 +60824,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::ReservedOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -60932,7 +60932,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::ReservedOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralGood),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -60997,7 +60997,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::Family(EffectTagId::InnateActorAction.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -61045,7 +61045,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsOne),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::NeutralEvil),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -61243,7 +61243,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -61298,7 +61298,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[],
         },
@@ -61339,7 +61339,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[],
         },
@@ -61380,7 +61380,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[],
         },
@@ -61421,7 +61421,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[],
         },
@@ -61462,7 +61462,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[ActorTemplateGrant::Effect(ActorGrant {
                 effect: CatalogEffect::Action(ActionId::Poison.id()),
@@ -61507,7 +61507,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -61574,7 +61574,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -61638,7 +61638,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -61715,7 +61715,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -61802,7 +61802,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -61885,7 +61885,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -61968,7 +61968,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -62056,7 +62056,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -62144,7 +62144,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -62238,7 +62238,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -62337,7 +62337,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -62436,7 +62436,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -62525,7 +62525,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -62614,7 +62614,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -62717,7 +62717,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -62773,7 +62773,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -62831,7 +62831,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsFour),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::ChaoticNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -62882,7 +62882,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -62942,7 +62942,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -63004,7 +63004,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -63071,7 +63071,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -63138,7 +63138,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -63220,7 +63220,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -63303,7 +63303,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -63381,7 +63381,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -63437,7 +63437,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -63500,7 +63500,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -63545,7 +63545,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -63605,7 +63605,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -63667,7 +63667,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -63740,7 +63740,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -63786,7 +63786,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -63864,7 +63864,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -63915,7 +63915,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -63983,7 +63983,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -64029,7 +64029,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -64206,7 +64206,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -64228,7 +64228,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::UnholyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -64396,7 +64396,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -64418,7 +64418,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::UnholyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -64586,7 +64586,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -64608,7 +64608,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::UnholyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -64776,7 +64776,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -64798,7 +64798,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::UnholyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
-                    tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
+                    tag: CatalogRecordTag::Family(EffectTagId::AlignmentAuraCatalogFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
                     effect: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
@@ -64861,7 +64861,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -64928,7 +64928,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -64995,7 +64995,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -65062,7 +65062,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -65119,7 +65119,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -65315,7 +65315,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -65387,7 +65387,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 divine_library: false,
                 arcane_library: false,
                 extra_pack_members: 0,
-                temperament: TemperamentProfile::Fixed(ActorTemperament::AlwaysHuntsThree),
+                temperament: TemperamentProfile::Fixed(ActorTemperament::TrueNeutral),
             },
             grants: &[
                 ActorTemplateGrant::Effect(ActorGrant {
@@ -65548,48 +65548,48 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
         // Alignment text keyed by temperament rather than an implicit ordinal.
         temperament_descriptions: &[
             TemperamentDescription {
-                temperament: ActorTemperament::Timid,
+                temperament: ActorTemperament::LawfulGood,
                 text: "lawful good",
             },
             TemperamentDescription {
-                temperament: ActorTemperament::ReservedOne,
+                temperament: ActorTemperament::NeutralGood,
                 text: "neutral good",
             },
             TemperamentDescription {
-                temperament: ActorTemperament::Reconsiders,
+                temperament: ActorTemperament::ChaoticGood,
                 text: "chaotic good",
             },
             TemperamentDescription {
-                temperament: ActorTemperament::ReservedThree,
+                temperament: ActorTemperament::LawfulNeutral,
                 text: "lawful neutral",
             },
             TemperamentDescription {
-                temperament: ActorTemperament::AlwaysHuntsThree,
+                temperament: ActorTemperament::TrueNeutral,
                 text: "neutral neutral",
             },
             TemperamentDescription {
-                temperament: ActorTemperament::AlwaysHuntsFour,
+                temperament: ActorTemperament::ChaoticNeutral,
                 text: "chaotic neutral",
             },
             TemperamentDescription {
-                temperament: ActorTemperament::Wary,
+                temperament: ActorTemperament::LawfulEvil,
                 text: "lawful evil",
             },
             TemperamentDescription {
-                temperament: ActorTemperament::AlwaysHuntsOne,
+                temperament: ActorTemperament::NeutralEvil,
                 text: "neutral evil",
             },
             TemperamentDescription {
-                temperament: ActorTemperament::AlwaysHuntsTwo,
+                temperament: ActorTemperament::ChaoticEvil,
                 text: "chaotic evil",
             },
         ],
         // Base EPS thresholds keyed by human class identity.
         experience_requirements: &[
             ClassExperienceRequirement {
-                class: AdvancementClass::ReservedZero,
+                class: AdvancementClass::Townsperson,
                 base: 1,
-            }, // reserved class identity.
+            }, // townsperson.
             ClassExperienceRequirement {
                 class: AdvancementClass::Fighter,
                 base: 20,
@@ -65651,13 +65651,13 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 base: 45,
             }, // paladin.
             ClassExperienceRequirement {
-                class: AdvancementClass::ReservedSixteen,
+                class: AdvancementClass::CityGuard,
                 base: 10,
-            }, // reserved class identity.
+            }, // city guard.
             ClassExperienceRequirement {
-                class: AdvancementClass::ReservedSeventeen,
+                class: AdvancementClass::Shopkeeper,
                 base: 10,
-            }, // reserved class identity.
+            }, // shopkeeper.
             ClassExperienceRequirement {
                 class: AdvancementClass::MasterFighter,
                 base: 10,

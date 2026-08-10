@@ -615,6 +615,7 @@ fn corrode_weapon(
         .effects
         .find_by_kind(game.items.get(item).effects, EffectKindId::Poison.id())
         .is_none()
+        || game.items.get(item).is_campaign_artifact()
     {
         return;
     }

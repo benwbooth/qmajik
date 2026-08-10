@@ -9,14 +9,15 @@
 use crate::actorsys::{
     create_chained_cell_entity, create_level_cell_entity, populate_level_actors, ActorGameServices,
 };
+use crate::campaign::{depth_contains_sapphire, unlocked_sapphire_count};
 use crate::catalog_symbols::{EffectKindId, EffectTagId};
 use crate::cellrm::{
     add_node_chain_to_cell, mark_square as mark_map_square, matching_cell_near_step, place_on_map,
     remove_creature_at, remove_map_cell_link, reset_square, set_square_kind,
 };
 use crate::model::{
-    Direction, EffectFlags, EffectRecord, GameInt, GameState, GameWord, ItemClass, ItemFlags,
-    Position, TerrainFixtureKind, TerrainGlyph, TerrainKind,
+    Direction, EffectFlags, EffectRecord, GameInt, GameState, GameWord, GemVariant, ItemClass,
+    ItemFlags, Position, TerrainFixtureKind, TerrainGlyph, TerrainKind, TreasureKind,
 };
 use crate::platform::{GameKey, MessageSink, RandomSource, SoundEffect};
 use crate::poolmem::{rebuild_related_references, PoolGameServices, PoolState};
@@ -1615,6 +1616,56 @@ pub fn spawn_level_supplies(
     }
 }
 
+/// Place the restored campaign's sapphire for this depth, when applicable.
+///
+/// The shareware executable contains the thirteen-sapphire victory predicate
+/// but no reachable campaign distribution. Depths 2 through 14 each receive
+/// one identified sapphire. Regeneration replaces a lost gem only while the
+/// number of live Sapphires is below the cumulative allowance for this depth;
+/// stair cycling therefore cannot duplicate a completed depth's reward.
+pub fn spawn_campaign_sapphire(
+    game: &mut GameState,
+    services: &mut impl MapGameServices,
+    dungeon_level: GameInt,
+) -> Option<Position> {
+    if !depth_contains_sapphire(dungeon_level)
+        || active_quest_sapphire_count(game) >= unlocked_sapphire_count(dungeon_level)
+    {
+        return None;
+    }
+    let sapphire = manufacture_item(
+        game,
+        services,
+        ItemManufactureRequest {
+            item_class: ItemClass::Treasure as u8,
+            kind: Some(TreasureKind::Gem as usize),
+            variant: Some(GemVariant::Sapphire as usize),
+            level: dungeon_level,
+            enchantment: None,
+            property_group: Some(usize::MAX),
+        },
+    )?;
+    game.items
+        .get_mut(sapphire)
+        .flags
+        .insert(ItemFlags::IDENTIFIED | ItemFlags::APPRAISED);
+    place_on_map(game, services, None, Some(sapphire))
+}
+
+/// Count live Sapphire records wherever they currently are: on the floor, in
+/// a pack, or fastened to the Touchstone. Freed pool slots do not count.
+fn active_quest_sapphire_count(game: &GameState) -> usize {
+    game.items
+        .iter()
+        .filter(|(_, item)| {
+            !item.flags.contains(ItemFlags::FREED)
+                && item.item_class == ItemClass::Treasure as u8
+                && item.kind == TreasureKind::Gem as u8
+                && item.variant == GemVariant::Sapphire as u8
+        })
+        .count()
+}
+
 #[derive(Clone, Copy)]
 /// Precomputed edges and midpoints for one rectangular dungeon building.
 struct BuildingDimensions {
@@ -2103,6 +2154,7 @@ pub fn generate_level_map(
 
     populate_level_actors(pool(state), game, services, depth, actor_population_mode);
     spawn_level_supplies(game, services, depth);
+    let _ = spawn_campaign_sapphire(game, services, depth);
 }
 
 #[cfg(test)]
@@ -2251,5 +2303,31 @@ mod tests {
     fn message_split_keeps_the_recovered_leading_space() {
         assert_eq!(split_message("alpha beta", 7), ("alpha", Some(" beta")));
         assert_eq!(split_message("unbroken", 4), ("unbroken", None));
+    }
+
+    #[test]
+    fn sapphire_recovery_counts_only_live_matching_quest_gems() {
+        let mut game = GameState::default();
+        game.items.insert(crate::model::Item {
+            item_class: ItemClass::Treasure as u8,
+            kind: TreasureKind::Gem as u8,
+            variant: GemVariant::Sapphire as u8,
+            ..crate::model::Item::default()
+        });
+        game.items.insert(crate::model::Item {
+            item_class: ItemClass::Treasure as u8,
+            kind: TreasureKind::Gem as u8,
+            variant: GemVariant::Sapphire as u8,
+            flags: ItemFlags(ItemFlags::FREED),
+            ..crate::model::Item::default()
+        });
+        game.items.insert(crate::model::Item {
+            item_class: ItemClass::Treasure as u8,
+            kind: TreasureKind::Gem as u8,
+            variant: GemVariant::Ruby as u8,
+            ..crate::model::Item::default()
+        });
+
+        assert_eq!(active_quest_sapphire_count(&game), 1);
     }
 }

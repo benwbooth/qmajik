@@ -665,7 +665,7 @@ def cover_story() -> list:
         Spacer(1, 0.12 * inch),
         Paragraph("Rules - Commands - Sorcery - Bestiary - Artifacts - Survival", small_style),
         Spacer(1, 0.22 * inch),
-        Paragraph("1991 SHAREWARE EDITION - RECOVERED REFERENCE", small_style),
+        Paragraph("FULL CAMPAIGN EDITION - RECOVERED RULES RESTORED", small_style),
         NextPageTemplate("Body"),
         PageBreak(),
     ]

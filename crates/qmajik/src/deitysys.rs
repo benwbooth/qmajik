@@ -491,6 +491,11 @@ pub fn pray_or_sacrifice(
 
     if answer == b'y' {
         if let Some(selected_item) = services.choose_sacrifice(game, actor) {
+            if game.items.get(selected_item).is_campaign_artifact() {
+                services.write_message_line("the Touchstone refuses the sacrifice");
+                charge_prayer_moves(game, actor, services);
+                return true;
+            }
             let equipment = game.actors.get(actor).equipment.as_ref();
             let right_hand = equipment.and_then(|slots| slots.right_hand());
             let left_hand = equipment.and_then(|slots| slots.left_hand());
@@ -840,7 +845,7 @@ pub fn put_matching_actors_to_sleep(game: &mut GameState, services: &mut impl De
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{ActorStats, ActorVariant, Calendar, EquipmentSlots};
+    use crate::model::{ActorStats, ActorVariant, Calendar, EquipmentSlots, QuestItemRole};
     use std::collections::VecDeque;
 
     #[derive(Default)]
@@ -1173,6 +1178,37 @@ mod tests {
                 "sacrifice an item to Gaia? (y/n)"
             ]
         );
+    }
+
+    #[test]
+    fn campaign_artifact_refuses_sacrifice_and_remains_in_inventory() {
+        let (mut game, hero) = game_with_hero();
+        let touchstone = game.items.insert(Item {
+            quest_role: QuestItemRole::Touchstone,
+            ..Item::default()
+        });
+        game.actors.get_mut(hero).inventory = Some(touchstone);
+        let mut deities = DeityState::default();
+        let mut services = Services {
+            keys: VecDeque::from([b'y']),
+            selected_item: Some(touchstone),
+            pace: 3,
+            ..Services::default()
+        };
+
+        assert!(pray_or_sacrifice(
+            &mut game,
+            &mut deities,
+            hero,
+            &mut services,
+        ));
+        assert_eq!(game.actors.get(hero).inventory, Some(touchstone));
+        assert_eq!(game.actors.get(hero).stored_moves, 9);
+        assert!(services.removed_items.is_empty());
+        assert!(services
+            .messages
+            .iter()
+            .any(|message| message == "the Touchstone refuses the sacrifice"));
     }
 
     #[test]

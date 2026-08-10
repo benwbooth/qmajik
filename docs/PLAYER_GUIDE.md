@@ -2,7 +2,7 @@
 
 ![A fighter's original VGA map symbol](assets/player-guide/monsters/species-00-variant-01-fighter.svg)
 
-This guide documents the 1991 shareware release of **Quik Majik Adventure** and the behavior preserved by this repository's DOS, modern C, and native Rust builds. It is based on the recovered gameplay source, typed catalogs, original `README.DOC`, and the original VGA resources. Where the recovered program contains a bug or unfinished feature, the guide says so instead of inventing a rule.
+This guide documents the native Rust **full-campaign edition** of **Quik Majik Adventure**. Its rules come from the checksum-exact 1991 DOS reconstruction, the translated gameplay source, typed catalogs, original `README.DOC`, and original VGA resources. The Rust edition supplies the missing campaign progression and ending while the DOS and modern C editions remain faithful historical builds. Deliberate differences are called out instead of being presented as recovered facts.
 
 The exhaustive illustrated catalogs are separate so this guide remains readable:
 
@@ -13,9 +13,9 @@ The exhaustive illustrated catalogs are separate so this guide remains readable:
 
 ## The short version
 
-You receive a randomly selected hero from sixteen playable classes, a set of identified high-level equipment, and a procedurally generated dungeon level. You move one turn at a time, fight or negotiate with creatures, collect and identify items, manage hunger, cast spells from books, interact with doors and traps, recruit followers, and survive for as long as possible.
+You receive a level-one hero selected from seventeen playable classes, identified low-rank equipment, and the Touchstone needed for the main quest. You move one turn at a time, fight or negotiate with creatures, collect and identify items, manage hunger, cast spells from books, interact with doors and traps, recruit followers, and descend through a procedurally generated dungeon.
 
-This release is explicitly a shareware “mini-adventure.” It starts on dungeon level 75, does not expose character saving, and both stair commands report that the stairs are broken. The recovered executable contains a victory check, but the required anchor item is not produced by the ordinary item catalog. See [Victory, ending, and the shareware boundary](#victory-ending-and-the-shareware-boundary) for the exact rule and limitation.
+The goal is to recover one Sapphire from each dungeon depth 2 through 14, fasten all thirteen to the Touchstone, and wear the completed Touchstone to break the dungeon's curse. Stairs work in both directions, so the quest can be completed through ordinary play. See [The Sapphire quest and victory](#the-sapphire-quest-and-victory).
 
 ## Starting the game
 
@@ -29,15 +29,17 @@ The title sequence shows the dragon, the MajiK logo, and two information pages. 
 
 The game then:
 
-1. chooses one of sixteen playable human classes;
-2. creates a level-20 hero;
+1. chooses one of seventeen playable human classes, including Rogue;
+2. creates a level-one hero with zero EPS;
 3. gives the hero one weapon, four pieces of armour, and ten general items;
-4. identifies the starting equipment;
-5. creates the hero's spellbooks, class powers, hunger, and other persistent effects;
-6. generates dungeon level 75; and
-7. places the hero and begins the turn scheduler.
+4. rolls base item ranks 1 through 3, raises a family to its catalog minimum
+   when necessary, and identifies every starting item;
+5. adds the identified Touchstone quest shield;
+6. creates the hero's spellbooks, class powers, hunger, and other persistent effects;
+7. generates dungeon level 1; and
+8. places the hero and begins the turn scheduler.
 
-The original shareware documentation warns, accurately, that “you may not survive very long.”
+The full campaign deliberately starts gently, but it still uses the recovered combat, hunger, magic, and item-durability rules. Advance carefully rather than treating the opening floor as an action tutorial with no consequences.
 
 ## Reading the screen
 
@@ -57,15 +59,15 @@ The side panel reports the currently focused creature, normally the hero. Its ab
 
 | Display | Meaning |
 |---|---|
-| `DunLev 75` | Current dungeon depth. This is not character level. Levels 1 and 2 have the special headings `Royal City` and `City Sewers`; the shareware adventure starts at dungeon level 75. |
+| `DunLev 1` | Current dungeon depth. This is not character level. Levels 1 and 2 have the special headings `Royal City` and `City Sewers`. |
 | `HPS:n` | Current hit points. The compact side panel does not show the maximum; the `S` status screen provides fuller information. At zero or below, an actor dies. |
-| `EPS:n` | Total accumulated experience points. The acronym means **experience points**. The number is huge at the start because the supplied level-20 hero is seeded with 2,916,352 EPS. See [Experience points](#experience-points). |
-| `LEV:n` | Character level of the focused actor, initially 20 for the hero and capped at 30. Do not confuse this with `DunLev`. |
+| `EPS:n` | Total accumulated **experience points**, initially zero. EPS is cumulative: advancement compares this total with the next threshold and does not spend it. See [Experience points](#experience-points). |
+| `LEV:n` | Character level of the focused actor, initially 1 for the hero and capped at 30. Do not confuse this with `DunLev`. |
 | `AC:n` | Effective armour class: the actor's base armour value plus active armour/power effects, including relevant equipment magic. In this game a larger protective value is better. Shields also participate in combat through their own interception rules. |
 | `MANA:n` | Current spell mana, spent when a spell is successfully paid for. The compact panel does not show maximum mana. |
 | `TIME:n` | The signed, wrapping scheduler clock used to order actor and effect events. It is game-turn timing, not a real-world time or the full day/month/year calendar. |
 
-`EPS` can therefore be much larger than every other visible statistic without being corrupt. The level formula doubles early thresholds and later adds 262,144 at a time, so seven-digit totals are normal for an advanced character. The shareware setup deliberately gives its high-level sample hero a correspondingly large banked total.
+`EPS` can eventually become much larger than every other visible statistic without being corrupt. The level formula doubles early thresholds and later adds 262,144 at a time, so seven-digit totals are normal for an advanced character. A brand-new full-campaign hero should show `EPS:0`; the enormous starting value belongs only to the preserved historical demo rules.
 
 The message panel at the bottom explains attacks, discoveries, item use, conditions, and failed commands. Read it carefully: many interactions consume a turn even when they fail.
 
@@ -86,8 +88,8 @@ Commands are case-sensitive. Uppercase and lowercase letters can mean different 
 | `Delete` | Wait | Rests for one turn without the period key's explicit interaction refresh. |
 | Shift plus directional keypad/arrow input | Pan map | Moves the viewport without moving the hero. The recovered command pans in larger jumps. |
 | `Insert` | Center map | Recenters the viewport on the hero. |
-| `<` | Go upstairs | Present in the interface, but this shareware build says “these stairs are broken!” |
-| `>` | Go downstairs | Present in the interface, but this shareware build says “these stairs are broken!” |
+| `<` | Go upstairs | While standing on an upstairs fixture, generates the previous depth and places the party at a downstairs fixture. Depth 1 is the upper boundary. |
+| `>` | Go downstairs | While standing on a downstairs fixture, generates the next depth and places the party at an upstairs fixture. |
 
 Diagonal movement is real movement, not a viewport shortcut. Confusion can scramble a chosen direction into a random non-center direction.
 
@@ -165,7 +167,7 @@ The original has an overflow warning for effective pace above 27. If it appears,
 
 ## Characters and classes
 
-The shareware start chooses one class uniformly from the sixteen entries below. This is the exact draw table: **Bishop is a possible hero and Rogue is not**, even though Rogue has a complete template elsewhere in the bestiary. “Magic” identifies the spell library created for the hero. The combat numbers are the class template values before the level-20 hero scaling described below.
+The full campaign chooses one class uniformly from the seventeen entries below. Rogue's complete recovered template has been restored to the draw alongside the original sixteen choices. “Magic” identifies the spell library created for the hero. These are the actual level-one template values before equipment or temporary effects.
 
 | Class | Magic | Hit dice | Base hit / damage / armour | Stealth | Development |
 |---|---|---:|---:|---:|---|
@@ -185,31 +187,30 @@ The shareware start chooses one class uniformly from the sixteen entries below. 
 | Illusionist | Arcane | 6d8+20 | 50 / 5 / 35 | 110 | Intelligence; protected arcane specialist. |
 | Necromancer | Arcane | 6d8+20 | 50 / 5 / 25 | 110 | Intelligence; death-oriented arcane specialist. |
 | Alchemist | Arcane | 6d8+20 | 50 / 5 / 25 | 110 | Intelligence; item/transformation-oriented arcane specialist. |
+| Rogue | None | 6d8+20 | 65 / 8 / 45 | 110 | General item specialist; a sturdy class restored from the complete catalog template. |
 
-The bestiary also contains Rogue, Master Fighter, Master Thief, Priestess, Cardinal, and other human templates, but they are not in this shareware starting draw. Their exact definitions appear at the start of the [monster and character reference](reference/monsters.md).
+The bestiary also contains Master Fighter, Master Thief, Priestess, Cardinal, and other human templates that are monsters or non-player variants rather than starting classes. Their exact definitions appear at the start of the [monster and character reference](reference/monsters.md).
 
-### The level-20 starting hero
+### The level-one starting hero
 
-The hero is created at character level 20. Level is distinct from the **dungeon level**, which is fixed at 75 in this release. Character creation applies the recovered level-scaling rules to the selected class:
+The hero is created at character level 1 with zero EPS. Character level is distinct from **dungeon level**, which also happens to begin at 1. Creation still uses the recovered actor factory, but level-one scaling adds no artificial attribute or hit-die bonus:
 
-- four points (`level / 5`) are added to every base attribute and to base damage;
-- twenty points are added to to-hit and stealth;
-- two dice (`level / 10`) are added to the class's hit-dice count;
-- template armour and shield values receive the recovered level scaling;
-- the deep-dungeon start sets base pace to a random 1 or 2; and
-- maximum hit points are rolled from the scaled class dice, while maximum mana starts at `20d4+4`, so two heroes of the same class need not begin identically.
+- base attributes, damage, to-hit, stealth, armour, shield, and pace begin at their class template values;
+- maximum hit points are rolled from the class's listed hit dice;
+- maximum mana starts at `1d4+4`, so two heroes of the same class need not begin identically; and
+- later levels apply the recovered scaling and advancement rules normally.
 
-These are the six **actual base attributes after level-20 scaling**, before equipment, wounds, curses, blessings, hunger, or temporary effects:
+These are the six **actual base attributes at level one**, before equipment, wounds, curses, blessings, hunger, or temporary effects:
 
 | Class group | STR | DEX | CON | INT | WIS | CHA |
 |---|---:|---:|---:|---:|---:|---:|
-| Fighter, Priest, Mage, Ranger, Knight, Assassin, Monk, Illusionist, Necromancer, Alchemist | 19 | 16 | 16 | 16 | 16 | 16 |
-| Thief | 18 | 16 | 16 | 22 | 16 | 16 |
-| Samurai | 26 | 34 | 19 | 19 | 19 | 19 |
-| Paladin | 21 | 19 | 18 | 19 | 17 | 19 |
-| Ninja | 21 | 17 | 19 | 23 | 19 | 19 |
-| Bishop | 22 | 29 | 16 | 19 | 16 | 16 |
-| Druid | 16 | 19 | 19 | 19 | 19 | 19 |
+| Fighter, Priest, Mage, Ranger, Knight, Assassin, Monk, Illusionist, Necromancer, Alchemist, Rogue | 15 | 12 | 12 | 12 | 12 | 12 |
+| Thief | 14 | 12 | 12 | 18 | 12 | 12 |
+| Samurai | 22 | 30 | 15 | 15 | 15 | 15 |
+| Paladin | 17 | 15 | 14 | 15 | 13 | 15 |
+| Ninja | 17 | 13 | 15 | 19 | 15 | 15 |
+| Bishop | 18 | 25 | 12 | 15 | 12 | 12 |
+| Druid | 12 | 15 | 15 | 15 | 15 | 15 |
 
 ### Attributes
 
@@ -237,19 +238,20 @@ The source's actor template calls the second attribute `agility`; player-facing 
 
 ### Experience points
 
-The side panel labels experience points **EPS**. When a non-follower dies, its template XP reward is added to the focused hero and the level check runs. Followers do not award their XP to the hero when they die. There is no separate quest-XP system in the recovered shareware loop.
+The side panel labels experience points **EPS**. A new hero starts at zero. When a non-follower dies, its template XP reward is added to the focused hero and the level check runs. Followers do not award their XP to the hero when they die. There is no separate quest-XP system.
 
 Each class has a small base threshold. To compute the threshold for advancing from current level `L`, start with that base and repeat the following `L - 1` times: double values below 262,144; once the value reaches 262,144, add 262,144 instead. The check uses total accumulated EPS, not points earned since the last level.
 
-| Classes | Base threshold | Threshold while level 20 |
-|---|---:|---:|
-| Thief, Fighter | 20 | 1,638,400 |
-| Priest, Druid | 25 | 1,720,320 |
-| Mage, Illusionist, Necromancer, Alchemist | 35 | 1,859,584 |
-| Ranger, Knight, Assassin, Ninja, Paladin | 45 | 1,941,504 |
-| Monk, Bishop, Samurai | 50 | 1,982,464 |
+| Classes | EPS required for the first promotion |
+|---|---:|
+| Rogue | 10 |
+| Thief, Fighter | 20 |
+| Priest, Druid | 25 |
+| Mage, Illusionist, Necromancer, Alchemist | 35 |
+| Ranger, Knight, Assassin, Ninja, Paladin | 45 |
+| Monk, Bishop, Samurai | 50 |
 
-The level-20 setup seeds every hero with **2,916,352 EPS**. That already exceeds several hidden thresholds. Consequently, the first later XP award invokes the level loop and normally advances Fighter, Thief, Priest, Druid, Mage, Illusionist, Necromancer, and Alchemist to at least level 25; the other starting classes reach at least level 24. A large monster reward can carry the hero farther. This abrupt multi-level rise is a recovered shareware quirk, not a documentation typo.
+Because ordinary human and monster rewards can exceed these small first thresholds, the first defeated opponent may grant more than one level. That is expected: the advancement loop keeps checking the cumulative EPS total until the hero reaches the first unmet threshold.
 
 ### What happens when a level is gained
 
@@ -467,56 +469,49 @@ Do not infer an effect solely from colour. Use `S`, identify magic, message text
 
 ## Dungeon generation and exploration
 
-The map is 100 rows by 50 columns. Generation combines rooms/buildings, corridors, walls, rubble/floor variants, doors, objects, traps, fields, and a depth-scaled actor population. Random calls intentionally remain in recovered order, so a given seed can be compared across the modern C and Rust ports.
+The map is 100 rows by 50 columns. Generation combines rooms/buildings, corridors, walls, rubble/floor variants, doors, objects, traps, fields, and a depth-scaled actor population. The Rust campaign intentionally changes a few generation parameters, so exact seeded frame parity with the historical ports is not expected after starting play.
 
-Creature and item generation use rank/depth data. Deeper or high-numbered levels can admit stronger definitions and richer objects. The shareware starts at 75 specifically to provide an immediately dangerous sample of the broader game.
+Creature and item generation use rank/depth data. Deeper levels admit stronger definitions and richer objects. For a fairer opening, the Rust edition uses roughly `depth + 5` creatures, capped at 24, gives about 30% of ordinary monsters an actively hunting temperament, and requests monster rank `depth / 4 + 1`. The hero's passive regeneration check is 20% per due tick; monsters retain the recovered 10% check.
 
-Because stairs are disabled, treat a generated level as a self-contained expedition:
+Every generated floor has two upstairs and two downstairs fixtures. Stair travel regenerates the destination floor, carries the party across, and places it on a fixture leading back the way it came. A revisited quest depth replaces a missing Sapphire only when the number still in the world is below the cumulative allowance for the depth reached. This prevents a destroyed or abandoned gem from making a no-save campaign unwinnable without allowing stair cycling to duplicate rewards.
+
+Treat each descent as an expedition:
 
 - establish a safe area;
 - map nearby corridors before spending scarce resources;
 - locate food, healing, and an escape route around strong enemies;
 - search doors, room edges, and fixture-heavy cells;
-- avoid filling the pack with low-grade clutter; and
-- use parley and followers to extend survival rather than fighting everything.
+- avoid filling the pack with low-grade clutter;
+- use parley and followers to extend survival rather than fighting everything; and
+- recover the depth's Sapphire before moving farther down.
 
-## Victory, ending, and the shareware boundary
+## The Sapphire quest and victory
 
-The recovered executable contains three victory messages:
+The reconstructed executable preserved the shape of a victory condition but not an obtainable anchor or a working route through the dungeon. The Rust campaign completes that design with ordinary semantic game objects:
 
-> you have collected all the gems!
->
-> you are a winner!!!
->
-> please retire this character
-
-They are emitted only after wearing a very specific chained item:
-
-1. the worn anchor must be the special shield-kind object referred to by the recovered source as the **touchstone**;
-2. its variant byte must be 7;
-3. it must be marked as chained;
-4. the chain must then contain thirteen consecutive treasure-class gem items;
-5. every follower must be gem variant 7, the **Sapphire gem**; and
-6. each intermediate follower must continue the chain until the thirteenth is reached.
+1. A new hero receives an identified **Touchstone**, represented by a dependable small shield with an explicit quest role.
+2. Dungeon depths 2 through 14 each contain one identified **Sapphire**.
+3. Wear the Touchstone with `w`; it occupies the shield arm.
+4. Pick up each Sapphire and use `w` on it. Its fastener property attaches it to the worn Touchstone rather than occupying another equipment slot.
+5. Once the chain holds all thirteen Sapphires, the dungeon's curse breaks and the game presents the completed-campaign ending.
 
 ![Shield/touchstone family](assets/player-guide/items/class-03-kind-03-shield.svg)
 ![Gem family](assets/player-guide/items/class-07-kind-01-gem.svg)
 
-The check runs after the anchor is worn. It does not end the process; it prints the messages and asks the player to retire the character.
+Sapphires are deliberately separate, non-stackable fastener items. The Touchstone can hold thirteen followers; ordinary fastener anchors retain the recovered seven-follower limit. The validator checks semantic identities, not a magic shield variant number: the root must have the `Touchstone` quest role and every follower must be a Sapphire. Because the recovered interface has no save or replacement command, the Touchstone cannot be sold or sacrificed and ignores ordinary shield wear, corrosion, collision damage, and shattering.
 
-However, the armour catalog's shield family defines variants 0 through 5 only. No ordinary generation or transformation path in this shareware source creates shield variant 7, and the stair/save features advertised for the commercial game are absent. Therefore the exact victory predicate exists, but an unmodified shareware playthrough cannot assemble its anchor through normal commands. This is a recovered limitation, not a strategy secret.
-
-For testing or future restoration, the technical win recipe is “wear a chained shield-family item with selector 7 followed by thirteen chained Sapphire gems.” A future gameplay completion should give that selector a real touchstone definition and an obtainable path without changing the preserved DOS executable's behavior.
+There is still no save-game command in the recovered interface, so the current campaign is a single-session run. Sapphire regeneration is a bounded recovery measure: the live total can never exceed the current depth's cumulative allowance, and the intended route supplies exactly one on each of thirteen consecutive depths.
 
 ## Survival strategy
 
 ### Opening turns
 
 1. Press `e`, `i`, and `S` on yourself to understand the random class and loadout.
-2. Keep the best weapon accessible and make sure a two-handed choice is actually worth losing the second hand.
-3. Identify healing, food, ranged, detection, and escape resources before moving far.
-4. Search the starting area and inspect nearby fixtures.
-5. Avoid waking or engaging multiple creatures until you know their strength.
+2. Locate the Touchstone in the starting pack and wear it when you can spare the shield arm.
+3. Keep the best weapon accessible and make sure a two-handed choice is actually worth losing the second hand.
+4. Identify healing, food, ranged, detection, and escape resources before moving far.
+5. Search the starting area and inspect nearby fixtures.
+6. Avoid waking or engaging multiple creatures until you know their strength.
 
 ### Resource priorities
 
@@ -561,16 +556,8 @@ The following generated pages are part of this manual and are regenerated from t
 - [Spell table](reference/spells.md): 73 unique arcane/divine actions plus both menu orderings.
 - [Map table](reference/map-symbols.md): every fixture family and all six VGA terrain images.
 
-Regenerate the tables and lossless SVG art with:
-
-```sh
-nix develop path:. -c cargo run -p qmajik --example generate_player_reference
-```
-
 The illustrations are not redrawn approximations. They are decoded from the original `VGAPIC` and `VGATERR` files through the same character-to-picture mapping and EGA palette used by the game.
 
 ## Documentation provenance
 
-Rules in this guide come from the translated modules that implement input, commands, inventory, combat, actors, effects, deities, map generation, status, and victory. Generated numeric tables come directly from `item_catalog()`, `bestiary_catalog()`, and `type_catalog()`. The shareware scope and level-75 start are also stated by the original `README.DOC`.
-
-Spelling such as “magic missle,” “dispell magic,” “beneficiant,” and “adolesant” is preserved in catalog names where it is part of the game data. Explanatory prose uses modern spelling.
+Rules in this guide come from the translated modules that implement input, commands, inventory, combat, actors, effects, deities, map generation, status, and victory. Generated numeric tables come directly from `item_catalog()`, `bestiary_catalog()`, and `type_catalog()`. Historical boundaries such as the demo's depth-75 start and broken stairs are established by the checksum-exact DOS source and original `README.DOC`; the level-one campaign, quest distribution, balance curve, working stairs, and ending are deliberate Rust-edition restorations kept separate from that source.

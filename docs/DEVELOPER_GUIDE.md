@@ -14,7 +14,7 @@ The repository intentionally preserves three related but different products:
 |---|---|---|---|
 | 16-bit DOS | `recomp/source/*.c` | Turbo C library, BIOS, BGI, DOS files, PC speaker | `MAJIK.EXE` must remain byte-for-byte identical to the shipped game. |
 | Modern C | the same `recomp/source/*.c` | `recomp/modern/`, SDL3, native filesystem and clock | Preserve the DOS decisions while replacing segmented storage and I/O. |
-| Native Rust | `crates/qmajik/src/*.rs` | typed services plus SDL2 host | Direct, module-for-module semantic translation with deterministic C/Rust parity. |
+| Native Rust | `crates/qmajik/src/*.rs` | typed services plus SDL2 host | Module-for-module semantic translation plus explicit full-campaign rules in `campaign.rs`. |
 
 The C files are real translation units. Their boundaries and link order affect
 the 16-bit object layout, relocation records, code generation, and final
@@ -45,11 +45,12 @@ The most useful shared files are:
 | File | Purpose |
 |---|---|
 | `model.rs` | Typed identities and all persistent semantic records. |
+| `campaign.rs` | Deliberate Rust-edition start, quest, capacity, and progression policy kept outside recovered DOS logic. |
 | `platform.rs` | Narrow host-independent input, message, randomness, and sound contracts. |
 | `catalogs.rs` | Readable item, actor, action, string, and grant definitions recovered from the DOS data. |
 | `backend.rs` | Indexed framebuffer, drawing primitives, resource decoding, and queued host events. |
 | `source_units.rs` | Authoritative mapping of the nineteen C units to Rust modules. |
-| `embedded_resources.rs` | Five immutable DOS graphics resources compiled into the native executable. |
+| `embedded_resources.rs` | Six immutable DOS graphics, terrain, logo, and rumor resources compiled into the native executable. |
 | `rumors.rs` | All 135 tavern rumors decoded from `RUMORS.H` into readable static Rust data. |
 
 ## Gameplay module map
@@ -159,7 +160,7 @@ stacking, or lookup family, represented by
 instead store an action key so item naming can fetch that action's text; those
 rows use `CatalogRecordTag::ActionName(ActionId::...)`. Zero is the explicit
 `CatalogRecordTag::None`. This distinction removes the misleading collection of
-numeric "unresolved tag" aliases that previously represented item-name keys.
+numeric anonymous tag aliases that previously represented item-name keys.
 
 ## Constants, enums, flags, and numeric types
 
@@ -272,9 +273,15 @@ cargo clippy --workspace --all-targets -- -D warnings
 nix develop path:.#modern64-c -c tools/verify_modern_shim.sh
 tools/check_native_rust_port.py --require-complete
 tools/test_native_rust_runtime.sh
-tools/test_native_rust_frame_parity.sh
 nix develop path:. -c tools/verify_exact.sh
 ```
+
+`tools/test_native_rust_frame_parity.sh` is retained as a historical
+translation diagnostic. It is expected to diverge after new-game setup because
+the Rust edition intentionally changes starting depth and level, generation
+balance, stairs, quest placement, and the ending. Use the
+`all-oracles-rust-port-complete` tag when exact post-start C/Rust frames are the
+property under test.
 
 The last gate rebuilds the nineteen Turbo C units, links them in the recovered
 order, and compares the produced DOS executable to the shipped `MAJIK.EXE`.

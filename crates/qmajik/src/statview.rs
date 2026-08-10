@@ -7,11 +7,15 @@
 //! service boundary.
 
 use crate::actorsys::{apply_all_related_records, create_creature, ActorGameServices};
+use crate::campaign::{
+    STARTING_HERO_EXPERIENCE, STARTING_HERO_LEVEL, STARTING_ITEM_LEVEL_CHOICES,
+    STARTING_ITEM_MINIMUM_LEVEL,
+};
 use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::model::{
-    Actor, ActorAttribute, ActorModes, ActorSpeciesKind, ActorStateFlags, CatalogEffect,
-    CharacterClass, EffectRecord, GameInt, GameState, GameWord, GeneralItemKind, Id, Item,
-    ItemCategoryFlags, ItemClass, ItemFlags,
+    Actor, ActorAttribute, ActorModes, ActorSpeciesKind, ActorStateFlags, ArmourKind,
+    CatalogEffect, CharacterClass, EffectRecord, GameInt, GameState, GameWord, GeneralItemKind, Id,
+    Item, ItemCategoryFlags, ItemClass, ItemFlags, QuestItemRole,
 };
 use crate::parley::ParleyState;
 use crate::platform::{GameKey, SoundEffect};
@@ -236,7 +240,7 @@ const EFFECT_CONDITIONS: [EffectCondition; 23] = [
         descriptor: ActionId::ResistCold,
     },
     EffectCondition {
-        kind: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+        kind: CatalogEffect::Kind(EffectKindId::LightningResistance.id()),
         descriptor: ActionId::ResistLightning,
     },
     EffectCondition {
@@ -328,9 +332,10 @@ enum StatusRevealGlyph {
     Devil = 235,
 }
 
-// Exact shareware draw table. Rogue has a catalog entry but is deliberately
-// absent; Bishop is the dual-tradition class in its place.
-const HERO_VARIANTS: [CharacterClass; 16] = [
+// Every ordinary player class is eligible in the full campaign. The recovered
+// shareware draw table omitted Rogue even though its complete catalog entry is
+// present; restoring it avoids leaving one finished class inaccessible.
+const HERO_VARIANTS: [CharacterClass; 17] = [
     CharacterClass::Fighter,
     CharacterClass::Thief,
     CharacterClass::Priest,
@@ -347,6 +352,7 @@ const HERO_VARIANTS: [CharacterClass; 16] = [
     CharacterClass::Illusionist,
     CharacterClass::Necromancer,
     CharacterClass::Alchemist,
+    CharacterClass::Rogue,
 ];
 const STARTING_ITEM_KINDS: [GeneralItemKind; 10] = [
     GeneralItemKind::Rod,
@@ -361,24 +367,27 @@ const STARTING_ITEM_KINDS: [GeneralItemKind; 10] = [
     GeneralItemKind::Plant,
 ];
 const HERO_FORM: usize = 0;
-const HERO_START_LEVEL: GameInt = 20;
 const HERO_START_MOVES: u16 = 10;
-const HERO_START_EXPERIENCE: u32 = 50;
-const HERO_EXPERIENCE_LEVEL_BASE: u8 = 2;
-const HERO_EXPERIENCE_STEP: u32 = 524_288;
-const START_ITEM_LEVEL_BASE: GameInt = 31;
-const START_ITEM_LEVEL_ROLL: GameInt = 8;
 const START_SECOND_ITEM_COUNT: usize = 4;
 const START_COMMON_ITEM_COUNT: usize = 5;
 const START_RANDOM_KIND_COUNT: GameInt = 7;
 
-const NEW_GAME_MENU_LINES: [&str; 3] = ["QUICK MAJIK", "(s)tart the game", "<ESC> out of game"];
+const NEW_GAME_MENU_LINES: [&str; 3] = ["QUIK MAJIK", "(s)tart a new quest", "<ESC> out of game"];
 const FAREWELL_LINES: [&str; 6] = [
-    "QUICK MAJIK IS OVER",
-    "thanks for playing QUICK MAJIK",
+    "QUIK MAJIK IS OVER",
+    "thanks for playing QUIK MAJIK",
     "by NEUROSPORT",
-    "see readme.doc for details on how to",
-    "order the advanced player version",
+    "the dungeon will be waiting",
+    "when you return",
+    "any key to exit",
+];
+
+const VICTORY_LINES: [&str; 6] = [
+    "THE MAJIK IS RESTORED",
+    "thirteen sapphires answer the Touchstone",
+    "the dungeon's curse is broken",
+    "your quest is complete",
+    "thanks for playing QUIK MAJIK",
     "any key to exit",
 ];
 
@@ -575,8 +584,9 @@ pub fn draw_hit_points(
 
 /// Draw total accumulated experience points as the side-panel `EPS` value.
 ///
-/// EPS is intentionally a 32-bit total and reaches seven digits for the
-/// pre-levelled shareware hero.
+/// EPS is intentionally a 32-bit cumulative total. The restored campaign
+/// starts it at zero; long-lived heroes can still legitimately reach large
+/// values because advancement never subtracts its threshold.
 ///
 /// C: `statview.c::draw_experience`.
 // @c-function draw_experience
@@ -1048,13 +1058,31 @@ fn create_starting_item(
     item_class: u8,
     kind: Option<usize>,
 ) {
-    let level = START_ITEM_LEVEL_BASE - services.random_below(START_ITEM_LEVEL_ROLL);
+    let rolled_level =
+        STARTING_ITEM_MINIMUM_LEVEL + services.random_below(STARTING_ITEM_LEVEL_CHOICES) - 1;
+    let kinds = game.item_catalog.kinds(item_class);
+    let selected_kind =
+        kind.unwrap_or_else(|| (services.random_below(kinds.len() as GameInt) - 1) as usize);
+    let minimum_generation_level = kinds[selected_kind]
+        .variants
+        .iter()
+        .take(kinds[selected_kind].random_variant_limit as usize)
+        .map(|variant| GameInt::from(variant.rank))
+        .min()
+        .expect("every starting item family must have a random variant");
+
+    // The restored campaign rolls a deliberately modest base rank, but some
+    // catalog families (notably magical foci) have no rank-one definition.
+    // Raising only those families to their first real variant keeps the broad
+    // recovered starting-item selection without asking the factory to create
+    // an impossible item.
+    let level = rolled_level.max(minimum_generation_level);
     let item = manufacture_item(
         game,
         services,
         ItemManufactureRequest {
             item_class,
-            kind,
+            kind: Some(selected_kind),
             variant: None,
             level,
             enchantment: None,
@@ -1065,13 +1093,45 @@ fn create_starting_item(
     let _ = services.insert_inventory_chain(pool, game, hero, item);
 }
 
-/// Show the title menu ((s)tart / escape to the exit panel), then build
-/// the shared_game_state.hero: kind zero with one of sixteen starting variants, hunting
-/// (state bit 1) with ten turn credits, experience seeded at 50 doubled
-/// once per level past two (additions capped at 524288), and a pack of
-/// one class-2 item, four class-3 items, five random class-1 items and
-/// five class-1 items from the kind table - all marked identified.  The
-/// shared_game_state.hero lands in the shared_game_state.hero pointer and the first party slot.
+/// Give a new hero the restored campaign's missing victory anchor.
+///
+/// The shareware catalog retains a victory check but lacks the commercial
+/// anchor variant it expects. A normal small shield supplies proven equipment
+/// behavior while [`QuestItemRole::Touchstone`] records its campaign meaning
+/// without fabricating recovered catalog bytes.
+fn create_starting_touchstone(
+    pool: &mut PoolState,
+    game: &mut GameState,
+    services: &mut impl StatViewGameServices,
+    hero: Id<Actor>,
+) {
+    let touchstone = manufacture_item(
+        game,
+        services,
+        ItemManufactureRequest {
+            item_class: ItemClass::Armour as u8,
+            kind: Some(ArmourKind::Shield as usize),
+            variant: Some(0),
+            level: STARTING_ITEM_MINIMUM_LEVEL,
+            enchantment: None,
+            // An out-of-range explicit choice suppresses random properties;
+            // the quest anchor is dependable rather than randomly cursed.
+            property_group: Some(usize::MAX),
+        },
+    )
+    .expect("the recovered small-shield definition must manufacture");
+    let record = game.items.get_mut(touchstone);
+    record.quest_role = QuestItemRole::Touchstone;
+    record.flags.remove(ItemFlags::CURSED | ItemFlags::BLESSED);
+    let _ = services.insert_inventory_chain(pool, game, hero, touchstone);
+}
+
+/// Show the title menu, create a level-one hero from every completed player
+/// class, and provide identified low-rank equipment plus the Touchstone quest
+/// anchor. The hero lands in [`GameState::hero`] and the first party slot.
+///
+/// This is an intentional full-campaign replacement for the recovered
+/// shareware bootstrap, which forced level 20 and synthesized 2,916,352 EPS.
 /// C: `statview.c::setup_new_game`.
 // @c-function setup_new_game
 pub fn setup_new_game(
@@ -1100,7 +1160,7 @@ pub fn setup_new_game(
         Some(ActorSpeciesKind::Human as usize),
         Some(variant as usize),
         Some(HERO_FORM),
-        HERO_START_LEVEL,
+        STARTING_HERO_LEVEL,
     )
     .expect("the recovered hero template must create a creature");
     apply_all_related_records(pool, game, hero);
@@ -1108,19 +1168,7 @@ pub fn setup_new_game(
         let actor = game.actors.get_mut(hero);
         actor.state_flags.insert(ActorStateFlags::HUNTING);
         actor.stored_moves = HERO_START_MOVES;
-        // This shareware scenario supplies a level-20 sample hero rather than
-        // a new level-one character. Its seven-digit EPS total is built with
-        // the same doubling/large-step curve used by advancement. The first
-        // later kill runs the normal level loop and can award several levels.
-        let mut experience = HERO_START_EXPERIENCE;
-        for _ in 0..actor.level.saturating_sub(HERO_EXPERIENCE_LEVEL_BASE) {
-            experience = if experience < HERO_EXPERIENCE_STEP {
-                experience + experience
-            } else {
-                experience + HERO_EXPERIENCE_STEP
-            };
-        }
-        actor.stats.experience = experience;
+        actor.stats.experience = STARTING_HERO_EXPERIENCE;
     }
 
     create_starting_item(pool, game, services, hero, ItemClass::Weapons as u8, None);
@@ -1138,6 +1186,7 @@ pub fn setup_new_game(
             Some(kind),
         );
     }
+    create_starting_touchstone(pool, game, services, hero);
     for _ in 0..START_COMMON_ITEM_COUNT {
         let kind = STARTING_ITEM_KINDS
             [(services.random_below(STARTING_ITEM_KINDS.len() as GameInt) - 1) as usize];
@@ -1175,6 +1224,15 @@ pub fn draw_six_line_panel(services: &mut impl StatViewGameServices) -> ! {
     services.render_farewell_panel(&FAREWELL_LINES);
     let _ = services.read_key_code();
     services.shutdown_and_exit(1)
+}
+
+/// Present the restored campaign ending, wait for acknowledgment, and exit
+/// successfully.
+pub fn draw_victory_panel(services: &mut impl StatViewGameServices) -> ! {
+    services.enter_alternate_text_layout();
+    services.render_farewell_panel(&VICTORY_LINES);
+    let _ = services.read_key_code();
+    services.shutdown_and_exit(0)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

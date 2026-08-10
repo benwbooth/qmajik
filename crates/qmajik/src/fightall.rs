@@ -285,7 +285,9 @@ pub fn apply_visible_impact(
                 services.flash_visible_impact(game, position, true_glyph, b'~');
             }
         }
-        if services.random_below(QUALITY_ROLL_FACES) < QUALITY_ROLL_LIMIT {
+        if !game.items.get(item).is_campaign_artifact()
+            && services.random_below(QUALITY_ROLL_FACES) < QUALITY_ROLL_LIMIT
+        {
             let quality = game.items.get(item).quality;
             game.items.get_mut(item).quality = quality.wrapping_sub(damage as u8);
         }
@@ -323,7 +325,9 @@ pub fn halve_target_record(
         return true;
     }
     game.effects.get_mut(effect).magnitude = half;
-    if services.random_below(QUALITY_ROLL_FACES) < QUALITY_ROLL_LIMIT {
+    if !game.items.get(item).is_campaign_artifact()
+        && services.random_below(QUALITY_ROLL_FACES) < QUALITY_ROLL_LIMIT
+    {
         let quality = game.items.get(item).quality;
         game.items.get_mut(item).quality = quality.wrapping_sub(half as u8);
     }
@@ -544,7 +548,9 @@ pub fn resolve_weapon_impact(
             let mut cursor = game.actors.get(actor).inventory;
             while let Some(item) = cursor {
                 let next = game.items.get(item).next;
-                if services.random_below(PERCENT_ROLL_FACES) < PACK_CORROSION_CHANCE {
+                if !game.items.get(item).is_campaign_artifact()
+                    && services.random_below(PERCENT_ROLL_FACES) < PACK_CORROSION_CHANCE
+                {
                     game.items.get_mut(item).quality = game.items.get(item).quality.wrapping_sub(1);
                     let name = format_item_display_name(game, services, item);
                     services.write_message_line(&format!("the{name} in your pack corrodes!"));
@@ -1248,7 +1254,9 @@ pub fn process_collision_effect(
         return true;
     }
     let damage = game.effects.get(source).magnitude;
-    game.items.get_mut(item).quality = game.items.get(item).quality.wrapping_sub(damage as u8);
+    if !game.items.get(item).is_campaign_artifact() {
+        game.items.get_mut(item).quality = game.items.get(item).quality.wrapping_sub(damage as u8);
+    }
     // The C quality field is unsigned, so its negative guard never fires.
     let grade = GameInt::from(game.items.get(item).grade);
     let divisor = if grade <= 0 { DEFAULT_GRADE } else { grade };
