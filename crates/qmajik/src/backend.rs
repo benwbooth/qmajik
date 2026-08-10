@@ -12,6 +12,8 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use sdl2::rect::Rect;
+
 use crate::display::{
     DisplayBackend, DosColour, GraphicsAdapter, GraphicsMode, PictureBlit, PixelPoint, PixelRect,
 };
@@ -354,11 +356,33 @@ impl IndexedFrame {
         }
     }
 
-    fn write_rgba(&self, rgba: &mut Vec<u8>) {
+    /// Palette-expand only one damaged rectangle while retaining a complete
+    /// tightly packed RGBA backing buffer for strided `Queue::write_texture`.
+    fn write_rgba_region(&self, rgba: &mut Vec<u8>, bounds: PixelRect) {
         rgba.resize(self.pixels.len() * 4, u8::MAX);
-        for (colour, destination) in self.pixels.iter().zip(rgba.chunks_exact_mut(4)) {
-            destination[..3].copy_from_slice(&EGA_PALETTE[usize::from(*colour & 15)]);
-            destination[3] = u8::MAX;
+        let left = usize::try_from(bounds.left.max(0))
+            .unwrap_or(0)
+            .min(self.width);
+        let top = usize::try_from(bounds.top.max(0))
+            .unwrap_or(0)
+            .min(self.height);
+        let right = usize::try_from(bounds.right.max(bounds.left).max(0))
+            .unwrap_or(0)
+            .min(self.width.saturating_sub(1));
+        let bottom = usize::try_from(bounds.bottom.max(bounds.top).max(0))
+            .unwrap_or(0)
+            .min(self.height.saturating_sub(1));
+        if left > right || top > bottom {
+            return;
+        }
+        for y in top..=bottom {
+            for x in left..=right {
+                let colour = self.pixels[y * self.width + x];
+                let destination = (y * self.width + x) * 4;
+                rgba[destination..destination + 3]
+                    .copy_from_slice(&EGA_PALETTE[usize::from(colour & 15)]);
+                rgba[destination + 3] = u8::MAX;
+            }
         }
     }
 
@@ -412,8 +436,10 @@ pub struct NativeBackend {
     pointer_tooltip: Option<PointerTooltipOverlay>,
     /// Latch set by the SDL close event or an explicit quit command.
     quit_requested: bool,
-    /// Whether indexed pixels changed since their last GPU upload.
-    framebuffer_dirty: bool,
+    /// Bounding rectangle of indexed pixels changed since their last GPU
+    /// upload. Small glyph/cursor changes remain small even with a full-world
+    /// native map atlas.
+    framebuffer_damage: Option<PixelRect>,
     /// Whether the cached GPU frame needs recomposition at a new crop, scale,
     /// or output size without another CPU conversion or texture upload.
     presentation_dirty: bool,
@@ -477,7 +503,12 @@ impl NativeBackend {
             zoom_factor: 1.0,
             pointer_tooltip: None,
             quit_requested: false,
-            framebuffer_dirty: true,
+            framebuffer_damage: Some(PixelRect::new(
+                0,
+                0,
+                DEFAULT_WIDTH as i16 - 1,
+                DEFAULT_HEIGHT as i16 - 1,
+            )),
             presentation_dirty: true,
             pen: PixelPoint::default(),
             text_scale: (1, 1),
@@ -502,26 +533,67 @@ impl NativeBackend {
         self.quit_requested
     }
 
+    fn full_frame_bounds(&self) -> PixelRect {
+        PixelRect::new(
+            0,
+            0,
+            self.frame.width.saturating_sub(1) as i16,
+            self.frame.height.saturating_sub(1) as i16,
+        )
+    }
+
+    fn damage_frame(&mut self, bounds: PixelRect) {
+        let frame = self.full_frame_bounds();
+        let left = bounds.left.min(bounds.right).clamp(frame.left, frame.right);
+        let right = bounds.left.max(bounds.right).clamp(frame.left, frame.right);
+        let top = bounds.top.min(bounds.bottom).clamp(frame.top, frame.bottom);
+        let bottom = bounds.top.max(bounds.bottom).clamp(frame.top, frame.bottom);
+        let damage = PixelRect::new(left, top, right, bottom);
+        self.framebuffer_damage = Some(match self.framebuffer_damage {
+            Some(previous) => PixelRect::new(
+                previous.left.min(damage.left),
+                previous.top.min(damage.top),
+                previous.right.max(damage.right),
+                previous.bottom.max(damage.bottom),
+            ),
+            None => damage,
+        });
+    }
+
+    fn damage_complete_frame(&mut self) {
+        self.framebuffer_damage = Some(self.full_frame_bounds());
+    }
+
     /// Upload changed pixels or cheaply recompose an unchanged GPU frame.
     pub fn present(&mut self) {
-        let rgba = match native_present_work(self.framebuffer_dirty, self.presentation_dirty) {
+        let damage = self.framebuffer_damage;
+        let rgba = match native_present_work(damage.is_some(), self.presentation_dirty) {
             NativePresentWork::None => return,
             NativePresentWork::Recompose => None,
             NativePresentWork::Upload => Some({
+                let damage = damage.expect("upload work requires framebuffer damage");
                 if let Some(tooltip) = &self.pointer_tooltip {
                     let mut composited = self.frame.clone();
                     tooltip.draw(&mut composited, self.text_scale);
-                    composited.write_rgba(&mut self.rgba_frame);
+                    composited.write_rgba_region(&mut self.rgba_frame, damage);
                 } else {
-                    self.frame.write_rgba(&mut self.rgba_frame);
+                    self.frame.write_rgba_region(&mut self.rgba_frame, damage);
                 }
                 self.rgba_frame.as_slice()
             }),
         };
+        let upload_region = damage.map(|bounds| {
+            Rect::new(
+                i32::from(bounds.left),
+                i32::from(bounds.top),
+                u32::from(bounds.left.abs_diff(bounds.right)) + 1,
+                u32::from(bounds.top.abs_diff(bounds.bottom)) + 1,
+            )
+        });
         self.host
-            .present(rgba)
+            .present(rgba, upload_region)
             .expect("the native host must present the game framebuffer");
-        self.framebuffer_dirty = false;
+        self.framebuffer_damage = None;
         self.presentation_dirty = false;
     }
 
@@ -593,7 +665,7 @@ impl NativeBackend {
         self.pointer_clicks.clear();
         self.pointer_tooltip = None;
         self.pen = PixelPoint::default();
-        self.framebuffer_dirty = true;
+        self.damage_complete_frame();
     }
 
     /// Clear a resized gameplay surface without presenting the intermediate
@@ -603,7 +675,7 @@ impl NativeBackend {
         self.frame.clear(self.background_colour);
         self.pointer_tooltip = None;
         self.pen = PixelPoint::default();
-        self.framebuffer_dirty = true;
+        self.damage_complete_frame();
     }
 
     /// Return the latest pointer position without consuming a queued click.
@@ -648,25 +720,28 @@ impl NativeBackend {
         text_colour: u8,
         text_rows: Vec<(PixelPoint, String)>,
     ) {
+        if let Some(previous) = self.pointer_tooltip.take() {
+            self.damage_frame(previous.bounds);
+        }
         self.pointer_tooltip = Some(PointerTooltipOverlay {
             bounds,
             text_colour,
             text_rows,
         });
-        self.framebuffer_dirty = true;
+        self.damage_frame(bounds);
     }
 
     /// Remove the presentation-only hover tooltip without touching map data.
     pub fn clear_pointer_tooltip(&mut self) {
-        if self.pointer_tooltip.take().is_some() {
-            self.framebuffer_dirty = true;
+        if let Some(previous) = self.pointer_tooltip.take() {
+            self.damage_frame(previous.bounds);
         }
     }
 
     /// Fill an inclusive rectangle in the indexed framebuffer.
     pub fn fill_rectangle(&mut self, bounds: PixelRect, colour: u8) {
         self.frame.fill_rectangle(bounds, colour);
-        self.framebuffer_dirty = true;
+        self.damage_frame(bounds);
     }
 
     /// Set background colour.
@@ -705,7 +780,18 @@ impl NativeBackend {
             usize::try_from(self.message_origin.x).unwrap_or(0)
                 + self.message_cell_width * self.message_run_limit,
         );
-        self.framebuffer_dirty = true;
+        let left = usize::try_from(self.message_origin.x).unwrap_or(0);
+        let top = usize::try_from(self.message_origin.y).unwrap_or(0);
+        let right = (left + self.message_cell_width * self.message_run_limit).min(self.frame.width);
+        let bottom = (top + self.message_line_height * 5).min(self.frame.height);
+        if left < right && top < bottom {
+            self.damage_frame(PixelRect::new(
+                left as i16,
+                top as i16,
+                right.saturating_sub(1) as i16,
+                bottom.saturating_sub(1) as i16,
+            ));
+        }
         self.clear_message_cells(0, 4, previous_line_width + 3);
         self.present();
     }
@@ -725,7 +811,14 @@ impl NativeBackend {
             self.frame.pixels[y * self.frame.width + left..y * self.frame.width + right]
                 .fill(self.background_colour);
         }
-        self.framebuffer_dirty = true;
+        if left < right && top < bottom {
+            self.damage_frame(PixelRect::new(
+                left as i16,
+                top as i16,
+                right.saturating_sub(1) as i16,
+                bottom.saturating_sub(1) as i16,
+            ));
+        }
         self.present();
     }
 
@@ -751,7 +844,14 @@ impl NativeBackend {
         for y in top.min(bottom)..bottom {
             self.frame.pixels[y * self.frame.width + left..y * self.frame.width + right].fill(0);
         }
-        self.framebuffer_dirty = true;
+        if left < right && top < bottom {
+            self.damage_frame(PixelRect::new(
+                left as i16,
+                top.min(bottom) as i16,
+                right.saturating_sub(1) as i16,
+                bottom.saturating_sub(1) as i16,
+            ));
+        }
     }
 
     fn process_events(&mut self, events: Vec<HostEvent>) {
@@ -863,7 +963,7 @@ impl NativeBackend {
     }
 
     fn draw_text_internal(&mut self, colour: u8, position: PixelPoint, text: &str) {
-        let (cell_width, _) = self.text_cell_size();
+        let (cell_width, cell_height) = self.text_cell_size();
         for (index, character) in text.bytes().enumerate() {
             self.frame.draw_character(
                 PixelPoint::new(position.x + (index * cell_width) as i16, position.y),
@@ -873,7 +973,28 @@ impl NativeBackend {
             );
         }
         self.pen = PixelPoint::new(position.x + (text.len() * cell_width) as i16, position.y);
-        self.framebuffer_dirty = true;
+        if !text.is_empty() {
+            self.damage_frame(PixelRect::new(
+                position.x,
+                position.y,
+                position.x + (text.len() * cell_width) as i16 - 1,
+                position.y + cell_height as i16 - 1,
+            ));
+        }
+    }
+
+    fn bgi_bounds(position: PixelPoint, bytes: &[u8]) -> Option<PixelRect> {
+        let header = bytes.get(..4)?;
+        let width = i32::from(u16::from_le_bytes([header[0], header[1]])) + 1;
+        let height = i32::from(u16::from_le_bytes([header[2], header[3]])) + 1;
+        Some(PixelRect::new(
+            position.x,
+            position.y,
+            (i32::from(position.x) + width - 1).clamp(i32::from(i16::MIN), i32::from(i16::MAX))
+                as i16,
+            (i32::from(position.y) + height - 1).clamp(i32::from(i16::MIN), i32::from(i16::MAX))
+                as i16,
+        ))
     }
 
     fn resource_path(&self, name: &str) -> Option<PathBuf> {
@@ -1044,14 +1165,14 @@ impl DisplayBackend for NativeBackend {
         self.frame.resize(width, height);
         self.host.resize_framebuffer(width as u32, height as u32);
         self.pen = PixelPoint::default();
-        self.framebuffer_dirty = true;
+        self.damage_complete_frame();
     }
 
     fn clear_screen(&mut self) {
         self.host.set_map_presentation(None);
         self.frame.clear(self.background_colour);
         self.pen = PixelPoint::default();
-        self.framebuffer_dirty = true;
+        self.damage_complete_frame();
         self.present();
     }
 
@@ -1059,7 +1180,6 @@ impl DisplayBackend for NativeBackend {
         for line in 0..5 {
             self.clear_message_cells(0, line, self.message_run_limit);
         }
-        self.framebuffer_dirty = true;
     }
 
     fn configure_text(&mut self, horizontal_scale: (i16, i16), vertical_scale: (i16, i16)) {
@@ -1092,12 +1212,16 @@ impl DisplayBackend for NativeBackend {
 
     fn blit_bgi_image(&mut self, position: PixelPoint, bytes: &[u8]) {
         self.frame.blit_bgi(position, bytes);
-        self.framebuffer_dirty = true;
+        if let Some(bounds) = Self::bgi_bounds(position, bytes) {
+            self.damage_frame(bounds);
+        }
     }
 
     fn blit_picture(&mut self, picture: PictureBlit<'_>) {
         self.frame.blit_bgi(picture.position, picture.bytes);
-        self.framebuffer_dirty = true;
+        if let Some(bounds) = Self::bgi_bounds(picture.position, picture.bytes) {
+            self.damage_frame(bounds);
+        }
         self.present();
     }
 
@@ -1119,7 +1243,9 @@ impl DisplayBackend for NativeBackend {
 
     fn put_pixel(&mut self, position: PixelPoint, colour: u8) {
         self.frame.put(position, colour);
-        self.framebuffer_dirty = true;
+        self.damage_frame(PixelRect::new(
+            position.x, position.y, position.x, position.y,
+        ));
     }
 
     fn current_viewport(&self) -> PixelRect {
@@ -1133,7 +1259,7 @@ impl DisplayBackend for NativeBackend {
 
     fn draw_rectangle(&mut self, bounds: PixelRect, colour: u8) {
         self.frame.draw_rectangle(bounds, colour);
-        self.framebuffer_dirty = true;
+        self.damage_frame(bounds);
     }
 
     fn key_ready(&mut self) -> bool {
@@ -1253,6 +1379,24 @@ mod tests {
         assert!(frame.pixels.contains(&15));
         assert!(frame.pixels.contains(&0));
         assert!(frame.pixels.iter().all(|pixel| *pixel == 0 || *pixel == 15));
+    }
+
+    #[test]
+    fn palette_expansion_updates_only_the_damaged_rectangle() {
+        let mut frame = IndexedFrame::new(4, 3);
+        frame.put(PixelPoint::new(0, 0), DosColour::Red as u8);
+        frame.put(PixelPoint::new(2, 1), DosColour::BrightGreen as u8);
+        let mut rgba = vec![17; frame.width * frame.height * 4];
+
+        frame.write_rgba_region(&mut rgba, PixelRect::new(2, 1, 2, 1));
+
+        assert_eq!(&rgba[..4], &[17; 4], "undamaged pixels remain cached");
+        let changed = (frame.width + 2) * 4;
+        assert_eq!(
+            &rgba[changed..changed + 4],
+            &[85, 255, 85, 255],
+            "the damaged palette index is expanded in place"
+        );
     }
 
     #[test]

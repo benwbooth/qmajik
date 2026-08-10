@@ -1,7 +1,7 @@
 //! GPU presentation for the native indexed-framebuffer game.
 //!
 //! Gameplay still renders its recovered EGA pixels into a CPU framebuffer.
-//! This module uploads one completed RGBA frame and performs only composition:
+//! This module uploads damaged RGBA rectangles and performs only composition:
 //! nearest-neighbour map scaling, fixed-size status/message panels, and black
 //! letterboxing. Keeping that boundary small makes a future perspective mode
 //! possible without coupling dungeon rules to a particular graphics API.
@@ -12,7 +12,7 @@ use bytemuck::{Pod, Zeroable};
 use sdl2::rect::Rect;
 use wgpu::util::DeviceExt;
 
-const MAXIMUM_BLIT_COUNT: usize = 4;
+const MAXIMUM_BLIT_COUNT: usize = 3;
 const VERTICES_PER_BLIT: usize = 6;
 
 fn preferred_present_mode(modes: &[wgpu::PresentMode]) -> Option<wgpu::PresentMode> {
@@ -292,6 +292,7 @@ impl WgpuPresenter {
     pub(crate) fn present(
         &mut self,
         rgba: Option<&[u8]>,
+        upload_region: Option<Rect>,
         source_size: (u32, u32),
         output_size: (u32, u32),
         blits: &[GpuBlit],
@@ -317,6 +318,26 @@ impl WgpuPresenter {
                     rgba.len()
                 ));
             }
+            let source_changed = self.source_size != source_size || self.source_texture.is_none();
+            let upload_region =
+                upload_region.unwrap_or_else(|| Rect::new(0, 0, source_width, source_height));
+            if upload_region.x() < 0
+                || upload_region.y() < 0
+                || upload_region.right() > source_width as i32
+                || upload_region.bottom() > source_height as i32
+            {
+                return Err(format!(
+                    "GPU upload region {upload_region:?} exceeds {source_width}x{source_height}"
+                ));
+            }
+            if source_changed
+                && (upload_region.x() != 0
+                    || upload_region.y() != 0
+                    || upload_region.width() != source_width
+                    || upload_region.height() != source_height)
+            {
+                return Err("a newly allocated GPU texture requires a complete upload".to_owned());
+            }
             self.prepare_source_texture(source_width, source_height);
             let texture = self
                 .source_texture
@@ -326,21 +347,29 @@ impl WgpuPresenter {
                 wgpu::ImageCopyTexture {
                     texture,
                     mip_level: 0,
-                    origin: wgpu::Origin3d::ZERO,
+                    origin: wgpu::Origin3d {
+                        x: upload_region.x() as u32,
+                        y: upload_region.y() as u32,
+                        z: 0,
+                    },
                     aspect: wgpu::TextureAspect::All,
                 },
                 rgba,
                 wgpu::ImageDataLayout {
-                    offset: 0,
+                    offset: (upload_region.y() as u64 * u64::from(source_width)
+                        + upload_region.x() as u64)
+                        * 4,
                     bytes_per_row: Some(source_width * 4),
                     rows_per_image: Some(source_height),
                 },
                 wgpu::Extent3d {
-                    width: source_width,
-                    height: source_height,
+                    width: upload_region.width(),
+                    height: upload_region.height(),
                     depth_or_array_layers: 1,
                 },
             );
+        } else if upload_region.is_some() {
+            return Err("GPU upload region was provided without source pixels".to_owned());
         } else if self.source_size != source_size || self.source_texture.is_none() {
             return Err("camera refresh requested before its source frame was uploaded".to_owned());
         }
@@ -408,10 +437,9 @@ impl WgpuPresenter {
                 &[],
             );
             pass.set_vertex_buffer(0, self.vertices.slice(..));
-            // Each later rectangle deliberately covers the corresponding
-            // region of the fixed-scale base frame. Separate ordered draws
-            // make that overlay relationship explicit while retaining one
-            // render pass and one swapchain presentation.
+            // Map, status, and message rectangles share one atomic pass. The
+            // black clear remains visible everywhere those regions do not
+            // cover, including areas exposed while zooming out.
             for blit_index in 0..blits.len() as u32 {
                 let first_vertex = blit_index * VERTICES_PER_BLIT as u32;
                 pass.draw(first_vertex..first_vertex + VERTICES_PER_BLIT as u32, 0..1);

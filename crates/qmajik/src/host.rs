@@ -92,9 +92,9 @@ const SPEAKER_LEVEL: f32 = 0.12;
 /// Text and non-map UI always use two physical pixels per recovered pixel.
 pub(crate) const FIXED_PRESENTATION_SCALE: f32 = 2.0;
 /// SDL reports multi-touch distance as a small normalized delta.
-const MULTI_GESTURE_ZOOM_SENSITIVITY: f32 = 8.0;
+const MULTI_GESTURE_ZOOM_SENSITIVITY: f32 = 4.0;
 /// Desktop environments commonly encode trackpad pinch as Ctrl+wheel.
-const CONTROL_WHEEL_ZOOM_SENSITIVITY: f32 = 0.08;
+const CONTROL_WHEEL_ZOOM_SENSITIVITY: f32 = 0.04;
 /// Convert SDL's device-dependent wheel unit into logical screen pixels. A
 /// high-resolution trackpad commonly sends small fractions, which remain
 /// fractional until the map compositor consumes them.
@@ -113,14 +113,18 @@ enum Sdl3CompatPinchPhase {
     End = 1_810,
 }
 
-/// Prefix written into an SDL2 event union when SDL2-compat translates an
-/// SDL3 pinch event. SDL3's 64-bit timestamp is reduced to SDL2 milliseconds;
-/// the incremental scale and window identifier then occupy these next words.
+/// Native SDL3 pinch prefix retained in SDL2-compat's event union.
+///
+/// This must match `SDL_PinchFingerEvent` exactly through `windowID`. In
+/// particular, `scale` follows the reserved word and 64-bit nanosecond
+/// timestamp; treating those timestamp bytes as a float made trackpad zoom
+/// noisy and device-dependent.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[repr(C)]
 struct Sdl3CompatPinchEvent {
     event_type: u32,
-    timestamp: u32,
+    reserved: u32,
+    timestamp_nanoseconds: u64,
     scale: f32,
     window_id: u32,
 }
@@ -574,29 +578,25 @@ impl Host {
         )
     }
 
-    /// Present one frame. `rgba`, when supplied, contains newly changed
-    /// `width * height * 4` source bytes. Camera-only refreshes pass `None`
-    /// and reuse the texture already resident on the GPU.
-    pub fn present(&mut self, rgba: Option<&[u8]>) -> Result<(), String> {
+    /// Present one frame. `rgba`, when supplied, remains a tightly packed
+    /// complete backing buffer while `upload_region` selects the changed rows
+    /// and columns sent to the GPU. Camera-only refreshes pass neither and
+    /// reuse the texture already resident on the GPU.
+    pub fn present(
+        &mut self,
+        rgba: Option<&[u8]>,
+        upload_region: Option<Rect>,
+    ) -> Result<(), String> {
         let (output_width, output_height) = self.window.drawable_size();
         if output_width == 0 || output_height == 0 {
             return Ok(());
         }
-        let mut blits = Vec::with_capacity(4);
+        let mut blits = Vec::with_capacity(3);
         if let Some(layout) = self.map_presentation {
-            // Lay down the fixed-scale recovered frame first. The transformed
-            // map, status, and message copies below cover its dynamic regions;
-            // the untouched top and left margins retain the original layered
-            // border instead of becoming featureless letterbox black.
-            blits.push(GpuBlit {
-                source: Rect::new(0, 0, self.width, self.height),
-                destination: Rect::new(
-                    0,
-                    0,
-                    self.width * FIXED_PRESENTATION_SCALE as u32,
-                    self.height * FIXED_PRESENTATION_SCALE as u32,
-                ),
-            });
+            // Gameplay uses three explicit regions. The render pass clears
+            // everything outside them to black; copying the entire world
+            // atlas here would both waste fill rate and expose a second map
+            // behind the camera crop in a large window.
             let map_destination = Self::fixed_destination(layout.map_destination);
             blits.push(GpuBlit {
                 source: layout.map_source,
@@ -660,6 +660,7 @@ impl Host {
         match self.presenter.as_mut() {
             Some(presenter) => presenter.present(
                 rgba,
+                upload_region,
                 (self.width, self.height),
                 (output_width, output_height),
                 &blits,
@@ -912,8 +913,8 @@ fn decode_raw_host_event(raw: sdl2::sys::SDL_Event) -> Option<PolledHostEvent> {
     // member, including the compatibility prefix described above.
     let event_type = unsafe { raw.type_ };
     if event_type == Sdl3CompatPinchPhase::Update as u32 {
-        // SAFETY: SDL2-compat's Event3to2 conversion writes the four fields in
-        // `Sdl3CompatPinchEvent` at the start of the initialized SDL2 union.
+        // SAFETY: SDL2-compat retains SDL3's pinch prefix at the start of the
+        // initialized event union.
         // `read_unaligned` avoids assuming the generated union's alignment.
         let pinch = unsafe {
             std::ptr::read_unaligned(
@@ -1193,7 +1194,8 @@ mod tests {
     fn sdl3_compat_pinch_update_preserves_incremental_scale_and_window() {
         let pinch = Sdl3CompatPinchEvent {
             event_type: Sdl3CompatPinchPhase::Update as u32,
-            timestamp: 123,
+            reserved: 0,
+            timestamp_nanoseconds: 123_000_000,
             scale: 1.125,
             window_id: 42,
         };

@@ -235,26 +235,24 @@ save/load both in one process and from the title menu in a fresh process.
 
 ## Rendering and timing
 
-Gameplay renders into a dynamically sized indexed logical framebuffer using
-the original 16-color palette and recovered BGI/VGA algorithms. Text, status,
-and message pixels always use a fixed 2x presentation scale. Window growth
-adds map area; trackpad pinch continuously magnifies only the dungeon between
-1x and 4x. Wheel deltas move a fractional source-pixel camera immediately, and
-one extra row and column of cells provide overdraw so a semantic redraw is
-needed only after crossing a cell boundary. The backend expands each completed
-indexed frame to RGBA, then wgpu uploads it once and draws the map, status, and
-message regions together in one swapchain render pass. Nearest-neighbour
-sampling keeps every indexed pixel crisp, while the atomic GPU composition
-prevents a partially reflowed frame from appearing during zoom or resize.
-Fractional pan and zoom changes update only the compositor's crop vertices and
-reuse the resident texture; indexed-to-RGBA conversion and texture upload occur
-only after gameplay actually changes framebuffer pixels. A fixed-size native
-overdraw surface holds enough cells for the same window's complete 1x view, so
-pinching across cell-count boundaries does not resize, clear, or rebuild the
-framebuffer. Crossing a map-cell boundary uses the recovered glyph-difference
-redraw rather than repainting the complete viewport. Mailbox presentation is
-preferred when the surface supports it, with synchronized FIFO as the portable
-fallback.
+Gameplay renders into an indexed logical framebuffer using the original
+16-color palette and recovered BGI/VGA algorithms. Every dungeon cell occupies
+one permanent location in a 100-by-50 world atlas; panning never shifts or
+repaints those pixels when the camera crosses a cell boundary. Text, status,
+and message pixels always use a fixed 2x presentation scale. Window growth adds
+map area, while trackpad pinch continuously magnifies only the dungeon between
+1x and 4x.
+
+Camera input updates only three small wgpu blit rectangles and reuses the
+resident texture. The map uses one uniform scale on both axes; once the finite
+world prevents a crop from growing further, unused window space is cleared to
+black rather than stretching the image. Actual gameplay drawing tracks a
+bounding damage rectangle, palette-expands only those pixels, and performs a
+strided partial texture upload. A cursor blink or one changed glyph therefore
+does not reconvert the complete atlas. Map, status, and message regions are
+drawn atomically in one cleared swapchain pass with nearest-neighbour sampling.
+Mailbox presentation is preferred when supported, with synchronized FIFO as
+the portable fallback.
 
 This compositor is intentionally a presentation boundary rather than a game
 renderer: recovered 2D drawing remains authoritative on the CPU. A future 3D
