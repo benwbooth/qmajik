@@ -378,7 +378,7 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
         false
     }
     /// Stop an active pointer walk or close its menu when keyboard input wins.
-    fn cancel_player_pointer_input(&mut self) {}
+    fn cancel_player_pointer_input(&mut self, _game: &GameState) {}
     /// Tell click-to-walk whether its most recent step succeeded. A blocker
     /// ends the walk instead of repeatedly spending turns against one cell.
     fn finish_player_pointer_step(&mut self, _moved: bool) {}
@@ -1735,10 +1735,10 @@ pub fn player_input_loop(
     loop {
         let (key, pointer_step) = loop {
             // A real key cancels click-to-walk and dismisses a pointer menu,
-            // so the player can always interrupt an automated straight-line
-            // walk before another turn is spent.
+            // so the player can always interrupt an A* route before another
+            // turn is spent.
             if services.keyboard_key_ready() {
-                services.cancel_player_pointer_input();
+                services.cancel_player_pointer_input(game);
                 break (read_key_code(services), false);
             }
             if let Some(action) = services.poll_player_pointer(game, actor) {

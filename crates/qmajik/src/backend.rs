@@ -83,7 +83,7 @@ pub struct PointerInput {
     pub click: Option<PointerClick>,
 }
 
-fn spin_delay_milliseconds(iterations: u16) -> u32 {
+pub(crate) fn spin_delay_milliseconds(iterations: u16) -> u32 {
     u32::from(iterations)
         .div_ceil(SPIN_ITERATIONS_PER_MILLISECOND)
         .min(MAXIMUM_SPIN_DELAY_MILLISECONDS)
@@ -423,6 +423,61 @@ impl NativeBackend {
             position: self.pointer_position,
             click: self.pointer_clicks.pop_front(),
         }
+    }
+
+    /// Return the latest pointer position without consuming a queued click.
+    /// Event-pacing calls update this value, which lets cursor animation
+    /// repaint hover feedback without stealing a press from gameplay.
+    pub fn pointer_position(&self) -> Option<PixelPoint> {
+        self.pointer_position
+    }
+
+    /// Report whether a mouse press is waiting for gameplay. Native cursor
+    /// animation uses this to end its delay as promptly as keyboard input.
+    pub fn pointer_click_ready(&self) -> bool {
+        !self.pointer_clicks.is_empty()
+    }
+
+    fn message_panel_bounds(&self) -> PixelRect {
+        let width = self.message_cell_width * self.message_run_limit;
+        let height = self.message_line_height * 5;
+        PixelRect::new(
+            self.message_origin.x,
+            self.message_origin.y,
+            self.message_origin.x + width.saturating_sub(1) as i16,
+            self.message_origin.y + height.saturating_sub(1) as i16,
+        )
+    }
+
+    /// Save the message panel before the native hover inspector temporarily
+    /// uses it. The recovered message history remains authoritative and is
+    /// restored byte-for-byte when the pointer leaves the map or spends a turn.
+    pub fn capture_message_panel(&mut self) -> Vec<u8> {
+        let bounds = self.message_panel_bounds();
+        self.frame.capture_bgi(bounds, self.image_byte_size(bounds))
+    }
+
+    /// Restore a message-panel image captured by [`Self::capture_message_panel`].
+    pub fn restore_message_panel(&mut self, image: &[u8]) {
+        self.frame.blit_bgi(self.message_origin, image);
+        self.dirty = true;
+    }
+
+    /// Draw a non-modal tile inspection in the ordinary five-line message
+    /// region. Drawing directly avoids advancing or modifying message history.
+    pub fn draw_pointer_inspection(&mut self, lines: &[String]) {
+        self.frame.fill_rectangle(self.message_panel_bounds(), 0);
+        for (line, text) in lines.iter().take(5).enumerate() {
+            self.draw_text_internal(
+                15,
+                PixelPoint::new(
+                    self.message_origin.x,
+                    self.message_origin.y + (line * self.message_line_height) as i16,
+                ),
+                text,
+            );
+        }
+        self.dirty = true;
     }
 
     /// Fill an inclusive rectangle in the indexed framebuffer.

@@ -1435,7 +1435,13 @@ pub fn kick_direction(
     true
 }
 
-fn examine_visible_items(game: &GameState, mut cursor: Option<Id<Item>>) -> Vec<Id<Item>> {
+/// Return the floor objects that ordinary examination is allowed to reveal.
+/// Native hover inspection shares this traversal so it cannot expose a
+/// concealed object or the hidden contents of a closed container.
+pub(crate) fn examine_visible_items(
+    game: &GameState,
+    mut cursor: Option<Id<Item>>,
+) -> Vec<Id<Item>> {
     let mut visible = Vec::new();
     while let Some(item) = cursor {
         let record = game.items.get(item);

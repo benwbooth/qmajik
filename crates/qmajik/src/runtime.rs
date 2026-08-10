@@ -6,12 +6,14 @@
 
 pub(crate) mod dispatch;
 
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, VecDeque};
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::actorsys::{self, ActorGameServices};
 use crate::cellrm::{ActorDisplayStyle, CellGameServices, RenderedGlyph};
-use crate::commands::{CommandGameServices, CommandState};
+use crate::commands::{self, CommandGameServices, CommandState};
 use crate::deitysys::{DeityGameServices, DeityState};
 use crate::display::{self, DisplayBackend, DisplayState, DosColour, PixelPoint, PixelRect};
 use crate::effacts::{EffectActionGameServices, EffectActionState};
@@ -21,12 +23,15 @@ use crate::gameinit::{
     ViewportCell,
 };
 use crate::itemall::ItemGameServices;
-use crate::itemcmd::{self, ItemCommandGameServices, ItemCommandState, ObjectMenuPageEntry};
+use crate::itemcmd::{
+    self, ItemCommandGameServices, ItemCommandState, MapTargetPointerAction, ObjectMenuPageEntry,
+};
 use crate::mapall::{MapGameServices, MapState};
 use crate::menuall::{self, MenuGameServices, MenuTarget, RenderedMenuEntry};
 use crate::model::{
-    Actor, Direction, EffectRecord, EffectTag, EventCallback, EventRecord, GameInt, GameState,
-    GameWord, Id, Item, Position,
+    Actor, ActorAttribute, ActorStateFlags, Dice, Direction, EffectRecord, EffectTag,
+    EventCallback, EventRecord, GameInt, GameState, GameWord, Id, Item, ItemClass,
+    ItemDescriptorFlags, ItemFlags, Position, TerrainKind,
 };
 use crate::navall::{NavigationEffectTarget, NavigationGameServices};
 use crate::parley::ParleyGameServices;
@@ -39,7 +44,8 @@ use crate::statview::{MonsterStatusScreen, StatViewGameServices};
 use crate::typeall::ActionTarget;
 use crate::worldsys::{self, WorldGameServices};
 
-use crate::backend::{NativeBackend, PointerButton};
+use crate::backend::{spin_delay_milliseconds, NativeBackend, PointerButton};
+use crate::catalog_symbols::EffectKindId;
 use dispatch::DefinitionHandler;
 
 /// Compact context-menu geometry in unscaled framebuffer pixels.
@@ -49,6 +55,121 @@ const POINTER_MENU_ROW_HEIGHT: i16 = 12;
 const POINTER_MENU_BORDER_INSET: i16 = 1;
 const POINTER_MENU_TEXT_TOP_INSET: i16 = 2;
 const ADJACENT_CELL_DISTANCE: u8 = 1;
+const POINTER_DELAY_SLICE_MILLISECONDS: u16 = 4;
+const PATH_GRID_AXIS: usize = u8::MAX as usize + 1;
+const ORTHOGONAL_PATH_COST: u16 = 10;
+const DIAGONAL_PATH_COST: u16 = 14;
+
+fn path_index(position: Position) -> usize {
+    usize::from(position.row) * PATH_GRID_AXIS + usize::from(position.column)
+}
+
+fn pointer_path_heuristic(position: Position, target: Position) -> u16 {
+    let across = u16::from(position.row.abs_diff(target.row));
+    let down = u16::from(position.column.abs_diff(target.column));
+    let diagonal = across.min(down);
+    let straight = across.max(down) - diagonal;
+    diagonal * DIAGONAL_PATH_COST + straight * ORTHOGONAL_PATH_COST
+}
+
+/// Decide whether A* may enter a known cell. The destination may contain an
+/// actor so clicking a visible monster can finish with the ordinary attack
+/// step; intermediate actors and every recovered terrain/item blocker remain
+/// obstacles.
+fn pointer_path_cell_is_open(game: &GameState, position: Position, target: Position) -> bool {
+    if !game.map.contains(position) || game.map.cell(position).screen.glyph == b' ' {
+        return false;
+    }
+    let cell = game.map.cell(position);
+    if position == target && cell.actor.is_some() {
+        return !matches!(cell.terrain, TerrainKind::WALLED | TerrainKind::WALL);
+    }
+    crate::cellrm::cell_accepts_object(
+        game,
+        GameInt::from(position.row),
+        GameInt::from(position.column),
+    )
+}
+
+/// Find the shortest known route with an octile-distance A* search. A route
+/// contains the origin followed by each destination cell, which lets the
+/// caller verify progress after every recovered movement command.
+fn find_pointer_path(
+    game: &GameState,
+    origin: Position,
+    target: Position,
+) -> Option<VecDeque<Position>> {
+    if origin == target {
+        return Some(VecDeque::from([origin]));
+    }
+    if !pointer_path_cell_is_open(game, target, target) {
+        return None;
+    }
+
+    let node_count = PATH_GRID_AXIS * PATH_GRID_AXIS;
+    let mut best_cost = vec![u16::MAX; node_count];
+    let mut predecessor = vec![None; node_count];
+    let mut open = BinaryHeap::new();
+    best_cost[path_index(origin)] = 0;
+    open.push(Reverse((
+        pointer_path_heuristic(origin, target),
+        0_u16,
+        origin.row,
+        origin.column,
+    )));
+
+    while let Some(Reverse((_estimated_total, path_cost, row, column))) = open.pop() {
+        let position = Position::new(row, column);
+        if path_cost != best_cost[path_index(position)] {
+            continue;
+        }
+        if position == target {
+            let mut reversed = Vec::new();
+            let mut cursor = target;
+            reversed.push(cursor);
+            while cursor != origin {
+                cursor = predecessor[path_index(cursor)]?;
+                reversed.push(cursor);
+            }
+            reversed.reverse();
+            return Some(reversed.into());
+        }
+
+        for direction in Direction::ALL {
+            let row = i16::from(position.row) + direction.row_step();
+            let column = i16::from(position.column) + direction.column_step();
+            let Ok(row) = u8::try_from(row) else {
+                continue;
+            };
+            let Ok(column) = u8::try_from(column) else {
+                continue;
+            };
+            let neighbour = Position::new(row, column);
+            if !pointer_path_cell_is_open(game, neighbour, target) {
+                continue;
+            }
+            let step_cost = if direction.is_diagonal() {
+                DIAGONAL_PATH_COST
+            } else {
+                ORTHOGONAL_PATH_COST
+            };
+            let candidate_cost = path_cost.saturating_add(step_cost);
+            let index = path_index(neighbour);
+            if candidate_cost >= best_cost[index] {
+                continue;
+            }
+            best_cost[index] = candidate_cost;
+            predecessor[index] = Some(position);
+            open.push(Reverse((
+                candidate_cost.saturating_add(pointer_path_heuristic(neighbour, target)),
+                candidate_cost,
+                neighbour.row,
+                neighbour.column,
+            )));
+        }
+    }
+    None
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// One semantic action offered by the right-click map menu.
@@ -90,10 +211,16 @@ struct PointerMenu {
 /// or the checksum-exact DOS representation.
 struct PointerUiState {
     hovered_cell: Option<Position>,
-    walk_target: Option<Position>,
+    /// Remaining A* waypoints. Each waypoint is still executed through the
+    /// recovered one-step command, so path following does not bypass gameplay.
+    walk_path: VecDeque<Position>,
     menu: Option<PointerMenu>,
     pending_direction: Option<Direction>,
     pending_map_target: Option<Position>,
+    /// Last cell reported to the modal map-target picker.
+    target_pointer_cell: Option<Position>,
+    /// Original pixels beneath the temporary five-line hover inspector.
+    inspection_backing: Option<Vec<u8>>,
 }
 
 /// The one native process state. The allocator handles embedded in the
@@ -321,6 +448,227 @@ impl NativeRuntime {
         );
     }
 
+    fn actor_inspection_name(game: &GameState, actor: Id<Actor>) -> String {
+        let record = game.actors.get(actor);
+        if let Some(name) = game
+            .effects
+            .find_by_kind(record.effects, EffectKindId::NameSlot.id())
+            .and_then(|effect| {
+                game.item_catalog
+                    .name_slots
+                    .get(game.effects.get(effect).magnitude as usize)
+            })
+        {
+            return name.clone();
+        }
+        if !record.name.is_empty() {
+            return record.name.clone();
+        }
+        game.bestiary
+            .species(record.kind_index)
+            .and_then(|species| species.variants.get(usize::from(record.variant.0)))
+            .map(|variant| variant.name.to_owned())
+            .unwrap_or_else(|| "unknown creature".to_owned())
+    }
+
+    fn item_inspection_name(game: &GameState, item: Id<Item>) -> String {
+        let record = game.items.get(item);
+        if record.is_campaign_artifact() {
+            return "Touchstone".to_owned();
+        }
+        for kind in [EffectKindId::NameSlot, EffectKindId::SecondNameOverride] {
+            if let Some(name) = game
+                .effects
+                .find_by_kind(record.effects, kind.id())
+                .and_then(|effect| {
+                    game.item_catalog
+                        .name_slots
+                        .get(game.effects.get(effect).magnitude as usize)
+                })
+            {
+                return name.clone();
+            }
+        }
+        game.item_catalog
+            .kind(record.item_class, record.kind)
+            .variants
+            .get(usize::from(record.variant))
+            .map(|variant| variant.name.to_owned())
+            .unwrap_or_else(|| "unknown item".to_owned())
+    }
+
+    fn dice_summary(dice: Dice) -> Option<String> {
+        if dice.count == 0 && dice.faces == 0 && dice.base == 0 {
+            return None;
+        }
+        if dice.count == 0 || dice.faces == 0 {
+            return Some(dice.base.to_string());
+        }
+        let mut text = format!("{}d{}", dice.count, dice.faces);
+        if dice.base > 0 {
+            text.push_str(&format!("+{}", dice.base));
+        } else if dice.base < 0 {
+            text.push_str(&dice.base.to_string());
+        }
+        Some(text)
+    }
+
+    fn item_inspection_line(game: &GameState, item: Id<Item>) -> String {
+        let record = game.items.get(item);
+        let descriptor = &game
+            .item_catalog
+            .kind(record.item_class, record.kind)
+            .variants[usize::from(record.variant)];
+        let quantity = game
+            .effects
+            .find_by_kind(record.effects, EffectKindId::Quantity.id())
+            .map(|effect| game.effects.get(effect).magnitude)
+            .unwrap_or(1);
+        let mut line = if quantity == 1 {
+            format!("Item: {}", Self::item_inspection_name(game, item))
+        } else {
+            format!(
+                "Item: {} x{}",
+                Self::item_inspection_name(game, item),
+                quantity
+            )
+        };
+        if let Some(primary) = Self::dice_summary(descriptor.primary_dice) {
+            let label = if descriptor
+                .flags
+                .contains(ItemDescriptorFlags::HAS_DAMAGE_DICE)
+            {
+                "damage"
+            } else if descriptor
+                .flags
+                .contains(ItemDescriptorFlags::HAS_ARMOUR_DICE)
+            {
+                "armour"
+            } else {
+                "power"
+            };
+            line.push_str(&format!(" | {label} {primary}"));
+        }
+        if let Some(secondary) = Self::dice_summary(descriptor.secondary_dice) {
+            line.push_str(&format!(" impact {secondary}"));
+        }
+        line.push_str(&format!(
+            " | L{} quality {} wt {} value {}",
+            record.level, record.quality, record.grade, descriptor.base_value
+        ));
+        if game
+            .effects
+            .find_by_kind(record.effects, EffectKindId::Broken.id())
+            .is_some()
+        {
+            line.push_str(" broken");
+        }
+        if record.flags.contains(ItemFlags::BLESSED) {
+            line.push_str(" blessed");
+        }
+        if record.flags.contains(ItemFlags::CURSED) {
+            line.push_str(" cursed");
+        }
+        line
+    }
+
+    /// Build a read-only summary of what the recovered renderer has actually
+    /// revealed at one cell. Live map records outside player knowledge are
+    /// deliberately ignored even though the native process can access them.
+    fn pointer_inspection_lines(game: &GameState, position: Position) -> Vec<String> {
+        let cell = game.map.cell(position);
+        if cell.screen.glyph == b' ' {
+            return vec![format!(
+                "[row {}, column {}] unexplored",
+                position.row, position.column
+            )];
+        }
+        let terrain = game
+            .item_catalog
+            .kinds(ItemClass::TerrainAndFixtures as u8)
+            .get(usize::from(cell.terrain.0))
+            .map(|kind| kind.name)
+            .unwrap_or("unknown terrain");
+        let mut lines = vec![format!(
+            "[row {}, column {}] {terrain}",
+            position.row, position.column
+        )];
+
+        if let Some(actor) = cell.actor {
+            let record = game.actors.get(actor);
+            let hero_sees_hidden = game.hero.is_some_and(|hero| {
+                game.actors
+                    .get(hero)
+                    .state_flags
+                    .contains(ActorStateFlags::SEES_HIDDEN)
+            });
+            let actor_is_revealed = cell.screen.glyph == record.glyph
+                && (!record.state_flags.contains(ActorStateFlags::HIDDEN) || hero_sees_hidden);
+            if actor_is_revealed {
+                let stats = &record.stats;
+                lines.push(format!(
+                    "{} | L{} HP {}/{} MP {}/{}",
+                    Self::actor_inspection_name(game, actor),
+                    record.level,
+                    stats.hit_points,
+                    stats.maximum_hit_points,
+                    stats.mana,
+                    stats.maximum_mana
+                ));
+                lines.push(format!(
+                    "AC base {} armour {} shield {} hit {} damage {} pace {}",
+                    stats.armour_base,
+                    record.armour,
+                    record.shield,
+                    stats.to_hit,
+                    stats.damage,
+                    stats.working_pace
+                ));
+                lines.push(format!(
+                    "STR {} DEX {} CON {} INT {} WIS {} CHA {}",
+                    stats.working_stats[ActorAttribute::Strength.index()],
+                    stats.working_stats[ActorAttribute::Dexterity.index()],
+                    stats.working_stats[ActorAttribute::Constitution.index()],
+                    stats.working_stats[ActorAttribute::Intelligence.index()],
+                    stats.working_stats[ActorAttribute::Wisdom.index()],
+                    stats.working_stats[ActorAttribute::Charisma.index()]
+                ));
+            }
+        }
+
+        let visible_items = commands::examine_visible_items(game, cell.floor_items);
+        let available_lines = 5usize.saturating_sub(lines.len());
+        if visible_items.len() <= available_lines {
+            lines.extend(
+                visible_items
+                    .into_iter()
+                    .map(|item| Self::item_inspection_line(game, item)),
+            );
+        } else if available_lines != 0 {
+            let shown = available_lines.saturating_sub(1);
+            lines.extend(
+                visible_items
+                    .iter()
+                    .take(shown)
+                    .map(|item| Self::item_inspection_line(game, *item)),
+            );
+            lines.push(format!(
+                "...and {} more visible items",
+                visible_items.len() - shown
+            ));
+        }
+        lines
+            .into_iter()
+            .map(|line| line.chars().take(60).collect())
+            .collect()
+    }
+
+    fn restore_pointer_inspection(&mut self) {
+        if let Some(backing) = self.pointer.inspection_backing.take() {
+            self.backend.restore_message_panel(&backing);
+        }
+    }
+
     fn update_pointer_hover(&mut self, game: &GameState, position: Option<Position>) {
         if self.pointer.hovered_cell == position {
             return;
@@ -330,9 +678,33 @@ impl NativeRuntime {
         }
         self.pointer.hovered_cell = position;
         if let Some(position) = position {
+            if self.pointer.inspection_backing.is_none() {
+                self.pointer.inspection_backing = Some(self.backend.capture_message_panel());
+            }
+            let lines = Self::pointer_inspection_lines(game, position);
+            self.backend.draw_pointer_inspection(&lines);
             self.draw_pointer_hover(game, position);
+        } else {
+            self.restore_pointer_inspection();
         }
         self.backend.present();
+    }
+
+    fn pointer_responsive_spin_delay(&mut self, game: &GameState, iterations: u16) {
+        let mut milliseconds = spin_delay_milliseconds(iterations);
+        while milliseconds != 0 {
+            let interval = milliseconds.min(u32::from(POINTER_DELAY_SLICE_MILLISECONDS)) as u16;
+            self.backend.delay_ms(interval);
+            let hovered = self
+                .backend
+                .pointer_position()
+                .and_then(|point| self.map_position_at_pixel(game, point));
+            self.update_pointer_hover(game, hovered);
+            if self.backend.pointer_click_ready() {
+                return;
+            }
+            milliseconds -= u32::from(interval);
+        }
     }
 
     fn pointer_menu_entries(actor_position: Position, target: Position) -> Vec<PointerMenuEntry> {
@@ -492,7 +864,7 @@ impl NativeRuntime {
     ) {
         self.close_pointer_menu();
         self.update_pointer_hover(game, None);
-        self.pointer.walk_target = None;
+        self.pointer.walk_path.clear();
         let entries = Self::pointer_menu_entries(game.actors.get(actor).position, target);
         let bounds = self.pointer_menu_bounds(game, anchor, entries.len());
         let backing = self.backend.capture_image(bounds);
@@ -511,16 +883,41 @@ impl NativeRuntime {
         game: &GameState,
         actor: Id<Actor>,
     ) -> Option<PlayerPointerAction> {
-        let target = self.pointer.walk_target?;
         let position = game.actors.get(actor).position;
+        while self.pointer.walk_path.front() == Some(&position) {
+            self.pointer.walk_path.pop_front();
+        }
+        let target = self.pointer.walk_path.front().copied()?;
         let direction = gameinit::direction_from_delta(
             GameInt::from(target.row) - GameInt::from(position.row),
             GameInt::from(target.column) - GameInt::from(position.column),
         );
         if direction.is_none() {
-            self.pointer.walk_target = None;
+            self.pointer.walk_path.clear();
         }
-        direction.map(PlayerPointerAction::Step)
+        if let Some(direction) = direction {
+            self.update_pointer_hover(game, None);
+            Some(PlayerPointerAction::Step(direction))
+        } else {
+            None
+        }
+    }
+
+    fn start_pointer_walk(
+        &mut self,
+        game: &GameState,
+        actor: Id<Actor>,
+        target: Position,
+    ) -> Option<PlayerPointerAction> {
+        self.update_pointer_hover(game, None);
+        let origin = game.actors.get(actor).position;
+        let Some(path) = find_pointer_path(game, origin, target) else {
+            self.pointer.walk_path.clear();
+            MessageSink::write_message_line(self, "no known route to that square");
+            return None;
+        };
+        self.pointer.walk_path = path;
+        self.next_pointer_step(game, actor)
     }
 
     fn select_pointer_menu_action(
@@ -537,10 +934,7 @@ impl NativeRuntime {
             GameInt::from(target.column) - GameInt::from(actor_position.column),
         );
         match action {
-            PointerMenuAction::MoveHere => {
-                self.pointer.walk_target = Some(target);
-                self.next_pointer_step(game, actor)
-            }
+            PointerMenuAction::MoveHere => self.start_pointer_walk(game, actor, target),
             PointerMenuAction::Examine => {
                 self.pointer.pending_map_target = Some(target);
                 Some(PlayerPointerAction::Key(b'x' as KeyCode))
@@ -618,15 +1012,14 @@ impl NativeRuntime {
                 .and_then(|point| self.map_position_at_pixel(game, point));
             match (click.button, click.position, target) {
                 (PointerButton::Left, _, Some(target)) => {
-                    self.pointer.walk_target = Some(target);
-                    return self.next_pointer_step(game, actor);
+                    return self.start_pointer_walk(game, actor, target);
                 }
                 (PointerButton::Right, Some(point), Some(target)) => {
                     self.open_pointer_menu(game, actor, target, point);
                     return None;
                 }
                 _ => {
-                    self.pointer.walk_target = None;
+                    self.pointer.walk_path.clear();
                 }
             }
         }
@@ -667,7 +1060,7 @@ impl NativeRuntime {
             .blit_bgi_image(pixel, &self.display.view_wipe_image);
         display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
         self.backend.present();
-        self.backend.spin_delay(self.display.flash_rate);
+        self.pointer_responsive_spin_delay(game, self.display.flash_rate);
         let restored = game.map.cell(position).screen.glyph;
         self.backend
             .blit_bgi_image(pixel, &self.display.view_wipe_image);
@@ -2142,9 +2535,47 @@ impl ItemCommandGameServices for NativeRuntime {
         self.backend.key_ready()
     }
 
+    fn begin_map_target_pointer(&mut self, game: &GameState) {
+        self.pointer.target_pointer_cell = None;
+        self.pointer.walk_path.clear();
+        self.update_pointer_hover(game, None);
+    }
+
+    fn poll_map_target_pointer(&mut self, game: &GameState) -> Option<MapTargetPointerAction> {
+        let input = self.backend.poll_pointer_input();
+        let hovered = input
+            .position
+            .and_then(|point| self.map_position_at_pixel(game, point));
+        self.update_pointer_hover(game, hovered);
+        if let Some(click) = input.click {
+            match click.button {
+                PointerButton::Left => {
+                    if let Some(position) = click
+                        .position
+                        .and_then(|point| self.map_position_at_pixel(game, point))
+                    {
+                        self.pointer.target_pointer_cell = Some(position);
+                        return Some(MapTargetPointerAction::Select(position));
+                    }
+                }
+                PointerButton::Right => return Some(MapTargetPointerAction::Cancel),
+            }
+        }
+        if self.pointer.target_pointer_cell != hovered {
+            self.pointer.target_pointer_cell = hovered;
+            return hovered.map(MapTargetPointerAction::Hover);
+        }
+        None
+    }
+
+    fn end_map_target_pointer(&mut self, game: &GameState) {
+        self.pointer.target_pointer_cell = None;
+        self.update_pointer_hover(game, None);
+    }
+
     fn flash_target_cursor(&mut self, game: &GameState, position: Position) {
         self.flash_map_glyph(game, position, b'+', 0);
-        self.backend.spin_delay(self.display.dwell_rate);
+        self.pointer_responsive_spin_delay(game, self.display.dwell_rate);
     }
 
     fn redraw_map_viewport(&mut self, game: &mut GameState) {
@@ -2834,16 +3265,17 @@ impl GameInitServices for NativeRuntime {
         self.pointer.menu.is_some()
     }
 
-    fn cancel_player_pointer_input(&mut self) {
-        self.pointer.walk_target = None;
+    fn cancel_player_pointer_input(&mut self, game: &GameState) {
+        self.pointer.walk_path.clear();
         self.pointer.pending_direction = None;
         self.pointer.pending_map_target = None;
         self.close_pointer_menu();
+        self.update_pointer_hover(game, None);
     }
 
     fn finish_player_pointer_step(&mut self, moved: bool) {
         if !moved {
-            self.pointer.walk_target = None;
+            self.pointer.walk_path.clear();
         }
     }
 
@@ -2856,7 +3288,7 @@ impl GameInitServices for NativeRuntime {
             self.draw_pointer_hover(game, position);
         }
         self.backend.present();
-        self.backend.spin_delay(self.display.flash_rate);
+        self.pointer_responsive_spin_delay(game, self.display.flash_rate);
         let glyph = game.map.cell(position).screen.glyph;
         if glyph != b' ' {
             display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
@@ -2865,7 +3297,7 @@ impl GameInitServices for NativeRuntime {
             self.draw_pointer_hover(game, position);
         }
         self.backend.present();
-        self.backend.spin_delay(self.display.dwell_rate);
+        self.pointer_responsive_spin_delay(game, self.display.dwell_rate);
     }
 
     fn present_completed_frame(&mut self) {
@@ -2959,5 +3391,60 @@ impl GameInitServices for NativeRuntime {
 
     fn report_event_failure(&mut self, code: &str) -> ! {
         panic!("deferred-event invariant failed: {code}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::MapGrid;
+
+    fn known_floor_map() -> GameState {
+        let mut game = GameState {
+            map: MapGrid::new(20, 20),
+            ..GameState::default()
+        };
+        for row in 1..20 {
+            for column in 1..20 {
+                let cell = game.map.cell_mut(Position::new(row, column));
+                cell.terrain = TerrainKind::PLAIN;
+                cell.screen.glyph = b'.';
+            }
+        }
+        game
+    }
+
+    #[test]
+    fn pointer_path_routes_around_a_known_wall() {
+        let mut game = known_floor_map();
+        let origin = Position::new(10, 10);
+        let target = Position::new(12, 10);
+        game.map.cell_mut(Position::new(11, 10)).terrain = TerrainKind::WALL;
+
+        let path =
+            find_pointer_path(&game, origin, target).expect("a route exists around the wall");
+
+        assert_eq!(path.front(), Some(&origin));
+        assert_eq!(path.back(), Some(&target));
+        assert!(!path.contains(&Position::new(11, 10)));
+        assert!(path.iter().zip(path.iter().skip(1)).all(|(first, second)| {
+            first.row.abs_diff(second.row) <= 1 && first.column.abs_diff(second.column) <= 1
+        }));
+    }
+
+    #[test]
+    fn pointer_path_does_not_cross_unexplored_cells() {
+        let mut game = known_floor_map();
+        let origin = Position::new(10, 10);
+        let target = Position::new(12, 10);
+        for row in 1..20 {
+            for column in 1..20 {
+                game.map.cell_mut(Position::new(row, column)).screen.glyph = b' ';
+            }
+        }
+        game.map.cell_mut(origin).screen.glyph = b'@';
+        game.map.cell_mut(target).screen.glyph = b'.';
+
+        assert_eq!(find_pointer_path(&game, origin, target), None);
     }
 }

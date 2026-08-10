@@ -48,6 +48,17 @@ pub struct ObjectMenuPageEntry {
     pub text: String,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Native pointer input understood by the otherwise recovered map picker.
+pub enum MapTargetPointerAction {
+    /// Move the targeting cursor to the cell under the pointer.
+    Hover(Position),
+    /// Accept the cell under a primary click.
+    Select(Position),
+    /// Cancel targeting with the secondary button.
+    Cancel,
+}
+
 /// Calls made by `itemcmd.c` whose implementations belong to display,
 /// effects, movement, and type-system translation units.
 pub trait ItemCommandGameServices: ActorGameServices {
@@ -73,6 +84,15 @@ pub trait ItemCommandGameServices: ActorGameServices {
     fn echo_menu_key(&mut self, key: u8);
     /// Report whether a targeting key is waiting without blocking.
     fn target_key_ready(&mut self) -> bool;
+    /// Start a map-targeting interaction and reset native hover edge state.
+    fn begin_map_target_pointer(&mut self, _game: &GameState) {}
+    /// Return a changed hover cell or button action. Keyboard-only frontends
+    /// inherit a no-op implementation.
+    fn poll_map_target_pointer(&mut self, _game: &GameState) -> Option<MapTargetPointerAction> {
+        None
+    }
+    /// Finish map targeting and remove any native transient overlay.
+    fn end_map_target_pointer(&mut self, _game: &GameState) {}
     /// Flash the targeting cursor at its current map coordinate.
     fn flash_target_cursor(&mut self, game: &GameState, position: Position);
     /// Redraw every cell in the visible map viewport.
@@ -332,8 +352,21 @@ pub fn pick_map_target(
     let origin = game.actors.get(actor).position;
     let mut row = i16::from(origin.row);
     let mut column = i16::from(origin.column);
-    services.write_message_line("arrows to pick, Enter to select or <esc>");
-    loop {
+    services.write_message_line(
+        "arrows/mouse to pick; Enter/left click selects; esc/right click cancels",
+    );
+    services.begin_map_target_pointer(game);
+    let selected = loop {
+        if let Some(action) = services.poll_map_target_pointer(game) {
+            match action {
+                MapTargetPointerAction::Hover(position) => {
+                    row = i16::from(position.row);
+                    column = i16::from(position.column);
+                }
+                MapTargetPointerAction::Select(position) => break Some(position),
+                MapTargetPointerAction::Cancel => break None,
+            }
+        }
         let position = Position::new(row as u8, column as u8);
         let viewport = game.viewport;
         if row >= i16::from(viewport.top)
@@ -351,10 +384,10 @@ pub fn pick_map_target(
             GameKey::from_code(key),
             Some(GameKey::Enter | GameKey::Period | GameKey::Delete)
         ) {
-            return Some(position);
+            break Some(position);
         }
         if key == GameKey::Escape.code() {
-            return None;
+            break None;
         }
         let saved = game.viewport;
         let mut view_top = i16::from(game.viewport.top);
@@ -397,7 +430,9 @@ pub fn pick_map_target(
         if game.viewport != saved {
             services.redraw_map_viewport(game);
         }
-    }
+    };
+    services.end_map_target_pointer(game);
+    selected
 }
 
 /// When the actor is the hero, pick the first (else second/third)
