@@ -46,6 +46,7 @@ The most useful shared files are:
 |---|---|
 | `model.rs` | Typed identities and all persistent semantic records. |
 | `campaign.rs` | Deliberate Rust-edition start, quest, capacity, and progression policy kept outside recovered DOS logic. |
+| `savegame.rs` | Versioned full-world snapshots, immutable-catalog restoration, atomic single-slot writes, and XDG path policy. |
 | `platform.rs` | Narrow host-independent input, message, randomness, and sound contracts. |
 | `catalogs.rs` | Readable item, actor, action, string, and grant definitions recovered from the DOS data. |
 | `backend.rs` | Indexed framebuffer, drawing primitives, resource decoding, and queued keyboard/pointer host events. |
@@ -58,7 +59,7 @@ The most useful shared files are:
 
 | Module | Responsibility |
 |---|---|
-| `gameinit` | Startup, resource loading, new-game construction, and the main loop. |
+| `gameinit` | Startup, difficulty/save selection, new-game construction, and the main loop. |
 | `mapall` | Dungeon generation, rooms, corridors, terrain, map messages, and display origin. |
 | `cellrm` | Per-cell actor/item/field ownership and safe movement between cells. |
 | `worldsys` | Item manufacture, stock, treasure, doors, item naming, and generated properties. |
@@ -75,7 +76,7 @@ The most useful shared files are:
 | `poolmem` | Native typed arenas replacing DOS record pools and far-pointer free lists. |
 | `parley` | Conversation, temperament, appraisal, trade, gifts, shops, and recruitment. |
 | `display` | Original graphics algorithms, VGA resources, title art, cursor, and speaker sequences. |
-| `statview` | Status panels, new-game menu, naming, rumors, equipment display, and victory check. |
+| `statview` | Status panels, hero construction, naming, rumors, equipment display, and victory check. |
 | `deitysys` | Calendar, deities, favour, prayer, sacrifice, moons, and timed world changes. |
 
 ## The semantic data model
@@ -212,6 +213,24 @@ The apparent duplication among service traits is deliberate interface
 segregation. It records the actual dependency boundary of each old translation
 unit and keeps a combat helper from gaining arbitrary access to the window or
 filesystem.
+
+### Native save boundary
+
+The DOS build still has no save format. Native Rust serializes semantic state,
+not addresses or framebuffer pixels. `savegame.rs` captures `GameState`, both
+entry-unit state owners, every mutable translated-unit state, allocator/free
+lists, the deterministic random-generator state, assigned catalog names, and
+positioned-effect scratch coordinates. `serde` support for `Rc<RefCell<_>>`
+lets pool handles serialize their contents; after deserialization the runtime
+explicitly reconnects every translated unit to one canonical allocator handle.
+
+Immutable catalogs are skipped by `GameState` serialization. Loading first
+validates the format version, reconstructs catalogs from the embedded native
+definitions, restores their two mutable components, and only then replaces the
+live world. An in-turn load returns a distinct scheduler outcome so the main
+loop restarts at the loaded clock instead of dispatching stale actors or
+advancing the discarded turn. `tools/test_native_rust_runtime.sh` exercises
+save/load both in one process and from the title menu in a fresh process.
 
 ## Rendering and timing
 

@@ -29,7 +29,7 @@ use crate::itemcmd::{
 use crate::mapall::{MapGameServices, MapState};
 use crate::menuall::{self, MenuGameServices, MenuTarget, RenderedMenuEntry};
 use crate::model::{
-    Actor, ActorAttribute, ActorStateFlags, Dice, Direction, EffectRecord, EffectTag,
+    Actor, ActorAttribute, ActorStateFlags, Dice, Difficulty, Direction, EffectRecord, EffectTag,
     EventCallback, EventRecord, GameInt, GameState, GameWord, Id, Item, ItemClass,
     ItemDescriptorFlags, ItemFlags, MapCell, Position, TerrainKind,
 };
@@ -39,6 +39,7 @@ use crate::platform::{
     GameKey, KeyCode, KeyInput, MessageSink, RandomSource, SoundEffect, SoundSink,
 };
 use crate::poolmem::{allocate_pool_record, free_record_chain, PoolGameServices, PoolState};
+use crate::savegame::{self, SaveGame};
 use crate::statall::{self, StatGameServices, StatState};
 use crate::statview::{MonsterStatusScreen, StatViewGameServices};
 use crate::typeall::ActionTarget;
@@ -63,7 +64,7 @@ const POINTER_TOOLTIP_MAX_COLUMNS: usize = 44;
 const POINTER_TOOLTIP_MAX_ROWS: usize = 10;
 const POINTER_TOOLTIP_MORE_TEXT: &str = "...more details";
 /// Require an intentional hover before covering the map with inspection text.
-const POINTER_TOOLTIP_DELAY: Duration = Duration::from_secs(3);
+const POINTER_TOOLTIP_DELAY: Duration = Duration::from_millis(1_500);
 const ADJACENT_CELL_DISTANCE: u8 = 1;
 const POINTER_DELAY_SLICE_MILLISECONDS: u16 = 4;
 const PATH_GRID_AXIS: usize = u8::MAX as usize + 1;
@@ -209,6 +210,8 @@ enum PointerMenuAction {
     Inventory,
     Equipment,
     MonsterStatus,
+    SaveGame,
+    LoadGame,
     Options,
     Help,
     Cancel,
@@ -305,10 +308,79 @@ impl NativeRuntime {
     /// allocator after a game-state replacement.
     pub fn link_allocator(&mut self, state: &GameInitState) {
         self.game_init = state.clone();
+        self.relink_allocator_handles(state);
+    }
+
+    /// Reconnect deserialized translation-unit states to the one allocator.
+    fn relink_allocator_handles(&mut self, state: &GameInitState) {
         let allocator = state.map.stat.fight.item.command.pool.clone();
+        self.game_init.map.stat.fight.item.command.pool = allocator.clone();
         self.effects.pool = allocator.clone();
         self.command.pool = allocator.clone();
         self.stat.fight.item.command.pool = allocator;
+    }
+
+    /// Capture and atomically replace the native save slot.
+    fn save_game_to_disk(
+        &self,
+        state: &GameInitState,
+        game: &GameState,
+    ) -> Result<PathBuf, String> {
+        let path = savegame::save_path();
+        let snapshot = SaveGame::capture(
+            game,
+            state,
+            &self.game_init,
+            &self.effects,
+            &self.command,
+            &self.item_command,
+            &self.deities,
+            &self.stat,
+            self.backend.random_state(),
+        );
+        savegame::write(&path, &snapshot)?;
+        Ok(path)
+    }
+
+    /// Validate and install the native save slot without partial mutation.
+    fn load_game_from_disk(
+        &mut self,
+        state: &mut GameInitState,
+        game: &mut GameState,
+    ) -> Result<PathBuf, String> {
+        let path = savegame::save_path();
+        let mut snapshot = savegame::read(&path)?;
+        snapshot.restore_catalogs();
+        *game = snapshot.game;
+        *state = snapshot.game_init;
+        self.game_init = snapshot.runtime_game_init;
+        self.effects = snapshot.effects;
+        self.command = snapshot.command;
+        self.item_command = snapshot.item_command;
+        self.deities = snapshot.deities;
+        self.stat = snapshot.stat;
+        self.backend.restore_random_state(snapshot.random_state);
+        self.pointer = PointerUiState::default();
+        self.backend.clear_pointer_tooltip();
+        self.relink_allocator_handles(state);
+        Ok(path)
+    }
+
+    /// Reconstruct presentation pixels from a loaded semantic world.
+    fn redraw_loaded_game(&mut self, game: &mut GameState) {
+        display::initialize_graphics_text_layout(&mut self.display, &mut self.backend);
+        game.map_showing = true;
+        crate::statview::draw_dungeon_level_heading(game, self);
+        if let Some(hero) = game.hero {
+            let focus = game.focus_actor.unwrap_or(hero);
+            crate::statview::refresh_creature_panel(game, self, focus);
+            let top = game.viewport.top;
+            let left = game.viewport.left;
+            gameinit::redraw_map_viewport(game, self, top, left, true);
+            crate::typeall::refresh_actor_view_edges(game, self, hero);
+            crate::statview::draw_time(game, self);
+        }
+        self.backend.present();
     }
 
     /// Seed gameplay randomness from `QMAJIK_RANDOM_SEED` or the low 16 bits
@@ -961,6 +1033,14 @@ impl NativeRuntime {
                 action: PointerMenuAction::MonsterStatus,
             },
             PointerMenuEntry {
+                label: "Save game",
+                action: PointerMenuAction::SaveGame,
+            },
+            PointerMenuEntry {
+                label: "Load game",
+                action: PointerMenuAction::LoadGame,
+            },
+            PointerMenuEntry {
                 label: "Options",
                 action: PointerMenuAction::Options,
             },
@@ -1157,6 +1237,8 @@ impl NativeRuntime {
             PointerMenuAction::Inventory => Some(PlayerPointerAction::Key(b'i' as KeyCode)),
             PointerMenuAction::Equipment => Some(PlayerPointerAction::Key(b'e' as KeyCode)),
             PointerMenuAction::MonsterStatus => Some(PlayerPointerAction::Key(b'S' as KeyCode)),
+            PointerMenuAction::SaveGame => Some(PlayerPointerAction::Key(b'v' as KeyCode)),
+            PointerMenuAction::LoadGame => Some(PlayerPointerAction::Key(b'L' as KeyCode)),
             PointerMenuAction::Options => Some(PlayerPointerAction::Key(b'O' as KeyCode)),
             PointerMenuAction::Help => Some(PlayerPointerAction::Key(GameKey::QuestionMark.code())),
             PointerMenuAction::Cancel => None,
@@ -1604,10 +1686,6 @@ impl StatViewGameServices for NativeRuntime {
 
     fn redraw_map_viewport(&mut self, game: &mut GameState) {
         gameinit::redraw_map_viewport(game, self, game.viewport.top, game.viewport.left, true);
-    }
-
-    fn render_new_game_menu(&mut self, lines: &[&str; 3]) {
-        self.draw_text_page(lines[0], lines[1..].iter().map(|line| (*line).to_owned()));
     }
 
     fn render_farewell_panel(&mut self, lines: &[&str; 6]) {
@@ -3073,8 +3151,45 @@ impl GameInitServices for NativeRuntime {
         self.backend.set_background_colour(colour);
     }
 
-    fn setup_new_game(&mut self, state: &mut GameInitState, game: &mut GameState) {
+    fn setup_new_game(&mut self, state: &mut GameInitState, game: &mut GameState) -> bool {
         self.link_allocator(state);
+        let mut difficulty = Difficulty::default();
+        let mut notice = None;
+        display::initialize_alternate_text_layout(&mut self.display, &mut self.backend);
+        loop {
+            let mut entries = vec![
+                "(s)tart a new quest".to_owned(),
+                format!("(d)ifficulty: {}", difficulty.label()),
+                "(l)oad saved quest".to_owned(),
+                "<ESC> out of game".to_owned(),
+            ];
+            if let Some(notice) = notice.take() {
+                entries.push(String::new());
+                entries.push(notice);
+            }
+            self.draw_text_page("QUIK MAJIK", entries);
+            match self.read_key_code() as u8 {
+                b'd' => difficulty = difficulty.next(),
+                b'l' => match self.load_game_from_disk(state, game) {
+                    Ok(_) => {
+                        display::initialize_graphics_text_layout(
+                            &mut self.display,
+                            &mut self.backend,
+                        );
+                        Self::trace_runtime_marker("saved-game-loaded");
+                        return true;
+                    }
+                    Err(error) => notice = Some(format!("Load failed: {error}")),
+                },
+                b's' => break,
+                key if key == GameKey::Escape.code() as u8 => {
+                    crate::statview::draw_six_line_panel(self)
+                }
+                _ => {}
+            }
+        }
+
+        game.difficulty = difficulty;
         let pool = &mut state.map.stat.fight.item.command.pool;
         self.with_effect_state(|effects, services| {
             crate::statview::setup_new_game(pool, game, &mut effects.parley, services);
@@ -3087,6 +3202,38 @@ impl GameInitServices for NativeRuntime {
         state.map.last_message_length = self.game_init.map.last_message_length;
         self.game_init = state.clone();
         Self::trace_runtime_marker("new-game-ready");
+        false
+    }
+
+    fn save_game(&mut self, state: &GameInitState, game: &GameState) -> bool {
+        match self.save_game_to_disk(state, game) {
+            Ok(path) => {
+                self.write_message_line(&format!("game saved to {}", path.display()));
+                Self::trace_runtime_marker("game-saved");
+                true
+            }
+            Err(error) => {
+                self.write_message_line(&format!("save failed: {error}"));
+                false
+            }
+        }
+    }
+
+    fn load_game(&mut self, state: &mut GameInitState, game: &mut GameState) -> bool {
+        match self.load_game_from_disk(state, game) {
+            Ok(path) => {
+                self.redraw_loaded_game(game);
+                self.write_message_line(&format!("game loaded from {}", path.display()));
+                state.map.message_line = self.game_init.map.message_line;
+                state.map.last_message_length = self.game_init.map.last_message_length;
+                Self::trace_runtime_marker("saved-game-loaded");
+                true
+            }
+            Err(error) => {
+                self.write_message_line(&format!("load failed: {error}"));
+                false
+            }
+        }
     }
 
     fn advance_calendar_clock(&mut self, game: &mut GameState) {
@@ -3682,7 +3829,7 @@ mod tests {
         let hover_started = Instant::now();
         let deadline = hover_started + POINTER_TOOLTIP_DELAY;
 
-        assert_eq!(POINTER_TOOLTIP_DELAY, Duration::from_secs(3));
+        assert_eq!(POINTER_TOOLTIP_DELAY, Duration::from_millis(1_500));
         assert!(!pointer_tooltip_is_due(None, deadline));
         assert!(!pointer_tooltip_is_due(
             Some(deadline),

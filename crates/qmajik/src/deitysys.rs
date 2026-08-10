@@ -99,7 +99,7 @@ const DEITY_MOODS: [&str; 6] = [
 ];
 
 /// State owned by the recovered `deitysys.c` data segment.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct DeityState {
     /// Current favour score for each deity in [`Deity`] discriminant order.
     pub favor: [GameInt; Deity::ALL.len()],

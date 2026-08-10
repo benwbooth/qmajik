@@ -47,7 +47,7 @@ const HEALTH_MESSAGES: [&str; 6] = [
 ];
 
 /// State owned by the recovered `poolmem.c` data segment.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
 pub struct PoolState {
     data: Rc<RefCell<PoolData>>,
 }
@@ -58,7 +58,7 @@ pub struct PoolState {
 /// semantic handle to that one state, allowing independently translated Rust
 /// units to retain their original local state structures without accidentally
 /// creating independent object pools.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Deserialize, serde::Serialize)]
 struct PoolData {
     /// Effect/event records obtained since the last allocator reset.
     common_allocated_count: usize,

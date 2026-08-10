@@ -9,7 +9,9 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crate::campaign::{depth_contains_sapphire, STARTING_DUNGEON_LEVEL};
+use crate::campaign::{
+    depth_contains_sapphire, hero_regeneration_threshold, STARTING_DUNGEON_LEVEL,
+};
 use crate::catalog_symbols::{EffectKindId, EffectTagId};
 use crate::cellrm::{cell_accepts_object, cell_transmits_sight};
 use crate::display::DosColour;
@@ -44,7 +46,6 @@ const STARTUP_DELAY_MILLISECONDS: u32 = 1;
 
 const REGENERATION_ROLL_FACES: GameInt = 10;
 const REGENERATION_ROLL_UNDER: GameInt = 2;
-const HERO_REGENERATION_ROLL_UNDER: GameInt = 3;
 const REGENERATION_STAT_DIVISOR: GameInt = 6;
 
 const DIRECTION_RETRY_LIMIT: usize = 16;
@@ -80,7 +81,7 @@ const OVERSPEED_WARNING_LIMIT: GameInt = 8;
 const OVERSPEED_PACE: GameWord = 27;
 const VIEW_ROW_PAN: GameInt = 10;
 const VIEW_COLUMN_PAN: GameInt = 5;
-const HELP_LINES: [&str; 36] = [
+const HELP_LINES: [&str; 38] = [
     "arrowkeys - take a step",
     "(Q)uit",
     "(p)ickup",
@@ -117,9 +118,15 @@ const HELP_LINES: [&str; 36] = [
     "(C)ommune with Gods",
     "(W)eight check",
     "(S)tatus Screen",
+    "(v)save game",
+    "(L)oad game",
 ];
 
-#[derive(Clone, Debug, Default)]
+/// Internal command result used to restart scheduling after replacing the
+/// complete world from disk. Ordinary recovered commands still return zero.
+const PLAYER_LOADED_GAME: GameInt = 1;
+
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
 /// Persistent state for game init operations.
 pub struct GameInitState {
     /// Nested state rooted at map generation and shared by gameplay services.
@@ -286,8 +293,19 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
     fn show_title_information(&mut self);
     /// Set background colour.
     fn set_background_colour(&mut self, colour: u8);
-    /// Create the initial player, inventory, scheduler, and dungeon state.
-    fn setup_new_game(&mut self, state: &mut GameInitState, game: &mut GameState);
+    /// Select a difficulty and either create a new quest or load one.
+    ///
+    /// Returns `true` when `state` and `game` already contain a complete
+    /// loaded dungeon and level generation must be skipped.
+    fn setup_new_game(&mut self, state: &mut GameInitState, game: &mut GameState) -> bool;
+    /// Save the complete quest without spending the hero's turn.
+    fn save_game(&mut self, _state: &GameInitState, _game: &GameState) -> bool {
+        false
+    }
+    /// Replace the complete quest without spending or advancing a turn.
+    fn load_game(&mut self, _state: &mut GameInitState, _game: &mut GameState) -> bool {
+        false
+    }
     /// Advance calendar clock.
     fn advance_calendar_clock(&mut self, game: &mut GameState);
     /// Draw dungeon level heading.
@@ -455,26 +473,40 @@ pub fn main(state: &mut GameInitState, services: &mut impl GameInitServices) -> 
     services.run_modal_wait();
     services.show_title_information();
     services.set_background_colour(DosColour::BrightBlue as u8);
-    services.setup_new_game(state, &mut game);
+    let loaded_game = services.setup_new_game(state, &mut game);
     services.set_background_colour(0);
-    initialize_level(state, &mut game, services);
-    create_event_record(
-        state,
-        &mut game,
-        0,
-        None,
-        None,
-        None,
-        INITIAL_WORLD_EVENT_DELAY,
-        EventCallback::EffectHandler(DefinitionHandler::DrawSixLinePanelFifthAlias.id()),
-        0,
-    );
+    if loaded_game {
+        services.draw_dungeon_level_heading(&game);
+        if let Some(hero) = game.hero {
+            services.refresh_creature_panel(&game, game.focus_actor.unwrap_or(hero));
+            let top = game.viewport.top;
+            let left = game.viewport.left;
+            redraw_map_viewport(&mut game, services, top, left, true);
+            services.refresh_actor_view_edges(&mut game, hero);
+            services.draw_time(&game);
+        }
+    } else {
+        initialize_level(state, &mut game, services);
+        create_event_record(
+            state,
+            &mut game,
+            0,
+            None,
+            None,
+            None,
+            INITIAL_WORLD_EVENT_DELAY,
+            EventCallback::EffectHandler(DefinitionHandler::DrawSixLinePanelFifthAlias.id()),
+            0,
+        );
+    }
     game.map_showing = true;
 
     while services.game_loop_should_continue() {
         let clock = game.game_clock;
         dispatch_deferred_events(state, &mut game, services, clock);
-        run_phase_turns(state, &mut game, services, clock);
+        if run_phase_turns(state, &mut game, services, clock) {
+            continue;
+        }
         if game.campaign_status == CampaignStatus::Victorious {
             services.show_victory_ending(&game);
         }
@@ -670,7 +702,7 @@ pub fn run_phase_turns(
     game: &mut GameState,
     services: &mut impl GameInitServices,
     clock: GameClock,
-) {
+) -> bool {
     let mut actor = game.creature_head;
     while let Some(actor_id) = actor {
         if game.actors.get(actor_id).stored_moves != clock as GameWord {
@@ -683,7 +715,7 @@ pub fn run_phase_turns(
         game.focus_actor = Some(actor_id);
 
         let regeneration_threshold = if game.hero == Some(actor_id) {
-            HERO_REGENERATION_ROLL_UNDER
+            hero_regeneration_threshold(game.difficulty)
         } else {
             REGENERATION_ROLL_UNDER
         };
@@ -754,6 +786,9 @@ pub fn run_phase_turns(
                     }
                 } else if game.hero == Some(actor_id) {
                     player_result = player_input_loop(state, game, services, actor_id);
+                    if player_result == PLAYER_LOADED_GAME {
+                        return true;
+                    }
                 } else {
                     creature_turn(state, game, services, actor_id);
                 }
@@ -805,6 +840,7 @@ pub fn run_phase_turns(
         }
         actor = game.creature_head;
     }
+    false
 }
 
 /// Returns the keypad-style direction (1..9, never 5) whose row and
@@ -1764,6 +1800,13 @@ pub fn player_input_loop(
                     _ => {}
                 }
             }
+        } else if key == b'v' as KeyCode {
+            let _ = services.save_game(state, game);
+        } else if key == b'L' as KeyCode {
+            if services.load_game(state, game) {
+                services.present_completed_frame();
+                return PLAYER_LOADED_GAME;
+            }
         } else if key == b'r' as KeyCode {
             services.write_message_line("run");
             if let Some(direction) = services.choose_actor_direction(game, actor) {
@@ -2370,7 +2413,9 @@ mod tests {
         fn run_modal_wait(&mut self) {}
         fn show_title_information(&mut self) {}
         fn set_background_colour(&mut self, _colour: u8) {}
-        fn setup_new_game(&mut self, _state: &mut GameInitState, _game: &mut GameState) {}
+        fn setup_new_game(&mut self, _state: &mut GameInitState, _game: &mut GameState) -> bool {
+            false
+        }
         fn advance_calendar_clock(&mut self, _game: &mut GameState) {}
         fn draw_dungeon_level_heading(&mut self, _game: &GameState) {}
         fn refresh_creature_panel(&mut self, _game: &GameState, _actor: Id<Actor>) {}

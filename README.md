@@ -8,7 +8,7 @@ related forms:
   64-bit SDL3 C;
 - a module-for-module 64-bit Rust translation using SDL2, extended into a
   playable full campaign with level-one progression, working stairs, restored
-  quest items, an attainable ending, and a gentler dungeon curve.
+  quest items, an attainable ending, selectable difficulty, and save/load.
 
 ## Repository map
 
@@ -54,6 +54,12 @@ The translated gameplay modules use ordinary Rust structures rather than DOS
 segments or serialized-memory offsets. Explicit traits preserve the platform
 and cross-translation-unit boundaries while the crate's SDL2 host supplies
 the native window, keyboard, timing, and PC-speaker implementation.
+
+On the blue title menu, `d` cycles Story, Balanced, and Original difficulty;
+`s` begins the selected quest and `l` loads the single save slot. During play,
+`v` saves and uppercase `L` loads. The default slot is
+`$XDG_DATA_HOME/qmajik/savegame.json` or
+`$HOME/.local/share/qmajik/savegame.json`; `QMAJIK_SAVE_PATH` overrides it.
 
 ## Manuals and source documentation
 

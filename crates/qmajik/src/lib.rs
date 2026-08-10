@@ -41,6 +41,7 @@ pub mod poolmem;
 pub mod rom_font;
 pub mod rumors;
 pub mod runtime;
+mod savegame;
 pub mod source_units;
 pub mod statall;
 pub mod statview;

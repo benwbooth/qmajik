@@ -452,6 +452,16 @@ impl NativeBackend {
         self.random_state = seed;
     }
 
+    /// Return the complete deterministic gameplay generator state for saves.
+    pub(crate) const fn random_state(&self) -> u32 {
+        self.random_state
+    }
+
+    /// Resume the deterministic gameplay generator at a saved state.
+    pub(crate) fn restore_random_state(&mut self, state: u32) {
+        self.random_state = state;
+    }
+
     /// Pump SDL and return the current pointer plus one queued button press.
     /// Motion is state rather than a queue so a burst of events cannot make
     /// hover rendering lag behind the actual cursor.

@@ -107,6 +107,8 @@ version = "0.1.0"
 dependencies = [
  "pkg-config",
  "sdl2",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

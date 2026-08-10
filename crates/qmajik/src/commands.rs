@@ -61,7 +61,7 @@ const IMPACT_FRAGILE_SIZE_LIMIT: u8 = 20;
 const SHIELD_BLOCK_SKILL_MULTIPLIER: GameInt = 2;
 const SHIELD_DURABILITY_DIVISOR: GameInt = 4;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
 /// Persistent state for command operations.
 pub struct CommandState {
     /// Reusable selection-menu state shared by player commands.

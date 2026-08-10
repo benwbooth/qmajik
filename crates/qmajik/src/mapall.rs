@@ -45,7 +45,7 @@ const CORRIDOR_SWEEP_DIRECTIONS: [u8; 10] = [0, 2, 3, 6, 1, 5, 9, 4, 7, 8];
 /// Persistent data that belonged to the map translation unit in the DOS
 /// executable.  Message cursor state and record allocation are semantic
 /// values rather than offsets into one initialized data segment.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
 pub struct MapState {
     /// Nested status/combat state used while generation invokes item effects.
     pub stat: StatState,

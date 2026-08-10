@@ -32,7 +32,7 @@ use crate::poolmem::{allocate_pool_record, free_record_chain, PoolState};
 use crate::runtime::dispatch::DefinitionHandler;
 use crate::worldsys::{format_item_display_name, manufacture_item, ItemManufactureRequest};
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
 /// Persistent state for effect action operations.
 pub struct EffectActionState {
     /// Allocator state for temporary and persistent effect records.

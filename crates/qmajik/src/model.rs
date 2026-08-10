@@ -145,7 +145,7 @@ impl CatalogRecordTag {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Row and column of one cell in the generated dungeon.
 pub struct Position {
     /// Dungeon-map row.
@@ -230,7 +230,8 @@ impl Position {
 }
 
 /// Stable, typed identity for a record owned by an [`Arena`].
-#[derive(Debug, Eq, Hash, PartialEq)]
+#[derive(Debug, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(bound = "")]
 pub struct Id<T> {
     index: u32,
     marker: PhantomData<fn() -> T>,
@@ -261,7 +262,7 @@ impl<T> Copy for Id<T> {}
 
 /// Append-only ownership for native game records. Recovered pool/free-list
 /// behavior lives in `poolmem`; this container only supplies stable identity.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
 pub struct Arena<T> {
     records: Vec<T>,
 }
@@ -378,7 +379,7 @@ impl Arena<EffectRecord> {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Recovered `count d faces + base` random-value definition.
 pub struct Dice {
     /// Number of dice to roll.
@@ -389,7 +390,7 @@ pub struct Dice {
     pub base: GameInt,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Combinable lifecycle and chain flags stored on an effect.
 pub struct EffectFlags(pub GameWord);
 
@@ -492,7 +493,7 @@ impl SpellTraditions {
     }
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// One enchantment, condition, property, or action parameter record.
 pub struct EffectRecord {
     /// Next record in the recovered intrusive chain.
@@ -513,7 +514,7 @@ pub struct EffectRecord {
     pub magnitude: GameInt,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Combinable identity, inventory, and generation flags stored on an item.
 pub struct ItemFlags(pub GameWord);
 
@@ -564,7 +565,7 @@ impl ItemFlags {
     }
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// One physical object, fixture, field carrier, or compound-object member.
 pub struct Item {
     /// Next record in the recovered intrusive chain.
@@ -610,14 +611,14 @@ impl Item {
     /// Report whether this item is required to complete the native campaign.
     ///
     /// Campaign artifacts ignore ordinary durability loss because the
-    /// recovered interface has neither saves nor a way to replace its missing
-    /// commercial quest anchor.
+    /// recovered rules have no way to replace their missing commercial quest
+    /// anchor, and a save must not permanently capture its accidental loss.
     pub const fn is_campaign_artifact(&self) -> bool {
         !matches!(self.quest_role, QuestItemRole::None)
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Campaign-only meaning carried by a live item.
 ///
 /// The shareware data contains a victory test for a shield-like anchor whose
@@ -631,7 +632,7 @@ pub enum QuestItemRole {
     Touchstone,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Mutually interacting actor state bits used by AI and command scheduling.
 pub struct ActorStateFlags(pub u8);
 
@@ -685,7 +686,7 @@ impl ActorStateFlags {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Context-dependent actor capability and restriction bits.
 pub struct ActorModes(pub u8);
 
@@ -736,7 +737,7 @@ impl ActorModes {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Actor template variant; for human heroes this is the character-class ID.
 pub struct ActorVariant(pub u8);
 
@@ -1031,7 +1032,7 @@ impl ActorVariant {
     }
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Mutable combat, advancement, and scheduling values for one actor.
 pub struct ActorStats {
     /// Effective STR, DEX, CON, INT, WIS, and CHA after active effects.
@@ -1103,7 +1104,7 @@ impl ActorAttribute {
     }
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// The sixteen recovered body/hand equipment slots for one actor.
 pub struct EquipmentSlots {
     /// Item identity occupying each recovered slot, or `None` when empty.
@@ -1201,7 +1202,7 @@ impl EquipmentSlots {
     }
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// One hero, follower, townsperson, monster, or generated cell entity.
 pub struct Actor {
     /// Next record in the recovered intrusive chain.
@@ -1253,7 +1254,7 @@ pub struct Actor {
     pub name: String,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Shared byte interpreted as temperament for monsters or deity for worshippers.
 pub struct ActorDisposition(pub u8);
 
@@ -1285,7 +1286,7 @@ impl ActorDisposition {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[repr(u8)]
 /// The nine deities tracked by prayer, favour, and calendar rules.
 pub enum Deity {
@@ -1355,7 +1356,7 @@ impl Deity {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// In-world calendar advanced separately from the action scheduler clock.
 pub struct Calendar {
     /// Sub-hour calendar ticks.
@@ -1370,7 +1371,7 @@ pub struct Calendar {
     pub year: GameInt,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Semantic callback scheduled by an [`EventRecord`].
 pub enum EventCallback {
     /// Recurring level-wide maintenance callback.
@@ -1392,7 +1393,7 @@ impl Default for EventCallback {
     }
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// One ordered scheduler entry for a spell, actor, effect, or level callback.
 pub struct EventRecord {
     /// Wrapping game-clock tick at which the callback becomes due.
@@ -1411,7 +1412,7 @@ pub struct EventRecord {
     pub held_actor: Option<Id<Actor>>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
 /// Canonical persistent world state shared by all translated gameplay modules.
 pub struct GameState {
     /// Owning arena for every allocated actor record.
@@ -1436,6 +1437,8 @@ pub struct GameState {
     pub dungeon_level: GameInt,
     /// Progress through the restored native campaign ending.
     pub campaign_status: CampaignStatus,
+    /// Enemy population and hero-recovery rules selected for this quest.
+    pub difficulty: Difficulty,
     /// Whether casting asks for a level instead of using the hero's level.
     pub prompt_for_spell_level: bool,
     /// Terrain-art choice used for all five rubble character aliases.
@@ -1451,16 +1454,20 @@ pub struct GameState {
     /// Terrain and per-cell entity heads.
     pub map: MapGrid,
     /// Item definitions, names, properties, and generation tables.
+    #[serde(skip)]
     pub item_catalog: ItemCatalog,
     /// Action, spell, reaction, and condition definitions.
+    #[serde(skip)]
     pub type_catalog: TypeCatalog,
     /// Actor templates, class thresholds, grants, and names.
+    #[serde(skip)]
     pub bestiary: BestiaryCatalog,
     /// Menu labels, slot captions, and equipment routing.
+    #[serde(skip)]
     pub menu_catalog: MenuCatalog,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// High-level state of the restored native campaign.
 pub enum CampaignStatus {
     /// The hero is still exploring and assembling the sapphire chain.
@@ -1468,6 +1475,46 @@ pub enum CampaignStatus {
     Exploring,
     /// The touchstone carries all thirteen sapphires and the ending is due.
     Victorious,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+/// Native campaign difficulty selected before a new quest begins.
+///
+/// Difficulty changes only the deliberate balance adjustments introduced by
+/// the full campaign. It never disables working stairs, quest placement, or
+/// the restored ending.
+pub enum Difficulty {
+    /// The first restored full-campaign curve: fewer, calmer, slower-scaling
+    /// enemies and twice the recovered hero regeneration chance.
+    Story,
+    /// A midpoint intended for a level-one campaign without removing danger.
+    #[default]
+    Balanced,
+    /// Exact enemy and regeneration formulas recovered from the DOS game.
+    Original,
+}
+
+impl Difficulty {
+    /// Presets in the order used by the title-screen selector.
+    pub const ALL: [Self; 3] = [Self::Story, Self::Balanced, Self::Original];
+
+    /// Short player-facing preset name.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Story => "Story",
+            Self::Balanced => "Balanced",
+            Self::Original => "Original",
+        }
+    }
+
+    /// Advance to the next title-screen preset.
+    pub const fn next(self) -> Self {
+        match self {
+            Self::Story => Self::Balanced,
+            Self::Balanced => Self::Original,
+            Self::Original => Self::Story,
+        }
+    }
 }
 
 /// Text tables owned by the recovered menu/display data segment. Native code
@@ -1554,7 +1601,7 @@ pub struct EquipmentSlotDefinition {
 /// Map cells currently framed by the gameplay viewport. The DOS renderer
 /// stored these four values as unrelated globals; grouping them makes target
 /// cursor scrolling explicit and host-independent.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct Viewport {
     /// Desired topmost visible map row.
     pub top: u8,
@@ -2754,7 +2801,7 @@ impl TerrainGlyph {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Recovered terrain code stored in each dungeon cell.
 pub struct TerrainKind(pub GameWord);
 
@@ -2772,7 +2819,7 @@ impl TerrainKind {
     pub const WALL: Self = Self(8);
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Cached presentation state for one dungeon cell.
 pub struct ScreenCell {
     /// Last selected map glyph or terrain-picture code.
@@ -2783,7 +2830,7 @@ pub struct ScreenCell {
     pub effect_marked: bool,
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Terrain plus the independent object, actor, effect, and display layers.
 pub struct MapCell {
     /// Base terrain code.
@@ -2798,7 +2845,7 @@ pub struct MapCell {
     pub screen: ScreenCell,
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Rectangular dungeon storage indexed by semantic [`Position`].
 pub struct MapGrid {
     cells: Vec<Vec<MapCell>>,

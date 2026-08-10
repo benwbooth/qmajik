@@ -5,6 +5,7 @@
 //! typed arena identities and structured catalogs; packed bestiary images and
 //! pointer tables do not cross this module boundary.
 
+use crate::campaign::population_rules;
 use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::cellrm::{
     add_object_chain_to_cell, cell_accepts_object, detach_object_chain, place_cell_payload,
@@ -106,23 +107,11 @@ const DEATH_LOOT_MINIMUM: GameInt = 1;
 const CORPSE_ROLL: GameInt = 20;
 const CORPSE_THRESHOLD: GameInt = 8;
 
-// Full-campaign population curve. The shareware scenario expected a level-20
-// hero and therefore opened with depth*2+8 creatures, half of them hunting.
-// A level-one campaign needs enough encounters to advance without surrounding
-// the player before retreat and equipment choices become meaningful.
-const POPULATION_LEVEL_MULTIPLIER: GameInt = 1;
-const POPULATION_BASE_ACTORS: GameInt = 5;
-const POPULATION_NORMAL_LIMIT: GameInt = 24;
-const POPULATION_REDUCED_LIMIT: GameInt = 16;
-const POPULATION_HUNTING_THRESHOLD: GameInt = 7;
-const POPULATION_GENERATION_LEVEL_DIVISOR: GameInt = 4;
-const POPULATION_BAND_DEPTH_START: GameInt = 18;
 const POPULATION_BAND_DEPTH_DIVISOR: GameInt = 2;
 const POPULATION_MAXIMUM_BAND_SIZE: GameInt = 10;
 const POPULATION_BAND_DECAY_ROLL: GameInt = 10;
 const POPULATION_BAND_DECAY_THRESHOLD: GameInt = 5;
 const POPULATION_BAND_DECAY_DIVISOR: GameInt = 4;
-const POPULATION_FOLLOWER_HUNTING_THRESHOLD: GameInt = 5;
 const POPULATION_TURN_DELAY_ROLL: GameInt = 10;
 const POPULATION_TURN_DELAY_BASE: GameInt = 1;
 
@@ -1514,12 +1503,11 @@ fn link_actor_chain_into_world(game: &mut GameState, leader: Id<Actor>) {
     game.creature_head = Some(leader);
 }
 
-/// Stock a full-campaign level with `depth+5` creatures, capped at twenty-four
-/// (sixteen on a marked level). Kinds roll d22-1
-/// per creature - or once for all when fixed_kind is 1 - refusing kinds
-/// 1 and 17; each is made at level/4+1 with a rolled variant, with roughly
-/// thirty percent immediately hunting and the remainder asleep.
-/// Past level 18, a creature outleveling the current depth band becomes a band
+/// Stock a level using the selected campaign population preset. `Original`
+/// supplies the exact recovered `depth*2+8`, rank, aggression, and band values;
+/// the other presets change only those explicit inputs. Kinds roll d22-1 per
+/// creature - or once for all when fixed_kind is 1 - refusing kinds 1 and 17.
+/// Past the preset's band depth, an outleveling creature becomes a band
 /// leader: up to ten more of its kind follow at a level that decays by
 /// a quarter half the time, are seeded near the leader, and the band
 /// ends with loot dropped at the leader's feet.
@@ -1532,10 +1520,11 @@ pub fn populate_level_actors(
     depth: GameInt,
     reuse_one_random_kind: bool,
 ) {
+    let rules = population_rules(game.difficulty);
     let mut population_limit =
-        (depth * POPULATION_LEVEL_MULTIPLIER + POPULATION_BASE_ACTORS).min(POPULATION_NORMAL_LIMIT);
+        (depth * rules.level_multiplier + rules.base_actors).min(rules.normal_limit);
     if game.floor_scatter_enabled {
-        population_limit = population_limit.min(POPULATION_REDUCED_LIMIT);
+        population_limit = population_limit.min(rules.reduced_limit);
     }
     let mut creature_kind = 0_usize;
     if reuse_one_random_kind {
@@ -1558,7 +1547,7 @@ pub fn populate_level_actors(
             if !reuse_one_random_kind {
                 creature_kind = (services.random_below(CREATURE_KIND_ROLL) - 1) as usize;
             }
-            let generation_level = depth / POPULATION_GENERATION_LEVEL_DIVISOR + 1;
+            let generation_level = depth / rules.generation_level_divisor + 1;
             let available = count_templates_within_level(game, creature_kind, generation_level);
             let variant = (available != 0)
                 .then(|| (services.random_below(available as GameInt) - 1) as usize);
@@ -1573,16 +1562,16 @@ pub fn populate_level_actors(
             ) else {
                 continue;
             };
-            if services.random_below(LEVEL_GROWTH_ROLL) < POPULATION_HUNTING_THRESHOLD {
+            if services.random_below(LEVEL_GROWTH_ROLL) < rules.hunting_threshold {
                 set_actor_state(game, new_actor, ActorStateFlags::HUNTING);
             } else {
                 set_actor_state(game, new_actor, ActorStateFlags::ASLEEP);
             }
-            if depth > POPULATION_BAND_DEPTH_START
+            if depth > rules.band_depth_start
                 && GameInt::from(game.actors.get(new_actor).level)
-                    > (depth - POPULATION_BAND_DEPTH_START) / POPULATION_BAND_DEPTH_DIVISOR
+                    > (depth - rules.band_depth_start) / POPULATION_BAND_DEPTH_DIVISOR
             {
-                band_remaining = (services.random_below(depth - POPULATION_BAND_DEPTH_START) + 1)
+                band_remaining = (services.random_below(depth - rules.band_depth_start) + 1)
                     .min(POPULATION_MAXIMUM_BAND_SIZE);
                 band_level = GameInt::from(game.actors.get(new_actor).level);
                 band_leader = Some(new_actor);
@@ -1609,7 +1598,7 @@ pub fn populate_level_actors(
                 band_leader = None;
                 continue;
             };
-            if services.random_below(LEVEL_GROWTH_ROLL) < POPULATION_FOLLOWER_HUNTING_THRESHOLD {
+            if services.random_below(LEVEL_GROWTH_ROLL) < rules.follower_hunting_threshold {
                 set_actor_state(game, new_actor, ActorStateFlags::HUNTING);
             } else {
                 set_actor_state(game, new_actor, ActorStateFlags::ASLEEP);

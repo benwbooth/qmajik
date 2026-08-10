@@ -37,7 +37,7 @@ const PERCENT_ROLL_FACES: GameInt = 100;
 const COMPASS_ROLL_FACES: GameInt = 9;
 const COMPASS_CENTER: GameInt = 5;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
 /// Persistent state for stat operations.
 pub struct StatState {
     /// Nested combat/item/command state used by status-effect handlers.

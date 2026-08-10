@@ -61,7 +61,7 @@ enum CreatedFieldPropertyGroup {
     Hero = 24,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
 /// Persistent state for item operations.
 pub struct ItemState {
     /// Nested command/menu/pool state needed by item callbacks.

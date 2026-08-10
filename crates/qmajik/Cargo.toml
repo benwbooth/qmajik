@@ -13,6 +13,8 @@ path = "src/lib.rs"
 
 [dependencies]
 sdl2 = { version = "0.37", default-features = false, features = ["use-pkgconfig"] }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
 
 [build-dependencies]
 pkg-config = "0.3"

@@ -25,7 +25,16 @@ For the native Rust build, run from the repository root:
 nix develop path:. -c cargo run --release -p qmajik
 ```
 
-The title sequence shows the dragon, the MajiK logo, and two information pages. Press any key when prompted. On the blue menu, press `s` to start. `Esc` exits from the new-game menu.
+The title sequence shows the dragon, the MajiK logo, and two information pages. Press any key when prompted. The blue menu offers four controls:
+
+| Key | Title action |
+|---|---|
+| `d` | Cycle the selected difficulty through **Story**, **Balanced**, and **Original**. |
+| `s` | Start a new quest using the displayed difficulty. |
+| `l` | Load the saved quest, including its original difficulty and exact turn state. |
+| `Esc` | Exit the game. |
+
+**Balanced** is the default. **Original** means the recovered enemy population, aggression, rank, and hero-regeneration balance; it does not restore the incomplete shareware bootstrap. Every preset still starts a full level-one campaign with working stairs, obtainable Sapphires, and the restored ending.
 
 The game then:
 
@@ -81,7 +90,7 @@ The native Rust edition adds mouse controls without changing the preserved DOS g
 |---|---|
 | Hover over a map cell | Outlines the exact dungeon cell under the pointer. The hit test follows the crisp integer-scaled image, so black letterbox borders are never part of the map. |
 | Left-click a map cell | Walks toward that cell one game turn at a time. A keyboard command interrupts the walk immediately, and a blocked step ends it instead of repeatedly walking into the obstacle. |
-| Right-click a map cell | Opens a clickable context menu. Every entry calls the same movement, examination, door, combat, inventory, status, options, or help routine as its keyboard equivalent. |
+| Right-click a map cell | Opens a clickable context menu. Every entry calls the same movement, examination, door, combat, inventory, status, save/load, options, or help routine as its keyboard equivalent. |
 | Left-click a context-menu row | Chooses that action. Examine receives the clicked map cell directly; Operate, Kick, Bash, and Jump receive the clicked adjacent direction. |
 | Click outside the menu or choose Cancel | Closes the menu without spending a turn. Right-clicking another cell moves the open menu to that cell. |
 
@@ -115,10 +124,21 @@ Diagonal movement is real movement, not a viewport shortcut. Confusion can scram
 | `W` | Weight check | Selects a visible creature, reports its current carried weight, and reports its carrying capacity. |
 | `n` | Name | Gives a selected visible monster or item a player-defined name. |
 | `O` | Options | Opens display and gameplay options, including whether casting prompts for a level. |
+| `v` | Save | Writes the complete quest to the native save slot without spending a turn. |
+| `L` | Load | Replaces the current quest with the save slot and resumes at its exact scheduler and random-generator state without advancing the discarded turn. |
 | `Q` | Quit | Prompts `Really Quit?(y/n)`. Only lowercase `y` confirms. |
 | `Esc` | Cancel | Leaves the current prompt or menu where cancellation is supported. |
 
 `W` is called “Weight check” by the original help screen. It is an appraisal command: capacity is effective strength times 10 plus 50 pounds.
+
+### Save slot
+
+The native Rust edition has one versioned JSON save slot. Its default location is:
+
+- `$XDG_DATA_HOME/qmajik/savegame.json` when `XDG_DATA_HOME` is set; otherwise
+- `$HOME/.local/share/qmajik/savegame.json`.
+
+Set `QMAJIK_SAVE_PATH` to choose another file, which is useful for portable installations and automated tests. Saving first writes a temporary sibling and then atomically replaces the slot. The snapshot includes the map, actors, items, effects, events, free lists, menus, party and deity state, current difficulty, mutable names, calendar, scheduler clock, and pseudo-random-generator state. Immutable item, monster, spell, and menu catalogs remain embedded in the executable and are reconstructed while loading.
 
 ### Inventory and equipment
 
@@ -483,9 +503,17 @@ Do not infer an effect solely from colour. Use `S`, identify magic, message text
 
 The map is 100 rows by 50 columns. Generation combines rooms/buildings, corridors, walls, rubble/floor variants, doors, objects, traps, fields, and a depth-scaled actor population. The Rust campaign intentionally changes a few generation parameters, so exact seeded frame parity with the historical ports is not expected after starting play.
 
-Creature and item generation use rank/depth data. Deeper levels admit stronger definitions and richer objects. For a fairer opening, the Rust edition uses roughly `depth + 5` creatures, capped at 24, gives about 30% of ordinary monsters an actively hunting temperament, and requests monster rank `depth / 4 + 1`. The hero's passive regeneration check is 20% per due tick; monsters retain the recovered 10% check.
+Creature and item generation use rank/depth data. Deeper levels admit stronger definitions and richer objects. Difficulty changes only the deliberate native population and hero-recovery tuning:
 
-Every generated floor has two upstairs and two downstairs fixtures. Stair travel regenerates the destination floor, carries the party across, and places it on a fixture leading back the way it came. A revisited quest depth replaces a missing Sapphire only when the number still in the world is below the cumulative allowance for the depth reached. This prevents a destroyed or abandoned gem from making a no-save campaign unwinnable without allowing stair cycling to duplicate rewards.
+| Difficulty | Population target | Caps (normal / scattered) | Ordinary hunters | Generation rank | Bands begin after | Band followers hunting | Hero HP/MP regeneration |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Story | `depth + 5` | 24 / 16 | 30% | `depth / 4 + 1` | depth 18 | 20% | 20% per due tick |
+| Balanced | `depth + 7` | 27 / 18 | 40% | `depth / 3 + 1` | depth 24 | 25% | 10% per due tick |
+| Original | `depth * 2 + 8` | 30 / 20 | 50% | `depth / 3 + 1` | depth 30 | 30% | 10% per due tick |
+
+Monsters use the recovered 10% regeneration check on every preset. Original restores the exact recovered constants but retains the completed campaign content; Story preserves the gentler curve first used by the restored edition; Balanced is a midpoint designed for level-one progression.
+
+Every generated floor has two upstairs and two downstairs fixtures. Stair travel regenerates the destination floor, carries the party across, and places it on a fixture leading back the way it came. A revisited quest depth replaces a missing Sapphire only when the number still in the world is below the cumulative allowance for the depth reached. This prevents a destroyed, abandoned, or already-saved-as-missing gem from making a campaign unwinnable without allowing stair cycling to duplicate rewards.
 
 Treat each descent as an expedition:
 
@@ -510,9 +538,9 @@ The reconstructed executable preserved the shape of a victory condition but not 
 ![Shield/touchstone family](assets/player-guide/items/class-03-kind-03-shield.svg)
 ![Gem family](assets/player-guide/items/class-07-kind-01-gem.svg)
 
-Sapphires are deliberately separate, non-stackable fastener items. The Touchstone can hold thirteen followers; ordinary fastener anchors retain the recovered seven-follower limit. The validator checks semantic identities, not a magic shield variant number: the root must have the `Touchstone` quest role and every follower must be a Sapphire. Because the recovered interface has no save or replacement command, the Touchstone cannot be sold or sacrificed and ignores ordinary shield wear, corrosion, collision damage, and shattering.
+Sapphires are deliberately separate, non-stackable fastener items. The Touchstone can hold thirteen followers; ordinary fastener anchors retain the recovered seven-follower limit. The validator checks semantic identities, not a magic shield variant number: the root must have the `Touchstone` quest role and every follower must be a Sapphire. Because the recovered rules have no replacement command for the missing commercial anchor, the Touchstone cannot be sold or sacrificed and ignores ordinary shield wear, corrosion, collision damage, and shattering.
 
-There is still no save-game command in the recovered interface, so the current campaign is a single-session run. Sapphire regeneration is a bounded recovery measure: the live total can never exceed the current depth's cumulative allowance, and the intended route supplies exactly one on each of thirteen consecutive depths.
+The native `v` and `L` commands make this a multi-session campaign. Sapphire regeneration remains a bounded recovery measure: the live total can never exceed the current depth's cumulative allowance, and the intended route supplies exactly one on each of thirteen consecutive depths.
 
 ## Survival strategy
 

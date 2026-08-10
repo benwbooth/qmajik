@@ -372,7 +372,6 @@ const START_SECOND_ITEM_COUNT: usize = 4;
 const START_COMMON_ITEM_COUNT: usize = 5;
 const START_RANDOM_KIND_COUNT: GameInt = 7;
 
-const NEW_GAME_MENU_LINES: [&str; 3] = ["QUIK MAJIK", "(s)tart a new quest", "<ESC> out of game"];
 const FAREWELL_LINES: [&str; 6] = [
     "QUIK MAJIK IS OVER",
     "thanks for playing QUIK MAJIK",
@@ -453,8 +452,6 @@ pub trait StatViewGameServices: ActorGameServices {
     fn initialize_graphics_text_layout(&mut self);
     /// Redraw every cell in the visible map viewport.
     fn redraw_map_viewport(&mut self, game: &mut GameState);
-    /// Render new game menu.
-    fn render_new_game_menu(&mut self, lines: &[&str; 3]);
     /// Render farewell panel.
     fn render_farewell_panel(&mut self, lines: &[&str; 6]);
     /// Shut down native resources and terminate after a fatal UI error.
@@ -1140,17 +1137,6 @@ pub fn setup_new_game(
     parley: &mut ParleyState,
     services: &mut impl StatViewGameServices,
 ) -> Id<Actor> {
-    services.enter_alternate_text_layout();
-    services.render_new_game_menu(&NEW_GAME_MENU_LINES);
-    loop {
-        services.write_message_line("Choose one > ");
-        match read_and_echo_key(services) {
-            key if key == GameKey::Escape.code() as u8 => draw_six_line_panel(services),
-            key if key == GameKey::Start.code() as u8 => break,
-            _ => {}
-        }
-    }
-
     let variant =
         HERO_VARIANTS[(services.random_below(HERO_VARIANTS.len() as GameInt) - 1) as usize];
     let hero = create_creature(

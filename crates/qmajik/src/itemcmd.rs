@@ -840,7 +840,7 @@ pub struct ByteAllocation {
     pub length: usize,
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Persistent state for item command operations.
 pub struct ItemCommandState {
     blocks: Vec<Vec<u8>>,

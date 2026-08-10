@@ -29,7 +29,7 @@ const MENU_BUFFER_CAPACITY: usize = 52;
 const MENU_PAGE_ENTRIES: usize = 14;
 const MENU_PAGING_THRESHOLD: usize = 15;
 const MENU_MAXIMUM_TEXT_WIDTH: usize = 56;
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Typed object selected by one recovered text-menu row.
 pub enum MenuTarget {
     /// Inventory, equipment, or floor item.
@@ -40,7 +40,7 @@ pub enum MenuTarget {
     Actor(Id<Actor>),
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Logical menu row before pagination and screen formatting.
 pub struct MenuEntry {
     /// Keyboard label assigned to this row.
@@ -51,7 +51,7 @@ pub struct MenuEntry {
     pub target: MenuTarget,
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 /// Persistent state for menu operations.
 pub struct MenuState {
     /// Rows accumulated for the next menu interaction.

@@ -79,7 +79,7 @@ const EXCHANGE_ABORTED: &str = "exchange aborted";
 
 /// Runtime data formerly stored as globals in `parley.c`'s DOS data group.
 /// The unused 400-byte linker-layout spacer has no native representation.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
 pub struct ParleyState {
     /// Reusable byte storage for generated dialogue and menu text.
     pub shared_buffer: Vec<u8>,

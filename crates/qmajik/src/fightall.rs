@@ -41,7 +41,7 @@ const FIRST_INTERIOR_COORDINATE: GameInt = 1;
 const LAST_INTERIOR_ROW: GameInt = 98;
 const LAST_INTERIOR_COLUMN: GameInt = 48;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
 /// Persistent state for fight operations.
 pub struct FightState {
     /// Nested item/command state used by projectile and impact handlers.
