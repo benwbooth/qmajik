@@ -91,6 +91,42 @@ const MAXIMUM_PRESENTATION_ZOOM: f32 = 4.0;
 const MULTI_GESTURE_ZOOM_SENSITIVITY: f32 = 8.0;
 /// Desktop environments commonly encode trackpad pinch as Ctrl+wheel.
 const CONTROL_WHEEL_ZOOM_SENSITIVITY: f32 = 0.08;
+/// One wheel unit should move far enough to make browsing a 100-by-50-cell
+/// dungeon practical. Fractional high-resolution trackpad motion is retained
+/// by the runtime, so this acceleration does not discard smooth input.
+const WHEEL_PAN_CELLS_PER_UNIT: f32 = 4.0;
+
+/// SDL3 gesture types that SDL2-compat currently leaves in the SDL2 queue.
+///
+/// They deliberately use decimal values because these are event identities,
+/// not bit masks. Native SDL2 never assigns these values; its user-event band
+/// starts much higher at 32,768.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u32)]
+enum Sdl3CompatPinchPhase {
+    Begin = 1_808,
+    Update = 1_809,
+    End = 1_810,
+}
+
+/// Prefix written into an SDL2 event union when SDL2-compat translates an
+/// SDL3 pinch event. SDL3's 64-bit timestamp is reduced to SDL2 milliseconds;
+/// the incremental scale and window identifier then occupy these next words.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[repr(C)]
+struct Sdl3CompatPinchEvent {
+    event_type: u32,
+    timestamp: u32,
+    scale: f32,
+    window_id: u32,
+}
+
+/// Raw queue entry retained without asking rust-sdl2 to interpret an SDL3-only
+/// event type as one of its older closed Rust enums.
+enum PolledHostEvent {
+    Sdl2(Event),
+    Sdl3PinchUpdate { scale: f32, window_id: u32 },
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// Arbitrarily scaled source rectangle centered inside the drawable window.
@@ -183,6 +219,13 @@ fn logical_frame_size(output_width: u32, output_height: u32, zoom: f32) -> (u32,
 
 fn adjusted_zoom(current: f32, logarithmic_delta: f32) -> f32 {
     (current * logarithmic_delta.exp()).clamp(MINIMUM_PRESENTATION_ZOOM, MAXIMUM_PRESENTATION_ZOOM)
+}
+
+fn accelerated_wheel_pan(horizontal: f32, vertical: f32) -> (f32, f32) {
+    (
+        horizontal * WHEEL_PAN_CELLS_PER_UNIT,
+        vertical * WHEEL_PAN_CELLS_PER_UNIT,
+    )
 }
 
 /// Age of a queued SDL event in its wrapping 32-bit millisecond clock.
@@ -500,7 +543,21 @@ impl Host {
         true
     }
 
-    fn retain_game_event(&mut self, event: Event) {
+    fn retain_game_event(&mut self, event: PolledHostEvent) {
+        let event = match event {
+            PolledHostEvent::Sdl2(event) => event,
+            PolledHostEvent::Sdl3PinchUpdate { scale, window_id } => {
+                let belongs_to_window = window_id == 0 || window_id == self.canvas.window().id();
+                if belongs_to_window
+                    && scale.is_finite()
+                    && scale > 0.0
+                    && self.change_zoom(scale.ln())
+                {
+                    self.pending.push_back(HostEvent::ViewChanged);
+                }
+                return;
+            }
+        };
         let translated = match event {
             Event::MouseMotion {
                 timestamp, x, y, ..
@@ -556,6 +613,7 @@ impl Host {
                     self.change_zoom(vertical * CONTROL_WHEEL_ZOOM_SENSITIVITY)
                         .then_some(HostEvent::ViewChanged)
                 } else {
+                    let (horizontal, vertical) = accelerated_wheel_pan(horizontal, vertical);
                     Some(HostEvent::Pan {
                         horizontal,
                         vertical,
@@ -658,9 +716,37 @@ fn is_game_event(event_type: u32) -> bool {
         || event_type == sdl2::sys::SDL_EventType::SDL_MULTIGESTURE as u32
 }
 
+/// Decode a raw queue entry while handling the SDL3 pinch event that
+/// SDL2-compat cannot express through SDL2's public event enumeration.
+fn decode_raw_host_event(raw: sdl2::sys::SDL_Event) -> Option<PolledHostEvent> {
+    // SAFETY: `type_` is the common first field of every SDL event union
+    // member, including the compatibility prefix described above.
+    let event_type = unsafe { raw.type_ };
+    if event_type == Sdl3CompatPinchPhase::Update as u32 {
+        // SAFETY: SDL2-compat's Event3to2 conversion writes the four fields in
+        // `Sdl3CompatPinchEvent` at the start of the initialized SDL2 union.
+        // `read_unaligned` avoids assuming the generated union's alignment.
+        let pinch = unsafe {
+            std::ptr::read_unaligned(
+                (&raw as *const sdl2::sys::SDL_Event).cast::<Sdl3CompatPinchEvent>(),
+            )
+        };
+        return Some(PolledHostEvent::Sdl3PinchUpdate {
+            scale: pinch.scale,
+            window_id: pinch.window_id,
+        });
+    }
+    if event_type == Sdl3CompatPinchPhase::Begin as u32
+        || event_type == Sdl3CompatPinchPhase::End as u32
+    {
+        return None;
+    }
+    is_game_event(event_type).then(|| PolledHostEvent::Sdl2(Event::from_ll(raw)))
+}
+
 /// Return the next keyboard, pointer, window, or quit event, discarding unrelated SDL
 /// events without asking rust-sdl2 to decode event kinds it does not know.
-fn poll_game_event() -> Option<Event> {
+fn poll_game_event() -> Option<PolledHostEvent> {
     loop {
         let mut raw = MaybeUninit::<sdl2::sys::SDL_Event>::uninit();
         // SAFETY: SDL_PollEvent initializes the complete SDL_Event union when
@@ -671,17 +757,15 @@ fn poll_game_event() -> Option<Event> {
         }
         // SAFETY: established by SDL_PollEvent's successful return above.
         let raw = unsafe { raw.assume_init() };
-        // SAFETY: `type_` is the common first field of every SDL_Event member.
-        let event_type = unsafe { raw.type_ };
-        if is_game_event(event_type) {
-            return Some(Event::from_ll(raw));
+        if let Some(event) = decode_raw_host_event(raw) {
+            return Some(event);
         }
     }
 }
 
 /// Wait for a keyboard, pointer, window, or quit event while safely discarding host
 /// event kinds unknown to this rust-sdl2 release.
-fn wait_for_game_event(timeout: Duration) -> Option<Event> {
+fn wait_for_game_event(timeout: Duration) -> Option<PolledHostEvent> {
     let deadline = Instant::now() + timeout;
     loop {
         let remaining = deadline.saturating_duration_since(Instant::now());
@@ -697,10 +781,8 @@ fn wait_for_game_event(timeout: Duration) -> Option<Event> {
         }
         // SAFETY: established by SDL_WaitEventTimeout's successful return.
         let raw = unsafe { raw.assume_init() };
-        // SAFETY: `type_` is the common first field of every SDL_Event member.
-        let event_type = unsafe { raw.type_ };
-        if is_game_event(event_type) {
-            return Some(Event::from_ll(raw));
+        if let Some(event) = decode_raw_host_event(raw) {
+            return Some(event);
         }
     }
 }
@@ -890,8 +972,39 @@ mod tests {
     #[test]
     fn pinch_zoom_is_continuous_and_bounded() {
         assert!((adjusted_zoom(2.0, 0.1) - 2.210_342).abs() < 0.000_01);
+        assert!((adjusted_zoom(2.0, 1.125_f32.ln()) - 2.25).abs() < f32::EPSILON);
         assert_eq!(adjusted_zoom(2.0, -100.0), MINIMUM_PRESENTATION_ZOOM);
         assert_eq!(adjusted_zoom(2.0, 100.0), MAXIMUM_PRESENTATION_ZOOM);
+    }
+
+    #[test]
+    fn high_resolution_wheel_motion_is_accelerated_without_losing_fractions() {
+        assert_eq!(accelerated_wheel_pan(0.25, -0.5), (1.0, -2.0));
+    }
+
+    #[test]
+    fn sdl3_compat_pinch_update_preserves_incremental_scale_and_window() {
+        let pinch = Sdl3CompatPinchEvent {
+            event_type: Sdl3CompatPinchPhase::Update as u32,
+            timestamp: 123,
+            scale: 1.125,
+            window_id: 42,
+        };
+        let mut raw = MaybeUninit::<sdl2::sys::SDL_Event>::zeroed();
+        // SAFETY: the destination is large enough for the tested prefix and
+        // remains fully initialized because it began zeroed.
+        unsafe {
+            raw.as_mut_ptr().cast::<Sdl3CompatPinchEvent>().write(pinch);
+        }
+        // SAFETY: the complete union was initialized above.
+        let decoded = decode_raw_host_event(unsafe { raw.assume_init() });
+        assert!(matches!(
+            decoded,
+            Some(PolledHostEvent::Sdl3PinchUpdate {
+                scale: 1.125,
+                window_id: 42
+            })
+        ));
     }
 
     #[test]
