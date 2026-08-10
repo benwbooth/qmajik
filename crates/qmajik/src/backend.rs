@@ -438,48 +438,6 @@ impl NativeBackend {
         !self.pointer_clicks.is_empty()
     }
 
-    fn message_panel_bounds(&self) -> PixelRect {
-        let width = self.message_cell_width * self.message_run_limit;
-        let height = self.message_line_height * 5;
-        PixelRect::new(
-            self.message_origin.x,
-            self.message_origin.y,
-            self.message_origin.x + width.saturating_sub(1) as i16,
-            self.message_origin.y + height.saturating_sub(1) as i16,
-        )
-    }
-
-    /// Save the message panel before the native hover inspector temporarily
-    /// uses it. The recovered message history remains authoritative and is
-    /// restored byte-for-byte when the pointer leaves the map or spends a turn.
-    pub fn capture_message_panel(&mut self) -> Vec<u8> {
-        let bounds = self.message_panel_bounds();
-        self.frame.capture_bgi(bounds, self.image_byte_size(bounds))
-    }
-
-    /// Restore a message-panel image captured by [`Self::capture_message_panel`].
-    pub fn restore_message_panel(&mut self, image: &[u8]) {
-        self.frame.blit_bgi(self.message_origin, image);
-        self.dirty = true;
-    }
-
-    /// Draw a non-modal tile inspection in the ordinary five-line message
-    /// region. Drawing directly avoids advancing or modifying message history.
-    pub fn draw_pointer_inspection(&mut self, lines: &[String]) {
-        self.frame.fill_rectangle(self.message_panel_bounds(), 0);
-        for (line, text) in lines.iter().take(5).enumerate() {
-            self.draw_text_internal(
-                15,
-                PixelPoint::new(
-                    self.message_origin.x,
-                    self.message_origin.y + (line * self.message_line_height) as i16,
-                ),
-                text,
-            );
-        }
-        self.dirty = true;
-    }
-
     /// Fill an inclusive rectangle in the indexed framebuffer.
     pub fn fill_rectangle(&mut self, bounds: PixelRect, colour: u8) {
         self.frame.fill_rectangle(bounds, colour);

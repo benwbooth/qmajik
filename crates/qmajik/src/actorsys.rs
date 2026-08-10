@@ -340,11 +340,16 @@ pub fn describe_related_owner(
     owner: Id<Actor>,
 ) -> String {
     let effects = game.actors.get(owner).effects;
-    if let Some(record) = game
+    if let Some(name) = game
         .effects
         .find_by_kind(effects, EffectKindId::NameSlot.id())
+        .and_then(|record| {
+            usize::try_from(game.effects.get(record).magnitude)
+                .ok()
+                .and_then(|index| game.item_catalog.name_slots.get(index))
+        })
     {
-        return game.item_catalog.name_slots[game.effects.get(record).magnitude as usize].clone();
+        return name.clone();
     }
 
     if let Some(disguise) = game
@@ -385,14 +390,22 @@ pub fn describe_related_owner(
         .effects
         .find_by_kind(actor.effects, EffectKindId::Adjective.id());
     while let Some(record) = cursor {
-        let magnitude = game.effects.get(record).magnitude as usize;
-        let form_name = if magnitude == ActorAdjective::Were as usize {
-            game.bestiary.global_form_name
+        let magnitude = game.effects.get(record).magnitude;
+        let form_name = if magnitude == ActorAdjective::Were as GameInt {
+            Some(game.bestiary.global_form_name)
         } else {
-            template.form_names[magnitude].name
+            usize::try_from(magnitude)
+                .ok()
+                .and_then(|index| template.form_names.get(index))
+                .map(|entry| entry.name)
         };
-        text.push_str(form_name);
-        text.push_str(DESCRIPTION_SEPARATOR);
+        // The recovered effect identifier is reused by some non-form data.
+        // Only an index actually declared by this creature template is a
+        // display adjective; invalid values leave the ordinary species name.
+        if let Some(form_name) = form_name {
+            text.push_str(form_name);
+            text.push_str(DESCRIPTION_SEPARATOR);
+        }
         cursor = game
             .effects
             .find_by_kind(game.effects.get(record).next, EffectKindId::Adjective.id());
@@ -2494,6 +2507,28 @@ mod tests {
         assert_eq!(
             describe_related_owner(&mut pool, &mut game, &mut services, owner),
             "black goblin choice 4"
+        );
+    }
+
+    #[test]
+    fn description_ignores_form_effect_when_species_has_no_forms() {
+        let mut game = test_game_with_first_template(&[], 0);
+        let mut pool = PoolState::default();
+        let mut services = TestServices::default();
+        let owner = game.actors.insert(Actor::default());
+        prepend_actor_effect(
+            &mut game,
+            owner,
+            EffectRecord {
+                kind: EffectKindId::Adjective.id(),
+                magnitude: 0,
+                ..EffectRecord::default()
+            },
+        );
+
+        assert_eq!(
+            describe_related_owner(&mut pool, &mut game, &mut services, owner),
+            "goblin"
         );
     }
 

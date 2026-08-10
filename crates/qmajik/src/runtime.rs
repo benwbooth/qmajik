@@ -54,6 +54,14 @@ const POINTER_MENU_PADDING: i16 = 4;
 const POINTER_MENU_ROW_HEIGHT: i16 = 12;
 const POINTER_MENU_BORDER_INSET: i16 = 1;
 const POINTER_MENU_TEXT_TOP_INSET: i16 = 2;
+/// Space between the hovered map cell and its floating inspection tooltip.
+const POINTER_TOOLTIP_GAP: i16 = 2;
+/// Empty pixels between the tooltip frame and its text.
+const POINTER_TOOLTIP_PADDING: i16 = 3;
+/// Keep a tooltip from obscuring most of the dungeon viewport.
+const POINTER_TOOLTIP_MAX_COLUMNS: usize = 44;
+const POINTER_TOOLTIP_MAX_ROWS: usize = 10;
+const POINTER_TOOLTIP_MORE_TEXT: &str = "...more details";
 const ADJACENT_CELL_DISTANCE: u8 = 1;
 const POINTER_DELAY_SLICE_MILLISECONDS: u16 = 4;
 const PATH_GRID_AXIS: usize = u8::MAX as usize + 1;
@@ -206,6 +214,17 @@ struct PointerMenu {
     hovered_row: Option<usize>,
 }
 
+#[derive(Clone, Debug)]
+/// Floating tile description plus the exact framebuffer image beneath it.
+/// Restoring the saved image makes hover inspection non-destructive: it never
+/// enters the recovered message history or asks the map renderer to guess what
+/// used to be under the tooltip.
+struct PointerTooltip {
+    bounds: PixelRect,
+    backing: Vec<u8>,
+    lines: Vec<String>,
+}
+
 #[derive(Default)]
 /// Native-only pointer interaction state. None of it enters saved game state
 /// or the checksum-exact DOS representation.
@@ -219,8 +238,8 @@ struct PointerUiState {
     pending_map_target: Option<Position>,
     /// Last cell reported to the modal map-target picker.
     target_pointer_cell: Option<Position>,
-    /// Original pixels beneath the temporary five-line hover inspector.
-    inspection_backing: Option<Vec<u8>>,
+    /// Native-only floating description of the currently hovered map cell.
+    tooltip: Option<PointerTooltip>,
 }
 
 /// The one native process state. The allocator handles embedded in the
@@ -636,56 +655,207 @@ impl NativeRuntime {
             }
         }
 
-        let visible_items = commands::examine_visible_items(game, cell.floor_items);
-        let available_lines = 5usize.saturating_sub(lines.len());
-        if visible_items.len() <= available_lines {
-            lines.extend(
-                visible_items
-                    .into_iter()
-                    .map(|item| Self::item_inspection_line(game, item)),
-            );
-        } else if available_lines != 0 {
-            let shown = available_lines.saturating_sub(1);
-            lines.extend(
-                visible_items
-                    .iter()
-                    .take(shown)
-                    .map(|item| Self::item_inspection_line(game, *item)),
-            );
-            lines.push(format!(
-                "...and {} more visible items",
-                visible_items.len() - shown
-            ));
-        }
+        lines.extend(
+            commands::examine_visible_items(game, cell.floor_items)
+                .into_iter()
+                .map(|item| Self::item_inspection_line(game, item)),
+        );
         lines
-            .into_iter()
-            .map(|line| line.chars().take(60).collect())
-            .collect()
     }
 
-    fn restore_pointer_inspection(&mut self) {
-        if let Some(backing) = self.pointer.inspection_backing.take() {
-            self.backend.restore_message_panel(&backing);
+    /// Wrap one semantic inspection line without splitting ordinary words.
+    /// Oversized protocol/debug tokens are chunked so corrupt recovered data
+    /// cannot force the tooltip beyond the viewport.
+    fn wrap_pointer_tooltip_line(line: &str, columns: usize) -> Vec<String> {
+        let columns = columns.max(1);
+        let mut wrapped = Vec::new();
+        let mut current = String::new();
+        for word in line.split_whitespace() {
+            if !current.is_empty() && current.chars().count() + 1 + word.chars().count() <= columns
+            {
+                current.push(' ');
+                current.push_str(word);
+                continue;
+            }
+            if !current.is_empty() {
+                wrapped.push(std::mem::take(&mut current));
+            }
+            let mut remainder = word;
+            while remainder.chars().count() > columns {
+                let split = remainder
+                    .char_indices()
+                    .nth(columns)
+                    .map(|(index, _)| index)
+                    .unwrap_or(remainder.len());
+                wrapped.push(remainder[..split].to_owned());
+                remainder = &remainder[split..];
+            }
+            current.push_str(remainder);
+        }
+        if !current.is_empty() {
+            wrapped.push(current);
+        }
+        if wrapped.is_empty() {
+            wrapped.push(String::new());
+        }
+        wrapped
+    }
+
+    fn pointer_tooltip_lines(
+        semantic_lines: Vec<String>,
+        columns: usize,
+        rows: usize,
+    ) -> Vec<String> {
+        let mut lines: Vec<String> = semantic_lines
+            .iter()
+            .flat_map(|line| Self::wrap_pointer_tooltip_line(line, columns))
+            .collect();
+        let rows = rows.max(1);
+        if lines.len() > rows {
+            lines.truncate(rows);
+            lines[rows - 1] = POINTER_TOOLTIP_MORE_TEXT.chars().take(columns).collect();
+        }
+        lines
+    }
+
+    fn map_viewport_pixel_bounds(&self, game: &GameState) -> PixelRect {
+        PixelRect::new(
+            self.display.step_across,
+            self.display.step_down,
+            (i16::from(game.viewport.rows) + 1) * self.display.step_across - 1,
+            (i16::from(game.viewport.columns) + 1) * self.display.step_down - 1,
+        )
+    }
+
+    /// Size and place a tooltip beside the selected cell. Right/below is
+    /// preferred; near an edge it flips left/up and is finally clamped to the
+    /// map viewport so it never covers the status or message panels.
+    fn pointer_tooltip_layout(
+        &self,
+        game: &GameState,
+        position: Position,
+        semantic_lines: Vec<String>,
+    ) -> (PixelRect, Vec<String>) {
+        let viewport = self.map_viewport_pixel_bounds(game);
+        let character_width = self.display.character_pixel_width.max(1);
+        let line_height = self.display.character_height.max(1);
+        let viewport_width = viewport.right - viewport.left + 1;
+        let viewport_height = viewport.bottom - viewport.top + 1;
+        let available_columns = usize::try_from(
+            (viewport_width - POINTER_TOOLTIP_PADDING * 2).max(character_width) / character_width,
+        )
+        .unwrap_or(1);
+        let available_rows = usize::try_from(
+            (viewport_height - POINTER_TOOLTIP_PADDING * 2).max(line_height) / line_height,
+        )
+        .unwrap_or(1);
+        let columns = available_columns.clamp(1, POINTER_TOOLTIP_MAX_COLUMNS);
+        let rows = available_rows.clamp(1, POINTER_TOOLTIP_MAX_ROWS);
+        let lines = Self::pointer_tooltip_lines(semantic_lines, columns, rows);
+        let used_columns = lines
+            .iter()
+            .map(|line| line.chars().count())
+            .max()
+            .unwrap_or(1)
+            .max(1);
+        let width = i16::try_from(used_columns)
+            .unwrap_or(i16::MAX)
+            .saturating_mul(character_width)
+            .saturating_add(POINTER_TOOLTIP_PADDING * 2)
+            .min(viewport_width);
+        let height = i16::try_from(lines.len())
+            .unwrap_or(i16::MAX)
+            .saturating_mul(line_height)
+            .saturating_add(POINTER_TOOLTIP_PADDING * 2)
+            .min(viewport_height);
+
+        let cell = self.map_pixel(game, position);
+        let right_side = cell.x + self.display.step_across + POINTER_TOOLTIP_GAP;
+        let left_side = cell.x - POINTER_TOOLTIP_GAP - width;
+        let below = cell.y + self.display.step_down + POINTER_TOOLTIP_GAP;
+        let above = cell.y - POINTER_TOOLTIP_GAP - height;
+        let left = if right_side + width - 1 <= viewport.right {
+            right_side
+        } else {
+            left_side
+        }
+        .clamp(
+            viewport.left,
+            (viewport.right - width + 1).max(viewport.left),
+        );
+        let top = if below + height - 1 <= viewport.bottom {
+            below
+        } else {
+            above
+        }
+        .clamp(
+            viewport.top,
+            (viewport.bottom - height + 1).max(viewport.top),
+        );
+        (
+            PixelRect::new(left, top, left + width - 1, top + height - 1),
+            lines,
+        )
+    }
+
+    fn restore_pointer_tooltip(&mut self) {
+        if let Some(tooltip) = self.pointer.tooltip.take() {
+            self.backend.blit_bgi_image(
+                PixelPoint::new(tooltip.bounds.left, tooltip.bounds.top),
+                &tooltip.backing,
+            );
+        }
+    }
+
+    fn draw_pointer_tooltip(&mut self, game: &GameState) {
+        let Some(tooltip) = self.pointer.tooltip.as_ref() else {
+            return;
+        };
+        let bounds = tooltip.bounds;
+        let lines = tooltip.lines.clone();
+        self.backend.fill_rectangle(bounds, DosColour::Blue as u8);
+        self.backend
+            .draw_rectangle(bounds, DosColour::BrightCyan as u8);
+        let line_height = self.display.character_height.max(1);
+        for (row, line) in lines.iter().enumerate() {
+            display::draw_game_text_at(
+                &self.display,
+                game,
+                &mut self.backend,
+                self.display.text_colour,
+                PixelPoint::new(
+                    bounds.left + POINTER_TOOLTIP_PADDING,
+                    bounds.top
+                        + POINTER_TOOLTIP_PADDING
+                        + i16::try_from(row).unwrap_or(i16::MAX) * line_height,
+                ),
+                line,
+            );
         }
     }
 
     fn update_pointer_hover(&mut self, game: &GameState, position: Option<Position>) {
-        if self.pointer.hovered_cell == position {
+        if self.pointer.hovered_cell == position
+            && (position.is_none() || self.pointer.tooltip.is_some())
+        {
             return;
         }
+        self.restore_pointer_tooltip();
         if let Some(previous) = self.pointer.hovered_cell.take() {
             self.redraw_map_position(game, previous);
         }
         self.pointer.hovered_cell = position;
         if let Some(position) = position {
-            if self.pointer.inspection_backing.is_none() {
-                self.pointer.inspection_backing = Some(self.backend.capture_message_panel());
-            }
-            let lines = Self::pointer_inspection_lines(game, position);
-            self.backend.draw_pointer_inspection(&lines);
+            let semantic_lines = Self::pointer_inspection_lines(game, position);
+            let (bounds, lines) = self.pointer_tooltip_layout(game, position, semantic_lines);
+            let backing = self.backend.capture_image(bounds);
+            self.pointer.tooltip = Some(PointerTooltip {
+                bounds,
+                backing,
+                lines,
+            });
             self.draw_pointer_hover(game, position);
-        } else {
-            self.restore_pointer_inspection();
+            self.draw_pointer_tooltip(game);
         }
         self.backend.present();
     }
@@ -3287,6 +3457,7 @@ impl GameInitServices for NativeRuntime {
         if self.pointer.hovered_cell == Some(position) {
             self.draw_pointer_hover(game, position);
         }
+        self.draw_pointer_tooltip(game);
         self.backend.present();
         self.pointer_responsive_spin_delay(game, self.display.flash_rate);
         let glyph = game.map.cell(position).screen.glyph;
@@ -3296,6 +3467,7 @@ impl GameInitServices for NativeRuntime {
         if self.pointer.hovered_cell == Some(position) {
             self.draw_pointer_hover(game, position);
         }
+        self.draw_pointer_tooltip(game);
         self.backend.present();
         self.pointer_responsive_spin_delay(game, self.display.dwell_rate);
     }
@@ -3446,5 +3618,25 @@ mod tests {
         game.map.cell_mut(target).screen.glyph = b'.';
 
         assert_eq!(find_pointer_path(&game, origin, target), None);
+    }
+
+    #[test]
+    fn pointer_tooltip_wraps_words_and_marks_clipped_details() {
+        assert_eq!(
+            NativeRuntime::pointer_tooltip_lines(
+                vec!["ancient wooden chest with iron fittings".to_owned()],
+                12,
+                3,
+            ),
+            ["ancient", "wooden chest", "...more deta"]
+        );
+    }
+
+    #[test]
+    fn pointer_tooltip_splits_an_oversized_recovered_token() {
+        assert_eq!(
+            NativeRuntime::wrap_pointer_tooltip_line("abcdefghijkl", 5),
+            ["abcde", "fghij", "kl"]
+        );
     }
 }
