@@ -519,6 +519,42 @@ pub fn count_level_ids(_game: &GameState, template: &ActorTemplate, level: GameI
         .count()
 }
 
+/// Pick a species that can actually produce a creature at `level` for the
+/// small-map "one species for the whole floor" population mode.
+///
+/// The recovered DOS campaign starts deep enough that every rolled family has
+/// an eligible template.  The native full campaign starts at depth one, where
+/// several families (for example Vampires) have no rank-one variant.  Keeping
+/// such a roll forever made the population retry loop spin without advancing,
+/// so the title disappeared but the first map was never completed.  Selecting
+/// from the compatible families preserves the intended single-species floor
+/// while making the expanded level-one campaign total and deterministic.
+fn choose_single_species_kind(
+    game: &GameState,
+    services: &mut impl RandomSource,
+    level: GameInt,
+) -> Option<usize> {
+    let eligible = || {
+        game.bestiary.species.iter().filter_map(|species| {
+            let kind = species.kind as usize;
+            (kind < CREATURE_KIND_ROLL as usize
+                && species.kind != ActorSpeciesKind::Mold
+                && species.kind != ActorSpeciesKind::CarnivorousPlant
+                && species
+                    .variants
+                    .first()
+                    .is_some_and(|template| GameInt::from(template.attributes.base_level) <= level))
+            .then_some(kind)
+        })
+    };
+    let candidate_count = eligible().count();
+    if candidate_count == 0 {
+        return None;
+    }
+    let selected = (services.random_below(candidate_count as GameInt) - 1) as usize;
+    eligible().nth(selected)
+}
+
 /// column, or answers 1 immediately when
 /// the given square accepts.  Throws darts inside a square reach that
 /// starts at 2 and widens by 2 after every 32 misses (catalog section
@@ -1506,7 +1542,9 @@ fn link_actor_chain_into_world(game: &mut GameState, leader: Id<Actor>) {
 /// Stock a level using the selected campaign population preset. `Original`
 /// supplies the exact recovered `depth*2+8`, rank, aggression, and band values;
 /// the other presets change only those explicit inputs. Kinds roll d22-1 per
-/// creature - or once for all when fixed_kind is 1 - refusing kinds 1 and 17.
+/// creature. When the map requests one kind for the whole floor, the native
+/// level-one campaign instead rolls uniformly among families that have a
+/// template at the generated rank, still refusing kinds 1 and 17.
 /// Past the preset's band depth, an outleveling creature becomes a band
 /// leader: up to ten more of its kind follow at a level that decays by
 /// a quarter half the time, are seeded near the leader, and the band
@@ -1521,6 +1559,7 @@ pub fn populate_level_actors(
     reuse_one_random_kind: bool,
 ) {
     let rules = population_rules(game.difficulty);
+    let generation_level = depth / rules.generation_level_divisor + 1;
     let scaled_depth =
         depth * rules.level_multiplier_numerator / rules.level_multiplier_denominator;
     let mut population_limit = (scaled_depth + rules.base_actors).min(rules.normal_limit);
@@ -1529,14 +1568,10 @@ pub fn populate_level_actors(
     }
     let mut creature_kind = 0_usize;
     if reuse_one_random_kind {
-        loop {
-            creature_kind = (services.random_below(CREATURE_KIND_ROLL) - 1) as usize;
-            if creature_kind != ActorSpeciesKind::Mold as usize
-                && creature_kind != ActorSpeciesKind::CarnivorousPlant as usize
-            {
-                break;
-            }
-        }
+        let Some(kind) = choose_single_species_kind(game, services, generation_level) else {
+            return;
+        };
+        creature_kind = kind;
     }
 
     let mut band_remaining = 0;
@@ -1548,7 +1583,6 @@ pub fn populate_level_actors(
             if !reuse_one_random_kind {
                 creature_kind = (services.random_below(CREATURE_KIND_ROLL) - 1) as usize;
             }
-            let generation_level = depth / rules.generation_level_divisor + 1;
             let available = count_templates_within_level(game, creature_kind, generation_level);
             let variant = (available != 0)
                 .then(|| (services.random_below(available as GameInt) - 1) as usize);
@@ -2408,6 +2442,45 @@ mod tests {
             count_level_ids(&game, &game.bestiary.required_species(0).variants[0], 4),
             1
         );
+    }
+
+    #[test]
+    fn single_species_floor_only_rolls_families_available_at_level_one() {
+        let game = GameState {
+            bestiary: crate::catalogs::bestiary_catalog(),
+            ..GameState::default()
+        };
+        assert_eq!(
+            count_templates_within_level(&game, ActorSpeciesKind::Vampire as usize, 1),
+            0,
+            "the seed-one regression depends on Vampires being unavailable at rank one"
+        );
+        let candidate_count = game
+            .bestiary
+            .species
+            .iter()
+            .filter(|species| {
+                let kind = species.kind as usize;
+                kind < CREATURE_KIND_ROLL as usize
+                    && species.kind != ActorSpeciesKind::Mold
+                    && species.kind != ActorSpeciesKind::CarnivorousPlant
+                    && count_templates_within_level(&game, kind, 1) != 0
+            })
+            .count();
+        assert!(candidate_count > 0);
+
+        for roll in 1..=candidate_count {
+            let mut services = TestServices {
+                random: [roll as GameInt].into(),
+                ..TestServices::default()
+            };
+            let kind = choose_single_species_kind(&game, &mut services, 1)
+                .expect("the complete catalog has rank-one creature families");
+            assert_ne!(kind, ActorSpeciesKind::Mold as usize);
+            assert_ne!(kind, ActorSpeciesKind::CarnivorousPlant as usize);
+            assert_ne!(kind, ActorSpeciesKind::Vampire as usize);
+            assert_ne!(count_templates_within_level(&game, kind, 1), 0);
+        }
     }
 
     #[test]

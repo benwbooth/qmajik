@@ -132,11 +132,13 @@ fi
 grep -q '^QMAJIK_RUNTIME saved-game-loaded$' "$load_log"
 grep -q '^QMAJIK_RUNTIME quit-confirmed$' "$load_log"
 
-# Repeat startup, enter the recovered Shift+Q path, confirm it, and dismiss the
-# farewell panel.  The translated game deliberately exits with status 1.
+# Repeat startup with seed 1, which selects a level-one single-species floor.
+# This used to pick a high-rank-only family and spin forever before the map was
+# drawn. Enter the recovered Shift+Q path, confirm it, and dismiss the farewell
+# panel. The translated game deliberately exits with status 1.
 set +e
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
-QMAJIK_AUTOMATED_INPUT='xxsQy ' QMAJIK_RUNTIME_TRACE=1 QMAJIK_RANDOM_SEED=2 \
+QMAJIK_AUTOMATED_INPUT='xxsQy ' QMAJIK_RUNTIME_TRACE=1 QMAJIK_RANDOM_SEED=1 \
 QMAJIK_AUTOMATED_FAST=1 \
     timeout --kill-after=2s 30s "$game" \
     >"$quit_log" 2>&1
