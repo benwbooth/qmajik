@@ -870,16 +870,28 @@ impl NativeRuntime {
         self.pointer.camera_x = self.pointer.camera_x.clamp(0.0, maximum_x);
         self.pointer.camera_y = self.pointer.camera_y.clamp(0.0, maximum_y);
 
-        let previous_origin = (game.viewport.top, game.viewport.left);
-        game.viewport.top = (self.pointer.camera_x / cell_width).floor() as u8;
-        game.viewport.left = (self.pointer.camera_y / cell_height).floor() as u8;
-        let origin_changed = previous_origin != (game.viewport.top, game.viewport.left);
+        let next_origin = (
+            (self.pointer.camera_x / cell_width).floor() as u8,
+            (self.pointer.camera_y / cell_height).floor() as u8,
+        );
+        let origin_changed = (game.viewport.top, game.viewport.left) != next_origin;
         let full_redraw = previous_geometry.is_none_or(|previous| {
             previous.frame_width != geometry.frame_width
                 || previous.frame_height != geometry.frame_height
                 || previous.view_rows != geometry.view_rows
                 || previous.view_columns != geometry.view_columns
         });
+
+        if full_redraw || origin_changed {
+            // Remove the hover decoration while its world position still maps
+            // through the old semantic origin.  `update_pointer_hover` also
+            // presents immediately for ordinary mouse motion; doing that in
+            // the middle of a camera transition exposed one frame containing
+            // the old cells under the new crop whenever a tile was crossed.
+            self.clear_pointer_hover_for_redraw(game);
+        }
+        game.viewport.top = next_origin.0;
+        game.viewport.left = next_origin.1;
         game.viewport.rows = geometry.view_rows;
         game.viewport.columns = geometry.view_columns;
         self.pointer.camera_geometry = Some(geometry);
@@ -897,7 +909,6 @@ impl NativeRuntime {
             return;
         }
 
-        self.update_pointer_hover(game, None, None);
         if full_redraw {
             crate::statview::draw_dungeon_level_heading(game, self);
             if let Some(focus) = game.focus_actor.or(game.hero) {
@@ -909,7 +920,7 @@ impl NativeRuntime {
             self,
             game.viewport.top,
             game.viewport.left,
-            full_redraw,
+            full_redraw || origin_changed,
         );
         if full_redraw {
             if let Some(hero) = game.hero {
@@ -1291,6 +1302,17 @@ impl NativeRuntime {
         self.backend.clear_pointer_tooltip();
     }
 
+    /// Remove native hover pixels without submitting an intermediate frame.
+    /// Camera reflow uses this before changing the viewport origin and then
+    /// presents once after the replacement cell grid is complete.
+    fn clear_pointer_hover_for_redraw(&mut self, game: &GameState) {
+        self.pointer.tooltip_deadline = None;
+        self.restore_pointer_tooltip();
+        if let Some(previous) = self.pointer.hovered_cell.take() {
+            self.redraw_map_position(game, previous);
+        }
+    }
+
     fn draw_pointer_tooltip(&mut self) {
         let Some(tooltip) = self.pointer.tooltip.as_ref() else {
             return;
@@ -1353,11 +1375,7 @@ impl NativeRuntime {
             }
             return;
         }
-        self.pointer.tooltip_deadline = None;
-        self.restore_pointer_tooltip();
-        if let Some(previous) = self.pointer.hovered_cell.take() {
-            self.redraw_map_position(game, previous);
-        }
+        self.clear_pointer_hover_for_redraw(game);
         self.pointer.hovered_cell = position;
         if let Some(position) = position {
             self.draw_pointer_hover(game, position);

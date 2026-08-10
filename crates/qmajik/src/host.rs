@@ -295,7 +295,14 @@ fn presented_framebuffer_point(
         frame_size.0 * FIXED_PRESENTATION_SCALE as u32,
         layout.message_height * FIXED_PRESENTATION_SCALE as u32,
     );
-    point_in_rect(output_x, output_y, message_destination).then_some(FramePoint {
+    // `bool::then_some` would evaluate this coordinate even for a point above
+    // the message panel. Its negative row would then wrap to `u32::MAX` and
+    // overflow while adding the panel origin in debug builds. Reject the
+    // off-panel point before doing any source-coordinate arithmetic.
+    if !point_in_rect(output_x, output_y, message_destination) {
+        return None;
+    }
+    Some(FramePoint {
         x: (output_x / FIXED_PRESENTATION_SCALE as i64) as u32,
         y: layout.message_source_y as u32
             + ((output_y - i64::from(message_destination.y())) / FIXED_PRESENTATION_SCALE as i64)
@@ -1171,6 +1178,12 @@ mod tests {
         assert_eq!(
             presented_framebuffer_point(1_000, 100, (1_280, 960), (1_280, 960), (640, 480), layout,),
             Some(FramePoint { x: 280, y: 50 })
+        );
+        // The top-left border is outside all three composited regions.  This
+        // used to panic while eagerly calculating a negative message row.
+        assert_eq!(
+            presented_framebuffer_point(0, 0, (1_280, 960), (1_280, 960), (640, 480), layout,),
+            None
         );
     }
 
