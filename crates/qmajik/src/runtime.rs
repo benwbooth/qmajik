@@ -215,13 +215,10 @@ struct PointerMenu {
 }
 
 #[derive(Clone, Debug)]
-/// Floating tile description plus the exact framebuffer image beneath it.
-/// Restoring the saved image makes hover inspection non-destructive: it never
-/// enters the recovered message history or asks the map renderer to guess what
-/// used to be under the tooltip.
+/// Floating tile description. The backend composites it only while presenting
+/// an SDL frame, so this state never becomes recovered map or message pixels.
 struct PointerTooltip {
     bounds: PixelRect,
-    backing: Vec<u8>,
     lines: Vec<String>,
 }
 
@@ -799,39 +796,34 @@ impl NativeRuntime {
     }
 
     fn restore_pointer_tooltip(&mut self) {
-        if let Some(tooltip) = self.pointer.tooltip.take() {
-            self.backend.blit_bgi_image(
-                PixelPoint::new(tooltip.bounds.left, tooltip.bounds.top),
-                &tooltip.backing,
-            );
-        }
+        self.pointer.tooltip = None;
+        self.backend.clear_pointer_tooltip();
     }
 
-    fn draw_pointer_tooltip(&mut self, game: &GameState) {
+    fn draw_pointer_tooltip(&mut self) {
         let Some(tooltip) = self.pointer.tooltip.as_ref() else {
             return;
         };
         let bounds = tooltip.bounds;
         let lines = tooltip.lines.clone();
-        self.backend.fill_rectangle(bounds, DosColour::Blue as u8);
-        self.backend
-            .draw_rectangle(bounds, DosColour::BrightCyan as u8);
         let line_height = self.display.character_height.max(1);
-        for (row, line) in lines.iter().enumerate() {
-            display::draw_game_text_at(
-                &self.display,
-                game,
-                &mut self.backend,
-                self.display.text_colour,
-                PixelPoint::new(
-                    bounds.left + POINTER_TOOLTIP_PADDING,
-                    bounds.top
-                        + POINTER_TOOLTIP_PADDING
-                        + i16::try_from(row).unwrap_or(i16::MAX) * line_height,
-                ),
-                line,
-            );
-        }
+        let text_rows = lines
+            .into_iter()
+            .enumerate()
+            .map(|(row, line)| {
+                (
+                    PixelPoint::new(
+                        bounds.left + POINTER_TOOLTIP_PADDING,
+                        bounds.top
+                            + POINTER_TOOLTIP_PADDING
+                            + i16::try_from(row).unwrap_or(i16::MAX) * line_height,
+                    ),
+                    line,
+                )
+            })
+            .collect();
+        self.backend
+            .set_pointer_tooltip(bounds, self.display.text_colour, text_rows);
     }
 
     fn update_pointer_hover(&mut self, game: &GameState, position: Option<Position>) {
@@ -848,14 +840,9 @@ impl NativeRuntime {
         if let Some(position) = position {
             let semantic_lines = Self::pointer_inspection_lines(game, position);
             let (bounds, lines) = self.pointer_tooltip_layout(game, position, semantic_lines);
-            let backing = self.backend.capture_image(bounds);
-            self.pointer.tooltip = Some(PointerTooltip {
-                bounds,
-                backing,
-                lines,
-            });
+            self.pointer.tooltip = Some(PointerTooltip { bounds, lines });
             self.draw_pointer_hover(game, position);
-            self.draw_pointer_tooltip(game);
+            self.draw_pointer_tooltip();
         }
         self.backend.present();
     }
@@ -3457,7 +3444,6 @@ impl GameInitServices for NativeRuntime {
         if self.pointer.hovered_cell == Some(position) {
             self.draw_pointer_hover(game, position);
         }
-        self.draw_pointer_tooltip(game);
         self.backend.present();
         self.pointer_responsive_spin_delay(game, self.display.flash_rate);
         let glyph = game.map.cell(position).screen.glyph;
@@ -3467,7 +3453,6 @@ impl GameInitServices for NativeRuntime {
         if self.pointer.hovered_cell == Some(position) {
             self.draw_pointer_hover(game, position);
         }
-        self.draw_pointer_tooltip(game);
         self.backend.present();
         self.pointer_responsive_spin_delay(game, self.display.dwell_rate);
     }

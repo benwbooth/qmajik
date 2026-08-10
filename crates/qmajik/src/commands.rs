@@ -1443,7 +1443,17 @@ pub(crate) fn examine_visible_items(
     mut cursor: Option<Id<Item>>,
 ) -> Vec<Id<Item>> {
     let mut visible = Vec::new();
-    while let Some(item) = cursor {
+    // A damaged save or a malformed container chain must not trap hover (or
+    // the ordinary examine command) in a cycle. Arena slots are stable, so a
+    // compact visited table also rejects dangling indexes before dereference.
+    let mut visited = vec![false; game.items.len()];
+    'items: while let Some(item) = cursor {
+        let Some(seen) = visited.get_mut(item.index()) else {
+            break;
+        };
+        if std::mem::replace(seen, true) {
+            break;
+        }
         let record = game.items.get(item);
         let hidden = game
             .effects
@@ -1467,14 +1477,27 @@ pub(crate) fn examine_visible_items(
         let mut tail = item;
         if hides_contents {
             while let Some(next) = game.items.get(tail).next {
+                let Some(seen) = visited.get_mut(next.index()) else {
+                    break 'items;
+                };
+                if *seen {
+                    break 'items;
+                }
                 if !game.items.get(next).flags.contains(ItemFlags::IN_PILE) {
                     break;
                 }
+                *seen = true;
                 tail = next;
                 while game.items.get(tail).flags.contains(ItemFlags::CHAINED) {
                     let Some(next) = game.items.get(tail).next else {
                         break;
                     };
+                    let Some(seen) = visited.get_mut(next.index()) else {
+                        break 'items;
+                    };
+                    if std::mem::replace(seen, true) {
+                        break 'items;
+                    }
                     tail = next;
                 }
             }
@@ -1483,6 +1506,12 @@ pub(crate) fn examine_visible_items(
             let Some(next) = game.items.get(tail).next else {
                 break;
             };
+            let Some(seen) = visited.get_mut(next.index()) else {
+                break 'items;
+            };
+            if std::mem::replace(seen, true) {
+                break 'items;
+            }
             tail = next;
         }
         cursor = game.items.get(tail).next;
@@ -2938,6 +2967,30 @@ mod tests {
             examine_visible_items(&game, Some(container)),
             [container, outside]
         );
+    }
+
+    #[test]
+    fn examination_stops_at_a_cyclic_item_chain() {
+        const TEST_ITEM_KIND: u8 = 1;
+
+        let mut game = GameState {
+            item_catalog: catalog(),
+            ..GameState::default()
+        };
+        let first = game.items.insert(Item {
+            kind: TEST_ITEM_KIND,
+            ..Item::default()
+        });
+        let second = game.items.insert(Item {
+            kind: TEST_ITEM_KIND,
+            previous: Some(first),
+            next: Some(first),
+            ..Item::default()
+        });
+        game.items.get_mut(first).next = Some(second);
+        game.items.get_mut(first).previous = Some(second);
+
+        assert_eq!(examine_visible_items(&game, Some(first)), [first, second]);
     }
 
     #[test]

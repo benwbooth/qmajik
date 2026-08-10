@@ -314,8 +314,12 @@ impl Arena<EffectRecord> {
         mut cursor: Option<Id<EffectRecord>>,
         kind: EffectKind,
     ) -> Option<Id<EffectRecord>> {
-        while let Some(record_id) = cursor {
-            let record = self.get(record_id);
+        // A valid intrusive chain cannot visit more records than the arena
+        // contains. Bounding the walk also turns cyclic/dangling recovered
+        // state into a failed lookup instead of a native hang or panic.
+        for _ in 0..self.records.len() {
+            let record_id = cursor?;
+            let record = self.records.get(record_id.index())?;
             if record.kind == kind {
                 return Some(record_id);
             }
@@ -330,8 +334,9 @@ impl Arena<EffectRecord> {
         mut cursor: Option<Id<EffectRecord>>,
         tag: EffectTag,
     ) -> Option<Id<EffectRecord>> {
-        while let Some(record_id) = cursor {
-            let record = self.get(record_id);
+        for _ in 0..self.records.len() {
+            let record_id = cursor?;
+            let record = self.records.get(record_id.index())?;
             if record.tag == tag {
                 return Some(record_id);
             }
@@ -2929,5 +2934,41 @@ impl TypeCatalog {
     pub fn required_action(&self, id: ActionDefinitionId) -> &ActionDefinition {
         self.action(id)
             .unwrap_or_else(|| panic!("missing action definition {id}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn effect_lookup_stops_at_a_cyclic_chain() {
+        const FIRST_KIND: EffectKind = 1;
+        const FIRST_TAG: EffectTag = 2;
+        const SECOND_KIND: EffectKind = 3;
+        const SECOND_TAG: EffectTag = 4;
+        const MISSING_KIND: EffectKind = 99;
+        const MISSING_TAG: EffectTag = 99;
+
+        let mut effects = Arena::default();
+        let first = effects.insert(EffectRecord {
+            kind: FIRST_KIND,
+            tag: FIRST_TAG,
+            ..EffectRecord::default()
+        });
+        let second = effects.insert(EffectRecord {
+            kind: SECOND_KIND,
+            tag: SECOND_TAG,
+            previous: Some(first),
+            next: Some(first),
+            ..EffectRecord::default()
+        });
+        effects.get_mut(first).previous = Some(second);
+        effects.get_mut(first).next = Some(second);
+
+        assert_eq!(effects.find_by_kind(Some(first), MISSING_KIND), None);
+        assert_eq!(effects.find_by_tag(Some(first), MISSING_TAG), None);
+        assert_eq!(effects.find_by_kind(Some(first), SECOND_KIND), Some(second));
+        assert_eq!(effects.find_by_tag(Some(first), SECOND_TAG), Some(second));
     }
 }

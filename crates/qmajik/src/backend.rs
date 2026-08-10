@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::display::{
-    DisplayBackend, GraphicsAdapter, GraphicsMode, PictureBlit, PixelPoint, PixelRect,
+    DisplayBackend, DosColour, GraphicsAdapter, GraphicsMode, PictureBlit, PixelPoint, PixelRect,
 };
 use crate::host::{FramePoint, Host, HostEvent, HostMouseButton};
 use crate::platform::{KeyCode, KeyInput, MessageSink};
@@ -81,6 +81,34 @@ pub struct PointerInput {
     pub position: Option<PixelPoint>,
     /// Oldest click waiting for gameplay.
     pub click: Option<PointerClick>,
+}
+
+/// Presentation-only native tooltip. It is composited onto a temporary copy
+/// of the recovered indexed framebuffer and therefore cannot erase, restore,
+/// or otherwise mutate live map pixels.
+#[derive(Clone, Debug)]
+struct PointerTooltipOverlay {
+    bounds: PixelRect,
+    text_colour: u8,
+    text_rows: Vec<(PixelPoint, String)>,
+}
+
+impl PointerTooltipOverlay {
+    fn draw(&self, frame: &mut IndexedFrame, text_scale: (usize, usize)) {
+        frame.fill_rectangle(self.bounds, DosColour::Blue as u8);
+        frame.draw_rectangle(self.bounds, DosColour::BrightCyan as u8);
+        let cell_width = FONT_WIDTH * text_scale.0;
+        for (position, text) in &self.text_rows {
+            for (index, character) in text.bytes().enumerate() {
+                frame.draw_character(
+                    PixelPoint::new(position.x + (index * cell_width) as i16, position.y),
+                    character,
+                    self.text_colour,
+                    text_scale,
+                );
+            }
+        }
+    }
 }
 
 pub(crate) fn spin_delay_milliseconds(iterations: u16) -> u32 {
@@ -318,6 +346,8 @@ pub struct NativeBackend {
     pointer_position: Option<PixelPoint>,
     /// Mouse presses waiting for the native gameplay UI.
     pointer_clicks: VecDeque<PointerClick>,
+    /// Native hover text composited only while presenting an SDL frame.
+    pointer_tooltip: Option<PointerTooltipOverlay>,
     /// Latch set by the SDL close event or an explicit quit command.
     quit_requested: bool,
     /// Whether indexed pixels changed since the last presentation.
@@ -374,6 +404,7 @@ impl NativeBackend {
             keys,
             pointer_position: None,
             pointer_clicks: VecDeque::new(),
+            pointer_tooltip: None,
             quit_requested: false,
             dirty: true,
             pen: PixelPoint::default(),
@@ -402,8 +433,15 @@ impl NativeBackend {
     /// Present the indexed framebuffer if any drawing operation made it dirty.
     pub fn present(&mut self) {
         if self.dirty {
+            let rgb = if let Some(tooltip) = &self.pointer_tooltip {
+                let mut composited = self.frame.clone();
+                tooltip.draw(&mut composited, self.text_scale);
+                composited.rgb()
+            } else {
+                self.frame.rgb()
+            };
             self.host
-                .present(&self.frame.rgb())
+                .present(&rgb)
                 .expect("SDL must present the native game framebuffer");
             self.dirty = false;
         }
@@ -436,6 +474,29 @@ impl NativeBackend {
     /// animation uses this to end its delay as promptly as keyboard input.
     pub fn pointer_click_ready(&self) -> bool {
         !self.pointer_clicks.is_empty()
+    }
+
+    /// Replace the native floating tooltip shown above the next SDL frame.
+    /// Text positions are already resolved by the runtime's map-aware layout.
+    pub fn set_pointer_tooltip(
+        &mut self,
+        bounds: PixelRect,
+        text_colour: u8,
+        text_rows: Vec<(PixelPoint, String)>,
+    ) {
+        self.pointer_tooltip = Some(PointerTooltipOverlay {
+            bounds,
+            text_colour,
+            text_rows,
+        });
+        self.dirty = true;
+    }
+
+    /// Remove the presentation-only hover tooltip without touching map data.
+    pub fn clear_pointer_tooltip(&mut self) {
+        if self.pointer_tooltip.take().is_some() {
+            self.dirty = true;
+        }
     }
 
     /// Fill an inclusive rectangle in the indexed framebuffer.
@@ -972,6 +1033,23 @@ mod tests {
         assert!(frame.pixels.contains(&15));
         assert!(frame.pixels.contains(&0));
         assert!(frame.pixels.iter().all(|pixel| *pixel == 0 || *pixel == 15));
+    }
+
+    #[test]
+    fn pointer_tooltip_composites_without_mutating_the_map_frame() {
+        let frame = IndexedFrame::new(40, 24);
+        let mut composited = frame.clone();
+        PointerTooltipOverlay {
+            bounds: PixelRect::new(2, 2, 37, 20),
+            text_colour: DosColour::White as u8,
+            text_rows: vec![(PixelPoint::new(5, 5), "chest".to_owned())],
+        }
+        .draw(&mut composited, (1, 1));
+
+        assert!(frame.pixels.iter().all(|pixel| *pixel == 0));
+        assert_eq!(composited.colour(2, 2), DosColour::BrightCyan as u8);
+        assert_eq!(composited.colour(3, 3), DosColour::Blue as u8);
+        assert!(composited.pixels.contains(&(DosColour::White as u8)));
     }
 
     #[test]
