@@ -668,9 +668,9 @@ impl NativeBackend {
         self.damage_complete_frame();
     }
 
-    /// Clear a resized gameplay surface without presenting the intermediate
-    /// blank frame. Camera reflow redraws cells and panels before submitting
-    /// one completed frame, avoiding a visible and expensive double refresh.
+    /// Clear a native surface without presenting the intermediate blank
+    /// frame. Camera reflow and native modal pages redraw their complete
+    /// contents before submitting one completed frame.
     pub fn clear_native_frame(&mut self) {
         self.frame.clear(self.background_colour);
         self.pointer_tooltip = None;

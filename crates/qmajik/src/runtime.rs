@@ -2213,7 +2213,10 @@ impl NativeRuntime {
         actor: Id<Actor>,
         selected_tab: CharacterMenuTab,
     ) {
-        self.backend.clear_screen();
+        // Submit the complete page once. The recovered `clear_screen` path
+        // presents its blank immediately, which visibly flashes between tabs.
+        self.backend.set_map_presentation(None);
+        self.backend.clear_native_frame();
         display::draw_layered_viewport_border(&self.display, &mut self.backend);
         let actor_record = game.actors.get(actor);
         let name = if actor_record.name.is_empty() {
@@ -2311,13 +2314,25 @@ impl NativeRuntime {
 
     fn open_character_menu(
         &mut self,
-        game: &GameState,
+        game: &mut GameState,
         actor: Id<Actor>,
     ) -> Option<PlayerPointerAction> {
         self.update_pointer_hover(game, None, None);
         self.pointer.walk_path.clear();
-        let frame_bounds = self.backend.current_viewport();
-        let backing = self.backend.capture_image(frame_bounds);
+        let camera_geometry = self.pointer.camera_geometry;
+        let fallback_backing = if let Some(geometry) = camera_geometry {
+            // Native gameplay keeps the complete dungeon in a large resident
+            // atlas. Full-page menus use logical window coordinates instead:
+            // presenting the atlas without its camera crop would make this
+            // page tiny, mostly black, and apparently unresponsive.
+            self.backend.set_map_presentation(None);
+            self.backend
+                .resize_native_framebuffer(geometry.logical_width, geometry.logical_height);
+            None
+        } else {
+            let bounds = self.backend.current_viewport();
+            Some((bounds, self.backend.capture_image(bounds)))
+        };
         let mut tab = CharacterMenuTab::Overview;
         loop {
             self.draw_character_menu_page(game, actor, tab);
@@ -2337,11 +2352,23 @@ impl NativeRuntime {
                 }
                 _ => {}
             }
-            self.backend.blit_bgi_image(
-                PixelPoint::new(frame_bounds.left, frame_bounds.top),
-                &backing,
-            );
-            self.backend.present();
+            if let Some(geometry) = camera_geometry {
+                // The framebuffer-size mismatch forces one complete atlas
+                // rebuild. `apply_native_view_input` installs the camera crop
+                // only after resizing and redraws the map, panels, and clock
+                // before presenting, so no intermediate black frame escapes.
+                self.apply_native_view_input(
+                    game,
+                    NativeViewInput {
+                        frame_size: Some((geometry.logical_width, geometry.logical_height)),
+                        ..NativeViewInput::default()
+                    },
+                );
+            } else if let Some((bounds, backing)) = fallback_backing.as_ref() {
+                self.backend
+                    .blit_bgi_image(PixelPoint::new(bounds.left, bounds.top), backing);
+                self.backend.present();
+            }
             let entry = Self::character_menu_entries(tab)
                 .iter()
                 .find(|entry| entry.key == key)?;

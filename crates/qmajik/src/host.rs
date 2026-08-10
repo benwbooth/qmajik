@@ -113,18 +113,17 @@ enum Sdl3CompatPinchPhase {
     End = 1_810,
 }
 
-/// Native SDL3 pinch prefix retained in SDL2-compat's event union.
+/// SDL3 pinch prefix after SDL2-compat's `Event3to2()` conversion.
 ///
-/// This must match `SDL_PinchFingerEvent` exactly through `windowID`. In
-/// particular, `scale` follows the reserved word and 64-bit nanosecond
-/// timestamp; treating those timestamp bytes as a float made trackpad zoom
-/// noisy and device-dependent.
+/// SDL2-compat writes the event type and a reduced 32-bit millisecond
+/// timestamp, then copies everything following SDL3's larger common header
+/// down behind SDL2's eight-byte common header. Consequently `scale` begins at
+/// byte 8 here even though it begins at byte 16 in public SDL3 structures.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[repr(C)]
 struct Sdl3CompatPinchEvent {
     event_type: u32,
-    reserved: u32,
-    timestamp_nanoseconds: u64,
+    timestamp_milliseconds: u32,
     scale: f32,
     window_id: u32,
 }
@@ -913,8 +912,8 @@ fn decode_raw_host_event(raw: sdl2::sys::SDL_Event) -> Option<PolledHostEvent> {
     // member, including the compatibility prefix described above.
     let event_type = unsafe { raw.type_ };
     if event_type == Sdl3CompatPinchPhase::Update as u32 {
-        // SAFETY: SDL2-compat retains SDL3's pinch prefix at the start of the
-        // initialized event union.
+        // SAFETY: SDL2-compat's `Event3to2()` writes this compressed prefix at
+        // the start of the initialized SDL2 event union.
         // `read_unaligned` avoids assuming the generated union's alignment.
         let pinch = unsafe {
             std::ptr::read_unaligned(
@@ -1192,10 +1191,12 @@ mod tests {
 
     #[test]
     fn sdl3_compat_pinch_update_preserves_incremental_scale_and_window() {
+        assert_eq!(std::mem::offset_of!(Sdl3CompatPinchEvent, scale), 8);
+        assert_eq!(std::mem::offset_of!(Sdl3CompatPinchEvent, window_id), 12);
+        assert_eq!(std::mem::size_of::<Sdl3CompatPinchEvent>(), 16);
         let pinch = Sdl3CompatPinchEvent {
             event_type: Sdl3CompatPinchPhase::Update as u32,
-            reserved: 0,
-            timestamp_nanoseconds: 123_000_000,
+            timestamp_milliseconds: 123,
             scale: 1.125,
             window_id: 42,
         };
