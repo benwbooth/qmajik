@@ -1600,8 +1600,32 @@ pub fn redraw_map_viewport(
     source_column_start: u8,
     force_redraw: bool,
 ) {
-    let rows = game.viewport.rows;
-    let columns = game.viewport.columns;
+    redraw_map_surface(
+        game,
+        services,
+        source_row_start,
+        source_column_start,
+        game.viewport.rows,
+        game.viewport.columns,
+        force_redraw,
+    );
+}
+
+/// Draw an explicitly sized cell surface from one dungeon origin.
+///
+/// The recovered DOS path uses [`redraw_map_viewport`], whose surface and
+/// semantic viewport are the same size. The native compositor keeps a larger
+/// overdraw surface behind the visible crop so a continuous zoom never has to
+/// resize and repaint the framebuffer at every cell-count boundary.
+pub(crate) fn redraw_map_surface(
+    game: &mut GameState,
+    services: &mut impl GameInitServices,
+    source_row_start: u8,
+    source_column_start: u8,
+    rows: u8,
+    columns: u8,
+    force_redraw: bool,
+) {
     for row_offset in 0..rows {
         for column_offset in 0..columns {
             let source_row = GameInt::from(source_row_start) + GameInt::from(row_offset);
@@ -1629,8 +1653,8 @@ pub fn redraw_map_viewport(
             }
         }
     }
-    game.viewport.drawn_top = game.viewport.top;
-    game.viewport.drawn_left = game.viewport.left;
+    game.viewport.drawn_top = source_row_start;
+    game.viewport.drawn_left = source_column_start;
     if force_redraw {
         services.draw_layered_viewport_border();
     }

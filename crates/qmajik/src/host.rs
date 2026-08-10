@@ -550,8 +550,11 @@ impl Host {
     }
 
     /// Select a map-only camera crop, or restore ordinary full-frame output.
-    pub fn set_map_presentation(&mut self, presentation: Option<MapPresentation>) {
+    /// Returns whether GPU composition must be refreshed.
+    pub fn set_map_presentation(&mut self, presentation: Option<MapPresentation>) -> bool {
+        let changed = self.map_presentation != presentation;
         self.map_presentation = presentation;
+        changed
     }
 
     /// Re-evaluate the live pointer after a presentation-only camera change;
@@ -571,8 +574,10 @@ impl Host {
         )
     }
 
-    /// Present one frame. `rgba` is `width * height * 4` bytes.
-    pub fn present(&mut self, rgba: &[u8]) -> Result<(), String> {
+    /// Present one frame. `rgba`, when supplied, contains newly changed
+    /// `width * height * 4` source bytes. Camera-only refreshes pass `None`
+    /// and reuse the texture already resident on the GPU.
+    pub fn present(&mut self, rgba: Option<&[u8]>) -> Result<(), String> {
         let (output_width, output_height) = self.window.drawable_size();
         if output_width == 0 || output_height == 0 {
             return Ok(());

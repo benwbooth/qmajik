@@ -246,6 +246,15 @@ indexed frame to RGBA, then wgpu uploads it once and draws the map, status, and
 message regions together in one swapchain render pass. Nearest-neighbour
 sampling keeps every indexed pixel crisp, while the atomic GPU composition
 prevents a partially reflowed frame from appearing during zoom or resize.
+Fractional pan and zoom changes update only the compositor's crop vertices and
+reuse the resident texture; indexed-to-RGBA conversion and texture upload occur
+only after gameplay actually changes framebuffer pixels. A fixed-size native
+overdraw surface holds enough cells for the same window's complete 1x view, so
+pinching across cell-count boundaries does not resize, clear, or rebuild the
+framebuffer. Crossing a map-cell boundary uses the recovered glyph-difference
+redraw rather than repainting the complete viewport. Mailbox presentation is
+preferred when the surface supports it, with synchronized FIFO as the portable
+fallback.
 
 This compositor is intentionally a presentation boundary rather than a game
 renderer: recovered 2D drawing remains authoritative on the CPU. A future 3D

@@ -15,6 +15,23 @@ use wgpu::util::DeviceExt;
 const MAXIMUM_BLIT_COUNT: usize = 4;
 const VERTICES_PER_BLIT: usize = 6;
 
+fn preferred_present_mode(modes: &[wgpu::PresentMode]) -> Option<wgpu::PresentMode> {
+    // Mailbox retains synchronization without making the gameplay thread wait
+    // for the previous FIFO image during a burst of high-resolution camera
+    // events. FIFO is universally supported and remains the safe fallback.
+    modes
+        .iter()
+        .copied()
+        .find(|mode| *mode == wgpu::PresentMode::Mailbox)
+        .or_else(|| {
+            modes
+                .iter()
+                .copied()
+                .find(|mode| *mode == wgpu::PresentMode::Fifo)
+        })
+        .or_else(|| modes.first().copied())
+}
+
 /// One source-frame rectangle copied into a physical output rectangle.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct GpuBlit {
@@ -88,12 +105,7 @@ impl WgpuPresenter {
             .find(wgpu::TextureFormat::is_srgb)
             .or_else(|| capabilities.formats.first().copied())
             .ok_or_else(|| "wgpu surface reported no supported texture format".to_owned())?;
-        let present_mode = capabilities
-            .present_modes
-            .iter()
-            .copied()
-            .find(|mode| *mode == wgpu::PresentMode::Fifo)
-            .or_else(|| capabilities.present_modes.first().copied())
+        let present_mode = preferred_present_mode(&capabilities.present_modes)
             .ok_or_else(|| "wgpu surface reported no supported presentation mode".to_owned())?;
         let alpha_mode = capabilities
             .alpha_modes
@@ -279,7 +291,7 @@ impl WgpuPresenter {
     /// Upload and compose one completed framebuffer.
     pub(crate) fn present(
         &mut self,
-        rgba: &[u8],
+        rgba: Option<&[u8]>,
         source_size: (u32, u32),
         output_size: (u32, u32),
         blits: &[GpuBlit],
@@ -289,13 +301,6 @@ impl WgpuPresenter {
         if output_width == 0 || output_height == 0 {
             return Ok(());
         }
-        let expected_length = source_width as usize * source_height as usize * 4;
-        if rgba.len() != expected_length {
-            return Err(format!(
-                "RGBA framebuffer has {} bytes, expected {expected_length}",
-                rgba.len()
-            ));
-        }
         if blits.len() > MAXIMUM_BLIT_COUNT {
             return Err(format!(
                 "framebuffer compositor received {} blits, maximum is {MAXIMUM_BLIT_COUNT}",
@@ -304,30 +309,41 @@ impl WgpuPresenter {
         }
 
         self.resize_output(output_width, output_height);
-        self.prepare_source_texture(source_width, source_height);
-        let texture = self
-            .source_texture
-            .as_ref()
-            .expect("source texture was prepared above");
-        self.queue.write_texture(
-            wgpu::ImageCopyTexture {
-                texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            rgba,
-            wgpu::ImageDataLayout {
-                offset: 0,
-                bytes_per_row: Some(source_width * 4),
-                rows_per_image: Some(source_height),
-            },
-            wgpu::Extent3d {
-                width: source_width,
-                height: source_height,
-                depth_or_array_layers: 1,
-            },
-        );
+        if let Some(rgba) = rgba {
+            let expected_length = source_width as usize * source_height as usize * 4;
+            if rgba.len() != expected_length {
+                return Err(format!(
+                    "RGBA framebuffer has {} bytes, expected {expected_length}",
+                    rgba.len()
+                ));
+            }
+            self.prepare_source_texture(source_width, source_height);
+            let texture = self
+                .source_texture
+                .as_ref()
+                .expect("source texture was prepared above");
+            self.queue.write_texture(
+                wgpu::ImageCopyTexture {
+                    texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                rgba,
+                wgpu::ImageDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(source_width * 4),
+                    rows_per_image: Some(source_height),
+                },
+                wgpu::Extent3d {
+                    width: source_width,
+                    height: source_height,
+                    depth_or_array_layers: 1,
+                },
+            );
+        } else if self.source_size != source_size || self.source_texture.is_none() {
+            return Err("camera refresh requested before its source frame was uploaded".to_owned());
+        }
 
         let empty_vertex = BlitVertex {
             position: [0.0; 2],
@@ -469,5 +485,18 @@ mod tests {
         assert_eq!(vertices[0].texture_coordinate, [0.25, 0.25]);
         assert_eq!(vertices[5].position, [0.5, -0.5]);
         assert_eq!(vertices[5].texture_coordinate, [0.75, 0.75]);
+    }
+
+    #[test]
+    fn mailbox_presentation_is_preferred_without_requiring_it() {
+        assert_eq!(
+            preferred_present_mode(&[wgpu::PresentMode::Fifo, wgpu::PresentMode::Mailbox]),
+            Some(wgpu::PresentMode::Mailbox)
+        );
+        assert_eq!(
+            preferred_present_mode(&[wgpu::PresentMode::Fifo]),
+            Some(wgpu::PresentMode::Fifo)
+        );
+        assert_eq!(preferred_present_mode(&[]), None);
     }
 }

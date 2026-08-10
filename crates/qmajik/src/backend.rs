@@ -122,6 +122,26 @@ struct PointerTooltipOverlay {
     text_rows: Vec<(PixelPoint, String)>,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum NativePresentWork {
+    None,
+    Recompose,
+    Upload,
+}
+
+const fn native_present_work(
+    framebuffer_dirty: bool,
+    presentation_dirty: bool,
+) -> NativePresentWork {
+    if framebuffer_dirty {
+        NativePresentWork::Upload
+    } else if presentation_dirty {
+        NativePresentWork::Recompose
+    } else {
+        NativePresentWork::None
+    }
+}
+
 impl PointerTooltipOverlay {
     fn draw(&self, frame: &mut IndexedFrame, text_scale: (usize, usize)) {
         frame.fill_rectangle(self.bounds, DosColour::Blue as u8);
@@ -392,8 +412,11 @@ pub struct NativeBackend {
     pointer_tooltip: Option<PointerTooltipOverlay>,
     /// Latch set by the SDL close event or an explicit quit command.
     quit_requested: bool,
-    /// Whether indexed pixels changed since the last presentation.
-    dirty: bool,
+    /// Whether indexed pixels changed since their last GPU upload.
+    framebuffer_dirty: bool,
+    /// Whether the cached GPU frame needs recomposition at a new crop, scale,
+    /// or output size without another CPU conversion or texture upload.
+    presentation_dirty: bool,
     /// BGI-compatible current text/graphics cursor.
     pen: PixelPoint,
     /// Integer BGI glyph enlargement along each axis.
@@ -454,7 +477,8 @@ impl NativeBackend {
             zoom_factor: 1.0,
             pointer_tooltip: None,
             quit_requested: false,
-            dirty: true,
+            framebuffer_dirty: true,
+            presentation_dirty: true,
             pen: PixelPoint::default(),
             text_scale: (1, 1),
             message_origin: PixelPoint::default(),
@@ -478,21 +502,27 @@ impl NativeBackend {
         self.quit_requested
     }
 
-    /// Present the indexed framebuffer if any drawing operation made it dirty.
+    /// Upload changed pixels or cheaply recompose an unchanged GPU frame.
     pub fn present(&mut self) {
-        if self.dirty {
-            if let Some(tooltip) = &self.pointer_tooltip {
-                let mut composited = self.frame.clone();
-                tooltip.draw(&mut composited, self.text_scale);
-                composited.write_rgba(&mut self.rgba_frame);
-            } else {
-                self.frame.write_rgba(&mut self.rgba_frame);
-            }
-            self.host
-                .present(&self.rgba_frame)
-                .expect("the native host must present the game framebuffer");
-            self.dirty = false;
-        }
+        let rgba = match native_present_work(self.framebuffer_dirty, self.presentation_dirty) {
+            NativePresentWork::None => return,
+            NativePresentWork::Recompose => None,
+            NativePresentWork::Upload => Some({
+                if let Some(tooltip) = &self.pointer_tooltip {
+                    let mut composited = self.frame.clone();
+                    tooltip.draw(&mut composited, self.text_scale);
+                    composited.write_rgba(&mut self.rgba_frame);
+                } else {
+                    self.frame.write_rgba(&mut self.rgba_frame);
+                }
+                self.rgba_frame.as_slice()
+            }),
+        };
+        self.host
+            .present(rgba)
+            .expect("the native host must present the game framebuffer");
+        self.framebuffer_dirty = false;
+        self.presentation_dirty = false;
     }
 
     /// Seed the recovered pseudo-random sequence.
@@ -540,13 +570,12 @@ impl NativeBackend {
     /// panning and map-only zoom. Changing it dirties presentation pixels but
     /// does not redraw the semantic dungeon cells.
     pub fn set_map_presentation(&mut self, presentation: Option<MapPresentation>) {
-        self.host.set_map_presentation(presentation);
+        self.presentation_dirty |= self.host.set_map_presentation(presentation);
         let pointer_position = self.host.current_pointer_position().and_then(pixel_point);
         if self.pointer_position != pointer_position {
             self.pointer_position = pointer_position;
             self.pointer_moved_at = Some(Instant::now());
         }
-        self.dirty = true;
     }
 
     /// Replace the indexed gameplay surface after a native camera reflow.
@@ -564,7 +593,7 @@ impl NativeBackend {
         self.pointer_clicks.clear();
         self.pointer_tooltip = None;
         self.pen = PixelPoint::default();
-        self.dirty = true;
+        self.framebuffer_dirty = true;
     }
 
     /// Clear a resized gameplay surface without presenting the intermediate
@@ -574,7 +603,7 @@ impl NativeBackend {
         self.frame.clear(self.background_colour);
         self.pointer_tooltip = None;
         self.pen = PixelPoint::default();
-        self.dirty = true;
+        self.framebuffer_dirty = true;
     }
 
     /// Return the latest pointer position without consuming a queued click.
@@ -624,20 +653,20 @@ impl NativeBackend {
             text_colour,
             text_rows,
         });
-        self.dirty = true;
+        self.framebuffer_dirty = true;
     }
 
     /// Remove the presentation-only hover tooltip without touching map data.
     pub fn clear_pointer_tooltip(&mut self) {
         if self.pointer_tooltip.take().is_some() {
-            self.dirty = true;
+            self.framebuffer_dirty = true;
         }
     }
 
     /// Fill an inclusive rectangle in the indexed framebuffer.
     pub fn fill_rectangle(&mut self, bounds: PixelRect, colour: u8) {
         self.frame.fill_rectangle(bounds, colour);
-        self.dirty = true;
+        self.framebuffer_dirty = true;
     }
 
     /// Set background colour.
@@ -676,7 +705,7 @@ impl NativeBackend {
             usize::try_from(self.message_origin.x).unwrap_or(0)
                 + self.message_cell_width * self.message_run_limit,
         );
-        self.dirty = true;
+        self.framebuffer_dirty = true;
         self.clear_message_cells(0, 4, previous_line_width + 3);
         self.present();
     }
@@ -696,7 +725,7 @@ impl NativeBackend {
             self.frame.pixels[y * self.frame.width + left..y * self.frame.width + right]
                 .fill(self.background_colour);
         }
-        self.dirty = true;
+        self.framebuffer_dirty = true;
         self.present();
     }
 
@@ -722,7 +751,7 @@ impl NativeBackend {
         for y in top.min(bottom)..bottom {
             self.frame.pixels[y * self.frame.width + left..y * self.frame.width + right].fill(0);
         }
-        self.dirty = true;
+        self.framebuffer_dirty = true;
     }
 
     fn process_events(&mut self, events: Vec<HostEvent>) {
@@ -786,7 +815,7 @@ impl NativeBackend {
         // size for one swapchain image: the runtime redraw immediately after
         // observing `view_changed` is the first coherent frame for that size.
         if redraw_requested && !self.view_changed {
-            self.dirty = true;
+            self.presentation_dirty = true;
             self.present();
         }
     }
@@ -844,7 +873,7 @@ impl NativeBackend {
             );
         }
         self.pen = PixelPoint::new(position.x + (text.len() * cell_width) as i16, position.y);
-        self.dirty = true;
+        self.framebuffer_dirty = true;
     }
 
     fn resource_path(&self, name: &str) -> Option<PathBuf> {
@@ -1015,14 +1044,14 @@ impl DisplayBackend for NativeBackend {
         self.frame.resize(width, height);
         self.host.resize_framebuffer(width as u32, height as u32);
         self.pen = PixelPoint::default();
-        self.dirty = true;
+        self.framebuffer_dirty = true;
     }
 
     fn clear_screen(&mut self) {
         self.host.set_map_presentation(None);
         self.frame.clear(self.background_colour);
         self.pen = PixelPoint::default();
-        self.dirty = true;
+        self.framebuffer_dirty = true;
         self.present();
     }
 
@@ -1030,7 +1059,7 @@ impl DisplayBackend for NativeBackend {
         for line in 0..5 {
             self.clear_message_cells(0, line, self.message_run_limit);
         }
-        self.dirty = true;
+        self.framebuffer_dirty = true;
     }
 
     fn configure_text(&mut self, horizontal_scale: (i16, i16), vertical_scale: (i16, i16)) {
@@ -1063,12 +1092,12 @@ impl DisplayBackend for NativeBackend {
 
     fn blit_bgi_image(&mut self, position: PixelPoint, bytes: &[u8]) {
         self.frame.blit_bgi(position, bytes);
-        self.dirty = true;
+        self.framebuffer_dirty = true;
     }
 
     fn blit_picture(&mut self, picture: PictureBlit<'_>) {
         self.frame.blit_bgi(picture.position, picture.bytes);
-        self.dirty = true;
+        self.framebuffer_dirty = true;
         self.present();
     }
 
@@ -1090,7 +1119,7 @@ impl DisplayBackend for NativeBackend {
 
     fn put_pixel(&mut self, position: PixelPoint, colour: u8) {
         self.frame.put(position, colour);
-        self.dirty = true;
+        self.framebuffer_dirty = true;
     }
 
     fn current_viewport(&self) -> PixelRect {
@@ -1104,7 +1133,7 @@ impl DisplayBackend for NativeBackend {
 
     fn draw_rectangle(&mut self, bounds: PixelRect, colour: u8) {
         self.frame.draw_rectangle(bounds, colour);
-        self.dirty = true;
+        self.framebuffer_dirty = true;
     }
 
     fn key_ready(&mut self) -> bool {
@@ -1190,6 +1219,17 @@ mod tests {
         assert_eq!(spin_delay_milliseconds(0), 0);
         assert_eq!(spin_delay_milliseconds(2_000), 125);
         assert_eq!(spin_delay_milliseconds(u16::MAX), 500);
+    }
+
+    #[test]
+    fn camera_only_damage_recomposes_without_a_framebuffer_upload() {
+        assert_eq!(native_present_work(false, false), NativePresentWork::None);
+        assert_eq!(
+            native_present_work(false, true),
+            NativePresentWork::Recompose
+        );
+        assert_eq!(native_present_work(true, false), NativePresentWork::Upload);
+        assert_eq!(native_present_work(true, true), NativePresentWork::Upload);
     }
 
     #[test]
