@@ -9,7 +9,7 @@ pub(crate) mod dispatch;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::actorsys::{self, ActorGameServices};
 use crate::cellrm::{ActorDisplayStyle, CellGameServices, RenderedGlyph};
@@ -31,7 +31,7 @@ use crate::menuall::{self, MenuGameServices, MenuTarget, RenderedMenuEntry};
 use crate::model::{
     Actor, ActorAttribute, ActorStateFlags, Dice, Direction, EffectRecord, EffectTag,
     EventCallback, EventRecord, GameInt, GameState, GameWord, Id, Item, ItemClass,
-    ItemDescriptorFlags, ItemFlags, Position, TerrainKind,
+    ItemDescriptorFlags, ItemFlags, MapCell, Position, TerrainKind,
 };
 use crate::navall::{NavigationEffectTarget, NavigationGameServices};
 use crate::parley::ParleyGameServices;
@@ -62,11 +62,28 @@ const POINTER_TOOLTIP_PADDING: i16 = 3;
 const POINTER_TOOLTIP_MAX_COLUMNS: usize = 44;
 const POINTER_TOOLTIP_MAX_ROWS: usize = 10;
 const POINTER_TOOLTIP_MORE_TEXT: &str = "...more details";
+/// Require an intentional hover before covering the map with inspection text.
+const POINTER_TOOLTIP_DELAY: Duration = Duration::from_secs(3);
 const ADJACENT_CELL_DISTANCE: u8 = 1;
 const POINTER_DELAY_SLICE_MILLISECONDS: u16 = 4;
 const PATH_GRID_AXIS: usize = u8::MAX as usize + 1;
 const ORTHOGONAL_PATH_COST: u16 = 10;
 const DIAGONAL_PATH_COST: u16 = 14;
+
+/// Tooltips are useful only for explored cells containing more than ordinary
+/// empty floor. The highlight remains available for every map cell so aiming
+/// and clicking do not inherit the tooltip delay.
+fn pointer_cell_can_show_tooltip(cell: &MapCell) -> bool {
+    let is_empty_floor = cell.terrain == TerrainKind::FLOOR
+        && cell.floor_items.is_none()
+        && cell.actor.is_none()
+        && cell.effects.is_none();
+    cell.screen.glyph != b' ' && !is_empty_floor
+}
+
+fn pointer_tooltip_is_due(deadline: Option<Instant>, now: Instant) -> bool {
+    deadline.is_some_and(|deadline| now >= deadline)
+}
 
 fn path_index(position: Position) -> usize {
     usize::from(position.row) * PATH_GRID_AXIS + usize::from(position.column)
@@ -227,6 +244,9 @@ struct PointerTooltip {
 /// or the checksum-exact DOS representation.
 struct PointerUiState {
     hovered_cell: Option<Position>,
+    /// Wall-clock deadline after which the current cell may show details.
+    /// Empty floor and unexplored cells never receive a deadline.
+    tooltip_deadline: Option<Instant>,
     /// Remaining A* waypoints. Each waypoint is still executed through the
     /// recovered one-step command, so path following does not bypass gameplay.
     walk_path: VecDeque<Position>,
@@ -591,13 +611,10 @@ impl NativeRuntime {
     /// Build a read-only summary of what the recovered renderer has actually
     /// revealed at one cell. Live map records outside player knowledge are
     /// deliberately ignored even though the native process can access them.
-    fn pointer_inspection_lines(game: &GameState, position: Position) -> Vec<String> {
+    fn pointer_inspection_lines(game: &GameState, position: Position) -> Option<Vec<String>> {
         let cell = game.map.cell(position);
-        if cell.screen.glyph == b' ' {
-            return vec![format!(
-                "[row {}, column {}] unexplored",
-                position.row, position.column
-            )];
+        if !pointer_cell_can_show_tooltip(cell) {
+            return None;
         }
         let terrain = game
             .item_catalog
@@ -610,6 +627,7 @@ impl NativeRuntime {
             position.row, position.column
         )];
 
+        let mut has_visible_contents = false;
         if let Some(actor) = cell.actor {
             let record = game.actors.get(actor);
             let hero_sees_hidden = game.hero.is_some_and(|hero| {
@@ -621,6 +639,7 @@ impl NativeRuntime {
             let actor_is_revealed = cell.screen.glyph == record.glyph
                 && (!record.state_flags.contains(ActorStateFlags::HIDDEN) || hero_sees_hidden);
             if actor_is_revealed {
+                has_visible_contents = true;
                 let stats = &record.stats;
                 lines.push(format!(
                     "{} | L{} HP {}/{} MP {}/{}",
@@ -652,12 +671,17 @@ impl NativeRuntime {
             }
         }
 
+        let visible_items = commands::examine_visible_items(game, cell.floor_items);
+        has_visible_contents |= !visible_items.is_empty();
+        if cell.terrain == TerrainKind::FLOOR && !has_visible_contents && cell.effects.is_none() {
+            return None;
+        }
         lines.extend(
-            commands::examine_visible_items(game, cell.floor_items)
+            visible_items
                 .into_iter()
                 .map(|item| Self::item_inspection_line(game, item)),
         );
-        lines
+        Some(lines)
     }
 
     /// Wrap one semantic inspection line without splitting ordinary words.
@@ -827,22 +851,39 @@ impl NativeRuntime {
     }
 
     fn update_pointer_hover(&mut self, game: &GameState, position: Option<Position>) {
-        if self.pointer.hovered_cell == position
-            && (position.is_none() || self.pointer.tooltip.is_some())
-        {
+        if self.pointer.hovered_cell == position {
+            let tooltip_is_due =
+                pointer_tooltip_is_due(self.pointer.tooltip_deadline, Instant::now());
+            if !tooltip_is_due {
+                return;
+            }
+            // Consume the deadline even when the cell resolves to ordinary
+            // floor, so an intentionally suppressed tooltip is not rebuilt on
+            // every four-millisecond pointer poll.
+            self.pointer.tooltip_deadline = None;
+            let Some(position) = position else {
+                return;
+            };
+            if let Some(semantic_lines) = Self::pointer_inspection_lines(game, position) {
+                let (bounds, lines) = self.pointer_tooltip_layout(game, position, semantic_lines);
+                self.pointer.tooltip = Some(PointerTooltip { bounds, lines });
+                self.draw_pointer_tooltip();
+                self.backend.present();
+            }
             return;
         }
+        self.pointer.tooltip_deadline = None;
         self.restore_pointer_tooltip();
         if let Some(previous) = self.pointer.hovered_cell.take() {
             self.redraw_map_position(game, previous);
         }
         self.pointer.hovered_cell = position;
         if let Some(position) = position {
-            let semantic_lines = Self::pointer_inspection_lines(game, position);
-            let (bounds, lines) = self.pointer_tooltip_layout(game, position, semantic_lines);
-            self.pointer.tooltip = Some(PointerTooltip { bounds, lines });
             self.draw_pointer_hover(game, position);
-            self.draw_pointer_tooltip();
+            let cell = game.map.cell(position);
+            if pointer_cell_can_show_tooltip(cell) {
+                self.pointer.tooltip_deadline = Some(Instant::now() + POINTER_TOOLTIP_DELAY);
+            }
         }
         self.backend.present();
     }
@@ -3603,6 +3644,51 @@ mod tests {
         game.map.cell_mut(target).screen.glyph = b'.';
 
         assert_eq!(find_pointer_path(&game, origin, target), None);
+    }
+
+    #[test]
+    fn pointer_tooltips_ignore_empty_floor_and_unexplored_cells() {
+        let empty_floor = MapCell {
+            terrain: TerrainKind::FLOOR,
+            screen: crate::model::ScreenCell {
+                glyph: b'.',
+                ..crate::model::ScreenCell::default()
+            },
+            ..MapCell::default()
+        };
+        let unexplored_wall = MapCell {
+            terrain: TerrainKind::WALL,
+            screen: crate::model::ScreenCell {
+                glyph: b' ',
+                ..crate::model::ScreenCell::default()
+            },
+            ..MapCell::default()
+        };
+        let explored_wall = MapCell {
+            screen: crate::model::ScreenCell {
+                glyph: b'#',
+                ..crate::model::ScreenCell::default()
+            },
+            ..unexplored_wall.clone()
+        };
+
+        assert!(!pointer_cell_can_show_tooltip(&empty_floor));
+        assert!(!pointer_cell_can_show_tooltip(&unexplored_wall));
+        assert!(pointer_cell_can_show_tooltip(&explored_wall));
+    }
+
+    #[test]
+    fn pointer_tooltips_wait_for_the_complete_hover_delay() {
+        let hover_started = Instant::now();
+        let deadline = hover_started + POINTER_TOOLTIP_DELAY;
+
+        assert_eq!(POINTER_TOOLTIP_DELAY, Duration::from_secs(3));
+        assert!(!pointer_tooltip_is_due(None, deadline));
+        assert!(!pointer_tooltip_is_due(
+            Some(deadline),
+            deadline - Duration::from_millis(1)
+        ));
+        assert!(pointer_tooltip_is_due(Some(deadline), deadline));
     }
 
     #[test]

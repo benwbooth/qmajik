@@ -2759,8 +2759,11 @@ impl TerrainGlyph {
 pub struct TerrainKind(pub GameWord);
 
 impl TerrainKind {
-    /// Cell currently contains an occupying room/corridor feature.
-    pub const OCCUPIED: Self = Self(2);
+    /// Finalized ordinary walkable floor (terrain/fixture catalog kind 2).
+    pub const FLOOR: Self = Self(TerrainFixtureKind::Floor as GameWord);
+    /// Recovered working-state name for code 2. Map algorithms also use the
+    /// finalized floor value to mark carved or occupied room/corridor cells.
+    pub const OCCUPIED: Self = Self::FLOOR;
     /// Wall-generation marker used while rooms are carved.
     pub const WALLED: Self = Self(3);
     /// Ordinary walkable floor.
