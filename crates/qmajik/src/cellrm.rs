@@ -758,10 +758,33 @@ pub fn place_on_map(
     requested: Option<Position>,
     object: Option<Id<Item>>,
 ) -> Option<Position> {
+    place_on_map_with_actor_policy(game, services, requested, object, false)
+}
+
+/// Put an item on an actor-free square. Campaign fixtures use this stricter
+/// placement so a staircase remains a valid arrival point instead of being
+/// hidden underneath a generated monster.
+pub fn place_on_unoccupied_map(
+    game: &mut GameState,
+    services: &mut impl CellGameServices,
+    requested: Option<Position>,
+    object: Option<Id<Item>>,
+) -> Option<Position> {
+    place_on_map_with_actor_policy(game, services, requested, object, true)
+}
+
+fn place_on_map_with_actor_policy(
+    game: &mut GameState,
+    services: &mut impl CellGameServices,
+    requested: Option<Position>,
+    object: Option<Id<Item>>,
+    require_no_actor: bool,
+) -> Option<Position> {
     let object = object?;
     let selected = requested
         .filter(|position| position.row != 0 && position.column != 0)
-        .unwrap_or_else(|| random_open_position(game, services, false));
+        .filter(|position| !require_no_actor || game.map.cell(*position).actor.is_none())
+        .unwrap_or_else(|| random_open_position(game, services, require_no_actor));
     let item = game.items.get_mut(object);
     item.row = selected.row;
     item.column = selected.column;
@@ -1194,6 +1217,34 @@ mod tests {
             Some(item_position)
         );
         assert_eq!(game.map.cell(item_position).floor_items, Some(item));
+    }
+
+    #[test]
+    fn unoccupied_placement_never_hides_a_stair_under_an_actor() {
+        let mut game = game_with_map(100, 50);
+        let occupied_position = Position::new(2, 2);
+        let free_position = Position::new(3, 4);
+        let actor = game.actors.insert(Actor {
+            position: occupied_position,
+            ..Actor::default()
+        });
+        let occupied_cell = game.map.cell_mut(occupied_position);
+        occupied_cell.terrain = TerrainKind::OCCUPIED;
+        occupied_cell.actor = Some(actor);
+        game.map.cell_mut(free_position).terrain = TerrainKind::OCCUPIED;
+        let stair = game.items.insert(Item::default());
+        let mut services = TestServices {
+            random: VecDeque::from([2, 2, 3, 4]),
+            ..TestServices::default()
+        };
+
+        assert_eq!(
+            place_on_unoccupied_map(&mut game, &mut services, None, Some(stair)),
+            Some(free_position)
+        );
+        assert_eq!(game.map.cell(occupied_position).actor, Some(actor));
+        assert_eq!(game.map.cell(occupied_position).floor_items, None);
+        assert_eq!(game.map.cell(free_position).floor_items, Some(stair));
     }
 
     #[test]

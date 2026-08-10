@@ -50,12 +50,16 @@
               rust-analyzer
               rustfmt
               unzip
-              # SDL2 is the direct Rust game's window, input, timing, and
-              # speaker-audio host.
+              # SDL2 owns the direct Rust game's window, input, timing, and
+              # speaker audio. wgpu presents through the system Vulkan loader.
               pkg-config
               SDL2
               alsa-lib
+              vulkan-loader
             ];
+
+            LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.vulkan-loader ]
+              + ":/run/opengl-driver/lib";
 
             shellHook = ''
               echo "qmajik dev shell: cargo run --release -p qmajik" >&2

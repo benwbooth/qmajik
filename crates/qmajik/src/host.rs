@@ -1,9 +1,10 @@
-//! The window, the keyboard and the speaker.
+//! The native window, GPU presentation, keyboard, and speaker.
 //!
 //! This layer deliberately knows nothing about DOS, segments, or game rules.
-//! It is handed completed RGB frames and square-wave sample runs, and it hands
-//! back normalized keyboard, pointer, redraw, and quit events. BIOS/BGI
-//! compatibility belongs one layer up in [`crate::backend`].
+//! It is handed completed RGBA frames and square-wave sample runs, and it
+//! hands back normalized keyboard, pointer, redraw, and quit events. wgpu owns
+//! visible composition; SDL owns the window, events, timing, and audio.
+//! BIOS/BGI compatibility belongs one layer up in [`crate::backend`].
 
 use std::collections::VecDeque;
 use std::mem::MaybeUninit;
@@ -14,8 +15,9 @@ use sdl2::audio::{AudioCallback, AudioDevice, AudioSpecDesired};
 use sdl2::event::{Event, WindowEvent};
 use sdl2::keyboard::{Keycode, Mod};
 use sdl2::mouse::{MouseButton, MouseWheelDirection};
-use sdl2::pixels::{Color, PixelFormatEnum};
 use sdl2::rect::Rect;
+
+use crate::gpu::{GpuBlit, WgpuPresenter};
 
 /// A key press, already translated into the scan-code/ASCII word the BIOS
 /// keyboard buffer holds.
@@ -88,7 +90,7 @@ pub enum HostEvent {
 const SPEAKER_LEVEL: f32 = 0.12;
 
 /// Text and non-map UI always use two physical pixels per recovered pixel.
-const FIXED_PRESENTATION_SCALE: f32 = 2.0;
+pub(crate) const FIXED_PRESENTATION_SCALE: f32 = 2.0;
 /// SDL reports multi-touch distance as a small normalized delta.
 const MULTI_GESTURE_ZOOM_SENSITIVITY: f32 = 8.0;
 /// Desktop environments commonly encode trackpad pinch as Ctrl+wheel.
@@ -181,10 +183,10 @@ fn scaled_viewport(
     }
 }
 
-/// Convert an SDL window coordinate through renderer and presentation-zoom
-/// space into a pixel of the source framebuffer. SDL mouse positions use
-/// logical window coordinates, while a high-DPI renderer can report a larger
-/// output surface, so both conversions are explicit.
+/// Convert an SDL window coordinate through physical presentation space into
+/// a pixel of the source framebuffer. SDL mouse positions use logical window
+/// coordinates, while a high-DPI drawable and the wgpu surface use physical
+/// output pixels, so both conversions are explicit.
 fn framebuffer_point(
     x: i32,
     y: i32,
@@ -417,11 +419,12 @@ impl AudioCallback for SpeakerCallback {
 /// state. The higher-level backend retains the indexed framebuffer and all
 /// recovered I/O conventions.
 pub struct Host {
-    /// Reused streaming texture. It is declared before `canvas` so SDL drops
-    /// it while its renderer is still alive.
-    texture: Option<sdl2::render::Texture>,
-    /// Accelerated renderer for the resizable application window.
-    canvas: sdl2::render::Canvas<sdl2::video::Window>,
+    /// GPU compositor. It is declared before `window` so its surface is
+    /// destroyed while the raw SDL window handles are still valid. The dummy
+    /// SDL test driver has no native surface and deliberately leaves it empty.
+    presenter: Option<WgpuPresenter>,
+    /// SDL owns the native window while wgpu owns all visible presentation.
+    window: sdl2::video::Window,
     /// Keeps SDL's process event subsystem alive for the lifetime of the host.
     _events: sdl2::EventPump,
     /// Keeps SDL's tick clock alive so queued pointer timestamps can be mapped
@@ -457,7 +460,6 @@ impl Host {
         window_width: u32,
         window_height: u32,
     ) -> Result<Host, String> {
-        sdl2::hint::set("SDL_RENDER_SCALE_QUALITY", "nearest");
         let sdl = sdl2::init()?;
         let video = sdl.video()?;
         let window = video
@@ -466,11 +468,11 @@ impl Host {
             .resizable()
             .build()
             .map_err(|e| e.to_string())?;
-        let mut canvas = window.into_canvas().build().map_err(|e| e.to_string())?;
-        canvas.set_draw_color(Color::RGB(0, 0, 0));
-        let texture = canvas
-            .create_texture_streaming(PixelFormatEnum::RGB24, width, height)
-            .map_err(|e| e.to_string())?;
+        let presenter = if video.current_video_driver() == "dummy" {
+            None
+        } else {
+            Some(WgpuPresenter::new(&window)?)
+        };
         let events = sdl.event_pump()?;
         let timer = sdl.timer()?;
 
@@ -526,8 +528,8 @@ impl Host {
             .as_ref()
             .map_or(48_000, |device| device.spec().freq as u32);
         Ok(Host {
-            texture: Some(texture),
-            canvas,
+            presenter,
+            window,
             _events: events,
             timer,
             speaker,
@@ -543,9 +545,6 @@ impl Host {
     /// Change the size of the picture being shown. The window itself keeps
     /// its shape; only the source dimensions change.
     pub fn resize_framebuffer(&mut self, width: u32, height: u32) {
-        if self.width != width || self.height != height {
-            self.texture = None;
-        }
         self.width = width;
         self.height = height;
     }
@@ -572,45 +571,32 @@ impl Host {
         )
     }
 
-    /// Present one frame. `rgb` is `width * height * 3` bytes.
-    pub fn present(&mut self, rgb: &[u8]) -> Result<(), String> {
-        if self.texture.is_none() {
-            self.texture = Some(
-                self.canvas
-                    .create_texture_streaming(PixelFormatEnum::RGB24, self.width, self.height)
-                    .map_err(|e| e.to_string())?,
-            );
-        }
-        let texture = self
-            .texture
-            .as_mut()
-            .expect("streaming texture was created above");
-        texture
-            .update(None, rgb, self.width as usize * 3)
-            .map_err(|e| e.to_string())?;
-        let (output_width, output_height) = self.canvas.output_size()?;
+    /// Present one frame. `rgba` is `width * height * 4` bytes.
+    pub fn present(&mut self, rgba: &[u8]) -> Result<(), String> {
+        let (output_width, output_height) = self.window.drawable_size();
         if output_width == 0 || output_height == 0 {
             return Ok(());
         }
-        self.canvas.clear();
+        let mut blits = Vec::with_capacity(4);
         if let Some(layout) = self.map_presentation {
             // Lay down the fixed-scale recovered frame first. The transformed
             // map, status, and message copies below cover its dynamic regions;
             // the untouched top and left margins retain the original layered
             // border instead of becoming featureless letterbox black.
-            self.canvas.copy(
-                texture,
-                None,
-                Rect::new(
+            blits.push(GpuBlit {
+                source: Rect::new(0, 0, self.width, self.height),
+                destination: Rect::new(
                     0,
                     0,
                     self.width * FIXED_PRESENTATION_SCALE as u32,
                     self.height * FIXED_PRESENTATION_SCALE as u32,
                 ),
-            )?;
+            });
             let map_destination = Self::fixed_destination(layout.map_destination);
-            self.canvas
-                .copy(texture, layout.map_source, map_destination)?;
+            blits.push(GpuBlit {
+                source: layout.map_source,
+                destination: map_destination,
+            });
 
             let status_height = u32::try_from(layout.message_source_y.max(0))
                 .unwrap_or(0)
@@ -628,8 +614,10 @@ impl Host {
                     layout.status_width * FIXED_PRESENTATION_SCALE as u32,
                     status_height * FIXED_PRESENTATION_SCALE as u32,
                 );
-                self.canvas
-                    .copy(texture, status_source, status_destination)?;
+                blits.push(GpuBlit {
+                    source: status_source,
+                    destination: status_destination,
+                });
             }
 
             let message_source_y = u32::try_from(layout.message_source_y.max(0)).unwrap_or(0);
@@ -645,8 +633,10 @@ impl Host {
                     self.width * FIXED_PRESENTATION_SCALE as u32,
                     message_height * FIXED_PRESENTATION_SCALE as u32,
                 );
-                self.canvas
-                    .copy(texture, message_source, message_destination)?;
+                blits.push(GpuBlit {
+                    source: message_source,
+                    destination: message_destination,
+                });
             }
         } else {
             let viewport = scaled_viewport(
@@ -657,10 +647,20 @@ impl Host {
                 FIXED_PRESENTATION_SCALE,
             );
             let destination = Rect::new(viewport.x, viewport.y, viewport.width, viewport.height);
-            self.canvas.copy(texture, None, destination)?;
+            blits.push(GpuBlit {
+                source: Rect::new(0, 0, self.width, self.height),
+                destination,
+            });
         }
-        self.canvas.present();
-        Ok(())
+        match self.presenter.as_mut() {
+            Some(presenter) => presenter.present(
+                rgba,
+                (self.width, self.height),
+                (output_width, output_height),
+                &blits,
+            ),
+            None => Ok(()),
+        }
     }
 
     /// Set the speaker's tone. A frequency of zero silences it.
@@ -701,8 +701,8 @@ impl Host {
     }
 
     fn pointer_position(&self, x: i32, y: i32) -> Option<FramePoint> {
-        let window_size = self.canvas.window().size();
-        let output_size = self.canvas.output_size().ok()?;
+        let window_size = self.window.size();
+        let output_size = self.window.drawable_size();
         if let Some(layout) = self.map_presentation {
             return presented_framebuffer_point(
                 x,
@@ -726,10 +726,7 @@ impl Host {
     /// Logical framebuffer that fills the current drawable output at the
     /// selected zoom. Gameplay quantizes the map portion to complete cells.
     pub fn desired_frame_size(&self) -> (u32, u32) {
-        let output = self
-            .canvas
-            .output_size()
-            .unwrap_or_else(|_| self.canvas.window().size());
+        let output = self.window.drawable_size();
         logical_frame_size(output.0, output.1, FIXED_PRESENTATION_SCALE)
     }
 
@@ -737,7 +734,7 @@ impl Host {
         let event = match event {
             PolledHostEvent::Sdl2(event) => event,
             PolledHostEvent::Sdl3PinchUpdate { scale, window_id } => {
-                let belongs_to_window = window_id == 0 || window_id == self.canvas.window().id();
+                let belongs_to_window = window_id == 0 || window_id == self.window.id();
                 if belongs_to_window && scale.is_finite() && scale > 0.0 {
                     self.pending.push_back(HostEvent::Zoom { factor: scale });
                 }

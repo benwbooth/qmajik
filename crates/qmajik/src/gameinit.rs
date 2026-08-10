@@ -558,6 +558,15 @@ fn initialize_level_at_fixture(
             find_fixture_position(game, arrival.kind, arrival.ordinal)
                 .or_else(|| find_fixture_position(game, arrival.kind, 0))
         })
+        // On the first floor the upstairs fixture is the dungeon entrance,
+        // not an ordinary return stair. Starting on that fixture makes the
+        // boundary message truthful and gives the campaign one unambiguous
+        // surface endpoint.
+        .or_else(|| {
+            (arrival.is_none() && game.dungeon_level == STARTING_DUNGEON_LEVEL)
+                .then(|| find_fixture_position(game, TerrainFixtureKind::Upstairs, 0))
+                .flatten()
+        })
         .unwrap_or_default();
     services.replant_party(game, entry);
     services.draw_dungeon_level_heading(game);
@@ -2501,8 +2510,11 @@ mod tests {
             }
         }
         fn prepare_party_for_level_transition(&mut self, _game: &mut GameState, _hero: Id<Actor>) {}
-        fn replant_party(&mut self, _game: &mut GameState, offset: Position) {
+        fn replant_party(&mut self, game: &mut GameState, offset: Position) {
             self.replanted_at = Some(offset);
+            if let Some(hero) = game.hero {
+                game.actors.get_mut(hero).position = offset;
+            }
         }
         fn refresh_actor_view_edges(&mut self, _game: &mut GameState, _actor: Id<Actor>) {}
         fn draw_hit_points(&mut self, _game: &GameState, _actor: Id<Actor>) {}
@@ -2619,9 +2631,39 @@ mod tests {
 
     #[test]
     fn native_campaign_starts_at_the_dungeon_entrance() {
-        let game = initialized_game_state();
+        let mut game = initialized_game_state();
+        game.map = MapGrid::new(MAP_ROWS, MAP_COLUMNS);
+        let hero = game.actors.insert(Actor::default());
+        game.hero = Some(hero);
+        let entrance = Position::new(12, 7);
+        let mut services = Services {
+            generated_fixtures: vec![(TerrainFixtureKind::Upstairs, entrance)],
+            ..Services::default()
+        };
+        let mut state = GameInitState::default();
+
+        initialize_level(&mut state, &mut game, &mut services);
+
         assert_eq!(game.dungeon_level, STARTING_DUNGEON_LEVEL);
         assert_eq!(game.campaign_status, CampaignStatus::Exploring);
+        assert_eq!(services.replanted_at, Some(entrance));
+        assert_eq!(game.actors.get(hero).position, entrance);
+        assert!(find_fixture_position_at(&game, entrance, TerrainFixtureKind::Upstairs).is_some());
+        assert!(services
+            .messages
+            .iter()
+            .any(|message| message == "your quest begins at the dungeon entrance"));
+        assert!(!travel_by_stairs(
+            &mut state,
+            &mut game,
+            &mut services,
+            hero,
+            StairTravel::Up,
+        ));
+        assert_eq!(
+            services.messages.last().map(String::as_str),
+            Some("the dungeon entrance is already above you")
+        );
     }
 
     #[test]

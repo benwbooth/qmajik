@@ -14,7 +14,7 @@ The repository intentionally preserves three related but different products:
 |---|---|---|---|
 | 16-bit DOS | `recomp/source/*.c` | Turbo C library, BIOS, BGI, DOS files, PC speaker | `MAJIK.EXE` must remain byte-for-byte identical to the shipped game. |
 | Modern C | the same `recomp/source/*.c` | `recomp/modern/`, SDL3, native filesystem and clock | Preserve the DOS decisions while replacing segmented storage and I/O. |
-| Native Rust | `crates/qmajik/src/*.rs` | typed services plus SDL2 host | Module-for-module semantic translation plus explicit full-campaign rules in `campaign.rs`. |
+| Native Rust | `crates/qmajik/src/*.rs` | typed services plus wgpu/SDL2 host | Module-for-module semantic translation plus explicit full-campaign rules in `campaign.rs`. |
 
 The C files are real translation units. Their boundaries and link order affect
 the 16-bit object layout, relocation records, code generation, and final
@@ -50,7 +50,8 @@ The most useful shared files are:
 | `platform.rs` | Narrow host-independent input, message, randomness, and sound contracts. |
 | `catalogs.rs` | Readable item, actor, action, string, and grant definitions recovered from the DOS data. |
 | `backend.rs` | Indexed framebuffer, drawing primitives, resource decoding, and queued keyboard/pointer host events. |
-| `host.rs` | SDL2 window/audio ownership, fixed-2x UI and map-only crop composition, wheel/pinch input, and exact reverse mapping from window coordinates to transformed source-framebuffer mouse pixels. |
+| `host.rs` | SDL2 window/input/audio ownership, wgpu presentation requests, wheel/pinch input, and exact reverse mapping from window coordinates to transformed source-framebuffer mouse pixels. |
+| `gpu.rs` | Small wgpu swapchain compositor that uploads a completed RGBA frame and copies the map, status, and message rectangles with nearest-neighbour sampling. |
 | `source_units.rs` | Authoritative mapping of the nineteen C units to Rust modules. |
 | `embedded_resources.rs` | Six immutable DOS graphics, terrain, logo, and rumor resources compiled into the native executable. |
 | `rumors.rs` | All 135 tavern rumors decoded from `RUMORS.H` into readable static Rust data. |
@@ -240,8 +241,17 @@ and message pixels always use a fixed 2x presentation scale. Window growth
 adds map area; trackpad pinch continuously magnifies only the dungeon between
 1x and 4x. Wheel deltas move a fractional source-pixel camera immediately, and
 one extra row and column of cells provide overdraw so a semantic redraw is
-needed only after crossing a cell boundary. SDL reuses one streaming texture
-and nearest-neighbour sampling keeps every indexed pixel crisp.
+needed only after crossing a cell boundary. The backend expands each completed
+indexed frame to RGBA, then wgpu uploads it once and draws the map, status, and
+message regions together in one swapchain render pass. Nearest-neighbour
+sampling keeps every indexed pixel crisp, while the atomic GPU composition
+prevents a partially reflowed frame from appearing during zoom or resize.
+
+This compositor is intentionally a presentation boundary rather than a game
+renderer: recovered 2D drawing remains authoritative on the CPU. A future 3D
+perspective renderer can consume semantic map/actor/item state and replace the
+map blit without moving input, audio, timing, menus, or dungeon rules into the
+graphics backend.
 
 The main loop waits in four-millisecond host slices while idle. Cursor blinking
 advances from monotonic elapsed time without sleeping inside the input loop,

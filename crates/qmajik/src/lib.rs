@@ -1,4 +1,5 @@
-//! Native Rust translation and SDL runtime for Quik Majik Adventure.
+//! Native Rust translation with wgpu video and SDL input/audio for Quik Majik
+//! Adventure.
 //!
 //! The crate has three deliberately separate layers:
 //!
@@ -7,7 +8,8 @@
 //! - [`model`] and [`catalogs`] give recovered records and static game data
 //!   semantic Rust types; and
 //! - [`runtime`] composes those units over the SDL implementation in
-//!   [`backend`].
+//!   [`backend`]. The host uploads completed frames through wgpu while SDL
+//!   retains window creation, events, timing, and speaker audio.
 //!
 //! [`source_units`] records the file-for-file C-to-Rust mapping used by the
 //! completeness checks. The original DOS sources remain a separate,
@@ -28,6 +30,7 @@ pub mod effacts;
 mod embedded_resources;
 pub mod fightall;
 pub mod gameinit;
+mod gpu;
 mod host;
 pub mod itemall;
 pub mod itemcmd;

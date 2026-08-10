@@ -47,7 +47,7 @@ use crate::worldsys::{self, WorldGameServices};
 
 use crate::backend::{spin_delay_milliseconds, NativeBackend, NativeViewInput, PointerButton};
 use crate::catalog_symbols::{EffectKindId, EffectTagId};
-use crate::host::MapPresentation;
+use crate::host::{MapPresentation, FIXED_PRESENTATION_SCALE};
 use dispatch::DefinitionHandler;
 use sdl2::rect::Rect;
 
@@ -81,6 +81,7 @@ const MINIMUM_NATIVE_VIEW_ROWS: u8 = 8;
 const MINIMUM_NATIVE_VIEW_COLUMNS: u8 = 4;
 /// Map zoom is independent of the fixed 2x text and panel presentation.
 const MINIMUM_NATIVE_MAP_ZOOM: f32 = 1.0;
+const INITIAL_NATIVE_MAP_ZOOM: f32 = 2.0;
 const MAXIMUM_NATIVE_MAP_ZOOM: f32 = 4.0;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -121,9 +122,16 @@ fn native_gameplay_geometry(
     let destination_map_height = desired_height
         .saturating_sub(NATIVE_MESSAGE_PANEL_HEIGHT + cell_height)
         .max(u32::from(MINIMUM_NATIVE_VIEW_COLUMNS) * cell_height);
-    let source_map_width = ((destination_map_width as f32 / map_zoom).ceil() as u32)
+    // `destination_map_*` is measured in the fixed UI's logical coordinates,
+    // while map zoom is the absolute number of physical output pixels per map
+    // source pixel. Include the UI presentation scale here so 1x genuinely
+    // means one output pixel per recovered map pixel rather than the old 2x
+    // floor inherited from the text compositor.
+    let source_map_width = ((destination_map_width as f32 * FIXED_PRESENTATION_SCALE / map_zoom)
+        .ceil() as u32)
         .clamp(cell_width, gameinit::MAP_ROWS as u32 * cell_width);
-    let source_map_height = ((destination_map_height as f32 / map_zoom).ceil() as u32)
+    let source_map_height = ((destination_map_height as f32 * FIXED_PRESENTATION_SCALE / map_zoom)
+        .ceil() as u32)
         .clamp(cell_height, gameinit::MAP_COLUMNS as u32 * cell_height);
     let view_rows = source_map_width
         .div_ceil(cell_width)
@@ -475,7 +483,7 @@ impl Default for PointerUiState {
             tooltip: None,
             camera_x: 0.0,
             camera_y: 0.0,
-            map_zoom: MINIMUM_NATIVE_MAP_ZOOM,
+            map_zoom: INITIAL_NATIVE_MAP_ZOOM,
             camera_geometry: None,
             player_cursor_visible: true,
             player_cursor_toggle_at: None,
@@ -4796,7 +4804,7 @@ mod tests {
 
     #[test]
     fn native_camera_reveals_complete_cells_as_the_window_grows() {
-        let initial = native_gameplay_geometry(640, 481, 20, 20, 1.0);
+        let initial = native_gameplay_geometry(640, 481, 20, 20, INITIAL_NATIVE_MAP_ZOOM);
         assert_eq!((initial.logical_width, initial.logical_height), (640, 481));
         assert_eq!((initial.frame_width, initial.frame_height), (660, 520));
         assert_eq!((initial.view_rows, initial.view_columns), (25, 18));
@@ -4805,7 +4813,7 @@ mod tests {
             (480, 321)
         );
 
-        let larger = native_gameplay_geometry(800, 500, 20, 20, 1.0);
+        let larger = native_gameplay_geometry(800, 500, 20, 20, INITIAL_NATIVE_MAP_ZOOM);
         assert_eq!((larger.frame_width, larger.frame_height), (820, 520));
         assert_eq!((larger.view_rows, larger.view_columns), (33, 18));
         assert_eq!(
@@ -4816,11 +4824,11 @@ mod tests {
 
     #[test]
     fn native_camera_keeps_panels_and_clamps_to_the_complete_map() {
-        let minimum = native_gameplay_geometry(200, 100, 20, 20, 1.0);
+        let minimum = native_gameplay_geometry(200, 100, 20, 20, INITIAL_NATIVE_MAP_ZOOM);
         assert_eq!((minimum.frame_width, minimum.frame_height), (340, 260));
         assert_eq!((minimum.view_rows, minimum.view_columns), (9, 5));
 
-        let complete = native_gameplay_geometry(4_000, 3_000, 20, 20, 1.0);
+        let complete = native_gameplay_geometry(4_000, 3_000, 20, 20, INITIAL_NATIVE_MAP_ZOOM);
         assert_eq!(
             (complete.frame_width, complete.frame_height),
             (4_000, 3_000)
@@ -4848,6 +4856,7 @@ mod tests {
             (one_x.destination_map_width, one_x.destination_map_height)
         );
         assert_eq!(two_x.source_map_width, one_x.source_map_width / 2);
+        assert_eq!(PointerUiState::default().map_zoom, 2.0);
         assert_eq!(adjusted_map_zoom(1.0, 0.01), MINIMUM_NATIVE_MAP_ZOOM);
         assert_eq!(adjusted_map_zoom(2.0, 1.125), 2.25);
         assert_eq!(adjusted_map_zoom(4.0, 2.0), MAXIMUM_NATIVE_MAP_ZOOM);

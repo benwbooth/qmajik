@@ -1,11 +1,12 @@
-//! Native SDL implementation of the recovered display/platform boundary.
+//! Native implementation of the recovered display/platform boundary.
 //!
 //! Gameplay still talks in BIOS key words, BGI image buffers, EGA palette
 //! indexes, PC-speaker tones, and the recovered pseudo-random sequence. This
-//! module implements those contracts semantically; the private `host` module is the
-//! smaller layer that owns actual SDL objects. Keeping the indexed frame until
-//! presentation preserves the DOS drawing rules while allowing the native map
-//! camera to resize and zoom without changing indexed drawing semantics.
+//! module implements those contracts semantically; the private `host` module
+//! owns the SDL window/input/audio objects and wgpu presenter. Keeping the
+//! indexed frame until presentation preserves the DOS drawing rules while
+//! allowing the native map camera to resize and zoom without changing indexed
+//! drawing semantics.
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -333,10 +334,11 @@ impl IndexedFrame {
         }
     }
 
-    fn write_rgb(&self, rgb: &mut Vec<u8>) {
-        rgb.resize(self.pixels.len() * 3, 0);
-        for (colour, destination) in self.pixels.iter().zip(rgb.chunks_exact_mut(3)) {
-            destination.copy_from_slice(&EGA_PALETTE[usize::from(*colour & 15)]);
+    fn write_rgba(&self, rgba: &mut Vec<u8>) {
+        rgba.resize(self.pixels.len() * 4, u8::MAX);
+        for (colour, destination) in self.pixels.iter().zip(rgba.chunks_exact_mut(4)) {
+            destination[..3].copy_from_slice(&EGA_PALETTE[usize::from(*colour & 15)]);
+            destination[3] = u8::MAX;
         }
     }
 
@@ -357,16 +359,16 @@ impl IndexedFrame {
 /// Native implementation of the display, input, random, timing, and sound
 /// services expected by the translated game.
 ///
-/// The game still draws into a 16-colour indexed framebuffer. SDL only
-/// presents an RGB expansion of that buffer, so host scaling cannot blur or
-/// reinterpret the recovered pixel operations.
+/// The game still draws into a 16-colour indexed framebuffer. Presentation
+/// expands that buffer to RGBA and gives it to a nearest-neighbour wgpu pass,
+/// so host scaling cannot reinterpret the recovered pixel operations.
 pub struct NativeBackend {
-    /// SDL window, renderer, event pump, and queued-audio owner.
+    /// SDL window/input/audio and wgpu presentation owner.
     host: Host,
     /// Authoritative indexed game framebuffer.
     frame: IndexedFrame,
-    /// Reused palette-expanded upload buffer for allocation-free refreshes.
-    rgb_frame: Vec<u8>,
+    /// Reused palette-expanded GPU upload buffer for allocation-free refreshes.
+    rgba_frame: Vec<u8>,
     /// Optional directory consulted before embedded resources.
     resource_override: Option<PathBuf>,
     /// Scripted and host key presses waiting for the game loop.
@@ -386,7 +388,7 @@ pub struct NativeBackend {
     vertical_pan: f32,
     /// Pinch updates coalesced without quantizing their multiplicative scale.
     zoom_factor: f32,
-    /// Native hover text composited only while presenting an SDL frame.
+    /// Native hover text composited only while preparing a host frame.
     pointer_tooltip: Option<PointerTooltipOverlay>,
     /// Latch set by the SDL close event or an explicit quit command.
     quit_requested: bool,
@@ -440,7 +442,7 @@ impl NativeBackend {
         Ok(Self {
             host,
             frame: IndexedFrame::new(DEFAULT_WIDTH, DEFAULT_HEIGHT),
-            rgb_frame: Vec::with_capacity(DEFAULT_WIDTH * DEFAULT_HEIGHT * 3),
+            rgba_frame: Vec::with_capacity(DEFAULT_WIDTH * DEFAULT_HEIGHT * 4),
             resource_override,
             keys,
             pointer_position: None,
@@ -482,13 +484,13 @@ impl NativeBackend {
             if let Some(tooltip) = &self.pointer_tooltip {
                 let mut composited = self.frame.clone();
                 tooltip.draw(&mut composited, self.text_scale);
-                composited.write_rgb(&mut self.rgb_frame);
+                composited.write_rgba(&mut self.rgba_frame);
             } else {
-                self.frame.write_rgb(&mut self.rgb_frame);
+                self.frame.write_rgba(&mut self.rgba_frame);
             }
             self.host
-                .present(&self.rgb_frame)
-                .expect("SDL must present the native game framebuffer");
+                .present(&self.rgba_frame)
+                .expect("the native host must present the game framebuffer");
             self.dirty = false;
         }
     }
@@ -779,7 +781,11 @@ impl NativeBackend {
                 }
             }
         }
-        if redraw_requested {
+        // A resize event asks the runtime to choose a new cell-complete map
+        // geometry. Do not expose the preceding framebuffer at the new output
+        // size for one swapchain image: the runtime redraw immediately after
+        // observing `view_changed` is the first coherent frame for that size.
+        if redraw_requested && !self.view_changed {
             self.dirty = true;
             self.present();
         }

@@ -13,7 +13,8 @@ use crate::campaign::{depth_contains_sapphire, unlocked_sapphire_count};
 use crate::catalog_symbols::{EffectKindId, EffectTagId};
 use crate::cellrm::{
     add_node_chain_to_cell, mark_square as mark_map_square, matching_cell_near_step, place_on_map,
-    remove_creature_at, remove_map_cell_link, reset_square, set_square_kind,
+    place_on_unoccupied_map, remove_creature_at, remove_map_cell_link, reset_square,
+    set_square_kind,
 };
 use crate::model::{
     Direction, EffectFlags, EffectRecord, GameInt, GameState, GameWord, GemVariant, ItemClass,
@@ -1612,7 +1613,7 @@ pub fn spawn_level_supplies(
                 property_group: None,
             },
         );
-        place_on_map(game, services, None, item);
+        place_on_unoccupied_map(game, services, None, item);
     }
 }
 
