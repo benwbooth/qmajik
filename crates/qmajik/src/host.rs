@@ -2,8 +2,8 @@
 //!
 //! This layer deliberately knows nothing about DOS, segments, or game rules.
 //! It is handed completed RGB frames and square-wave sample runs, and it hands
-//! back normalized keyboard, redraw, and quit events. BIOS/BGI compatibility
-//! belongs one layer up in [`crate::backend`].
+//! back normalized keyboard, pointer, redraw, and quit events. BIOS/BGI
+//! compatibility belongs one layer up in [`crate::backend`].
 
 use std::collections::VecDeque;
 use std::mem::MaybeUninit;
@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use sdl2::audio::{AudioCallback, AudioDevice, AudioSpecDesired};
 use sdl2::event::{Event, WindowEvent};
 use sdl2::keyboard::{Keycode, Mod};
+use sdl2::mouse::MouseButton;
 use sdl2::pixels::{Color, PixelFormatEnum};
 use sdl2::rect::Rect;
 
@@ -20,10 +21,37 @@ use sdl2::rect::Rect;
 /// keyboard buffer holds.
 pub type BiosKey = u16;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// One point in the unscaled indexed framebuffer.
+pub struct FramePoint {
+    /// Horizontal source pixel measured from the framebuffer's left edge.
+    pub x: u32,
+    /// Vertical source pixel measured from the framebuffer's top edge.
+    pub y: u32,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Mouse buttons exposed to the native game UI.
+pub enum HostMouseButton {
+    /// Primary button, used for click-to-walk and menu selection.
+    Left,
+    /// Secondary button, used to open the map context menu.
+    Right,
+}
+
 /// What the host wants the machine to do next.
 pub enum HostEvent {
     /// A key translated to the BIOS scan-code/ASCII word expected by gameplay.
     Key(BiosKey),
+    /// The pointer moved, with `None` representing a letterbox or window exit.
+    PointerMoved(Option<FramePoint>),
+    /// A supported mouse button was pressed at an optional source coordinate.
+    PointerPressed {
+        /// Which semantic mouse button was pressed.
+        button: HostMouseButton,
+        /// Source coordinate, or `None` when the click fell in a black border.
+        position: Option<FramePoint>,
+    },
     /// The existing framebuffer must be presented again after a window event.
     Redraw,
     /// The operating system or player requested that the process close.
@@ -67,6 +95,51 @@ fn integer_viewport(
         width,
         height,
     }
+}
+
+/// Convert an SDL window coordinate through renderer and integer-scaling
+/// space into a pixel of the source framebuffer. SDL mouse positions use
+/// logical window coordinates, while a high-DPI renderer can report a larger
+/// output surface, so both conversions are explicit.
+fn framebuffer_point(
+    x: i32,
+    y: i32,
+    window_size: (u32, u32),
+    output_size: (u32, u32),
+    source_size: (u32, u32),
+) -> Option<FramePoint> {
+    let (window_width, window_height) = window_size;
+    let (output_width, output_height) = output_size;
+    let (source_width, source_height) = source_size;
+    if x < 0
+        || y < 0
+        || window_width == 0
+        || window_height == 0
+        || output_width == 0
+        || output_height == 0
+        || source_width == 0
+        || source_height == 0
+    {
+        return None;
+    }
+
+    let output_x = i64::from(x) * i64::from(output_width) / i64::from(window_width);
+    let output_y = i64::from(y) * i64::from(output_height) / i64::from(window_height);
+    let viewport = integer_viewport(source_width, source_height, output_width, output_height);
+    let local_x = output_x - i64::from(viewport.x);
+    let local_y = output_y - i64::from(viewport.y);
+    if local_x < 0
+        || local_y < 0
+        || local_x >= i64::from(viewport.width)
+        || local_y >= i64::from(viewport.height)
+    {
+        return None;
+    }
+
+    Some(FramePoint {
+        x: (local_x * i64::from(source_width) / i64::from(viewport.width)) as u32,
+        y: (local_y * i64::from(source_height) / i64::from(viewport.height)) as u32,
+    })
 }
 
 /// The PC speaker: one square wave, on or off.
@@ -333,13 +406,42 @@ impl Host {
         self.speaker.lock().unwrap().queued.len()
     }
 
+    fn pointer_position(&self, x: i32, y: i32) -> Option<FramePoint> {
+        let window_size = self.canvas.window().size();
+        let output_size = self.canvas.output_size().ok()?;
+        framebuffer_point(x, y, window_size, output_size, (self.width, self.height))
+    }
+
     fn retain_game_event(&mut self, event: Event) {
-        if let Some(event) = translate_event(event) {
+        let translated = match event {
+            Event::MouseMotion { x, y, .. } => {
+                Some(HostEvent::PointerMoved(self.pointer_position(x, y)))
+            }
+            Event::MouseButtonDown {
+                mouse_btn, x, y, ..
+            } => {
+                let button = match mouse_btn {
+                    MouseButton::Left => HostMouseButton::Left,
+                    MouseButton::Right => HostMouseButton::Right,
+                    _ => return,
+                };
+                Some(HostEvent::PointerPressed {
+                    button,
+                    position: self.pointer_position(x, y),
+                })
+            }
+            Event::Window {
+                win_event: WindowEvent::Leave,
+                ..
+            } => Some(HostEvent::PointerMoved(None)),
+            event => translate_event(event),
+        };
+        if let Some(event) = translated {
             self.pending.push_back(event);
         }
     }
 
-    /// Drain input, translating it into BIOS keystrokes.
+    /// Drain keyboard, pointer, window, and quit input.
     pub fn poll(&mut self) -> Vec<HostEvent> {
         // Poll the C event union first and only ask rust-sdl2 to decode event
         // kinds used by the game.  Newer SDL2 releases can emit events (for
@@ -397,9 +499,11 @@ fn is_game_event(event_type: u32) -> bool {
     event_type == sdl2::sys::SDL_EventType::SDL_QUIT as u32
         || event_type == sdl2::sys::SDL_EventType::SDL_WINDOWEVENT as u32
         || event_type == sdl2::sys::SDL_EventType::SDL_KEYDOWN as u32
+        || event_type == sdl2::sys::SDL_EventType::SDL_MOUSEMOTION as u32
+        || event_type == sdl2::sys::SDL_EventType::SDL_MOUSEBUTTONDOWN as u32
 }
 
-/// Return the next keyboard, window, or quit event, discarding unrelated SDL
+/// Return the next keyboard, pointer, window, or quit event, discarding unrelated SDL
 /// events without asking rust-sdl2 to decode event kinds it does not know.
 fn poll_game_event() -> Option<Event> {
     loop {
@@ -420,7 +524,7 @@ fn poll_game_event() -> Option<Event> {
     }
 }
 
-/// Wait for a keyboard, window, or quit event while safely discarding host
+/// Wait for a keyboard, pointer, window, or quit event while safely discarding host
 /// event kinds unknown to this rust-sdl2 release.
 fn wait_for_game_event(timeout: Duration) -> Option<Event> {
     let deadline = Instant::now() + timeout;
@@ -599,6 +703,26 @@ mod tests {
                 width: 640,
                 height: 480,
             }
+        );
+    }
+
+    #[test]
+    fn mouse_coordinates_reverse_integer_scaling_and_reject_letterboxes() {
+        assert_eq!(
+            framebuffer_point(40, 46, (1_280, 960), (1_280, 960), (640, 480)),
+            Some(FramePoint { x: 20, y: 23 })
+        );
+        assert_eq!(
+            framebuffer_point(0, 130, (1_280, 960), (1_280, 960), (640, 350)),
+            Some(FramePoint { x: 0, y: 0 })
+        );
+        assert_eq!(
+            framebuffer_point(639, 129, (1_280, 960), (1_280, 960), (640, 350)),
+            None
+        );
+        assert_eq!(
+            framebuffer_point(900, 400, (1_000, 800), (1_000, 800), (640, 480)),
+            None
         );
     }
 

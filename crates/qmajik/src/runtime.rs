@@ -13,11 +13,12 @@ use crate::actorsys::{self, ActorGameServices};
 use crate::cellrm::{ActorDisplayStyle, CellGameServices, RenderedGlyph};
 use crate::commands::{CommandGameServices, CommandState};
 use crate::deitysys::{DeityGameServices, DeityState};
-use crate::display::{self, DisplayBackend, DisplayState, PixelPoint};
+use crate::display::{self, DisplayBackend, DisplayState, DosColour, PixelPoint, PixelRect};
 use crate::effacts::{EffectActionGameServices, EffectActionState};
 use crate::fightall::FightGameServices;
 use crate::gameinit::{
-    self, EffectContext, GameInitServices, GameInitState, PlayerCommand, ViewportCell,
+    self, EffectContext, GameInitServices, GameInitState, PlayerCommand, PlayerPointerAction,
+    ViewportCell,
 };
 use crate::itemall::ItemGameServices;
 use crate::itemcmd::{self, ItemCommandGameServices, ItemCommandState, ObjectMenuPageEntry};
@@ -29,15 +30,71 @@ use crate::model::{
 };
 use crate::navall::{NavigationEffectTarget, NavigationGameServices};
 use crate::parley::ParleyGameServices;
-use crate::platform::{KeyCode, KeyInput, MessageSink, RandomSource, SoundEffect, SoundSink};
+use crate::platform::{
+    GameKey, KeyCode, KeyInput, MessageSink, RandomSource, SoundEffect, SoundSink,
+};
 use crate::poolmem::{allocate_pool_record, free_record_chain, PoolGameServices, PoolState};
 use crate::statall::{self, StatGameServices, StatState};
 use crate::statview::{MonsterStatusScreen, StatViewGameServices};
 use crate::typeall::ActionTarget;
 use crate::worldsys::{self, WorldGameServices};
 
-use crate::backend::NativeBackend;
+use crate::backend::{NativeBackend, PointerButton};
 use dispatch::DefinitionHandler;
+
+/// Compact context-menu geometry in unscaled framebuffer pixels.
+const POINTER_MENU_WIDTH: i16 = 144;
+const POINTER_MENU_PADDING: i16 = 4;
+const POINTER_MENU_ROW_HEIGHT: i16 = 12;
+const POINTER_MENU_BORDER_INSET: i16 = 1;
+const POINTER_MENU_TEXT_TOP_INSET: i16 = 2;
+const ADJACENT_CELL_DISTANCE: u8 = 1;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// One semantic action offered by the right-click map menu.
+enum PointerMenuAction {
+    MoveHere,
+    Examine,
+    PickUp,
+    Operate,
+    Kick,
+    Bash,
+    Jump,
+    Inventory,
+    Equipment,
+    MonsterStatus,
+    Options,
+    Help,
+    Cancel,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Label and behavior for one clickable context-menu row.
+struct PointerMenuEntry {
+    label: &'static str,
+    action: PointerMenuAction,
+}
+
+#[derive(Clone, Debug)]
+/// Open right-click menu plus the framebuffer image hidden beneath it.
+struct PointerMenu {
+    target: Position,
+    bounds: PixelRect,
+    backing: Vec<u8>,
+    entries: Vec<PointerMenuEntry>,
+    hovered_row: Option<usize>,
+}
+
+#[derive(Default)]
+/// Native-only pointer interaction state. None of it enters saved game state
+/// or the checksum-exact DOS representation.
+struct PointerUiState {
+    hovered_cell: Option<Position>,
+    walk_target: Option<Position>,
+    menu: Option<PointerMenu>,
+    pending_direction: Option<Direction>,
+    pending_map_target: Option<Position>,
+}
 
 /// The one native process state. The allocator handles embedded in the
 /// translated unit states are linked to the same canonical allocator before
@@ -58,6 +115,8 @@ pub struct NativeRuntime {
     /// Persistent condition/effect-maintenance state.
     pub stat: StatState,
     game_init: GameInitState,
+    /// Hover, click-to-walk, and right-click-menu state for SDL input.
+    pointer: PointerUiState,
 }
 
 impl NativeRuntime {
@@ -75,6 +134,7 @@ impl NativeRuntime {
             deities: DeityState::default(),
             stat: StatState::default(),
             game_init: GameInitState::default(),
+            pointer: PointerUiState::default(),
         })
     }
 
@@ -208,6 +268,371 @@ impl NativeRuntime {
         )
     }
 
+    /// Convert one framebuffer pixel into the unusual recovered map axes:
+    /// dungeon rows run horizontally and dungeon columns run vertically.
+    fn map_position_at_pixel(&self, game: &GameState, pixel: PixelPoint) -> Option<Position> {
+        if self.display.step_across <= 0 || self.display.step_down <= 0 {
+            return None;
+        }
+        let across = pixel.x.div_euclid(self.display.step_across) - 1;
+        let down = pixel.y.div_euclid(self.display.step_down) - 1;
+        if across < 0
+            || down < 0
+            || across >= i16::from(game.viewport.rows)
+            || down >= i16::from(game.viewport.columns)
+        {
+            return None;
+        }
+        let row = i16::from(game.viewport.top) + across;
+        let column = i16::from(game.viewport.left) + down;
+        if row < 0 || column < 0 || row > i16::from(u8::MAX) || column > i16::from(u8::MAX) {
+            return None;
+        }
+        let position = Position::new(row as u8, column as u8);
+        game.map.contains(position).then_some(position)
+    }
+
+    fn redraw_map_position(&mut self, game: &GameState, position: Position) {
+        if !gameinit::position_is_in_view(game, position) {
+            return;
+        }
+        let pixel = self.map_pixel(game, position);
+        self.backend
+            .blit_bgi_image(pixel, &self.display.view_wipe_image);
+        let glyph = game.map.cell(position).screen.glyph;
+        if glyph != b' ' {
+            display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
+        }
+    }
+
+    fn draw_pointer_hover(&mut self, game: &GameState, position: Position) {
+        if !gameinit::position_is_in_view(game, position) {
+            return;
+        }
+        let pixel = self.map_pixel(game, position);
+        self.backend.draw_rectangle(
+            PixelRect::new(
+                pixel.x,
+                pixel.y,
+                pixel.x + self.display.step_across - 1,
+                pixel.y + self.display.step_down - 1,
+            ),
+            DosColour::BrightCyan as u8,
+        );
+    }
+
+    fn update_pointer_hover(&mut self, game: &GameState, position: Option<Position>) {
+        if self.pointer.hovered_cell == position {
+            return;
+        }
+        if let Some(previous) = self.pointer.hovered_cell.take() {
+            self.redraw_map_position(game, previous);
+        }
+        self.pointer.hovered_cell = position;
+        if let Some(position) = position {
+            self.draw_pointer_hover(game, position);
+        }
+        self.backend.present();
+    }
+
+    fn pointer_menu_entries(actor_position: Position, target: Position) -> Vec<PointerMenuEntry> {
+        let mut entries = Vec::new();
+        if target != actor_position {
+            entries.push(PointerMenuEntry {
+                label: "Move here",
+                action: PointerMenuAction::MoveHere,
+            });
+        }
+        entries.push(PointerMenuEntry {
+            label: "Examine",
+            action: PointerMenuAction::Examine,
+        });
+
+        let row_distance = actor_position.row.abs_diff(target.row);
+        let column_distance = actor_position.column.abs_diff(target.column);
+        if row_distance == 0 && column_distance == 0 {
+            entries.push(PointerMenuEntry {
+                label: "Pick up",
+                action: PointerMenuAction::PickUp,
+            });
+        } else if row_distance <= ADJACENT_CELL_DISTANCE
+            && column_distance <= ADJACENT_CELL_DISTANCE
+        {
+            entries.extend([
+                PointerMenuEntry {
+                    label: "Operate",
+                    action: PointerMenuAction::Operate,
+                },
+                PointerMenuEntry {
+                    label: "Kick",
+                    action: PointerMenuAction::Kick,
+                },
+                PointerMenuEntry {
+                    label: "Bash",
+                    action: PointerMenuAction::Bash,
+                },
+                PointerMenuEntry {
+                    label: "Jump",
+                    action: PointerMenuAction::Jump,
+                },
+            ]);
+        }
+        entries.extend([
+            PointerMenuEntry {
+                label: "Inventory",
+                action: PointerMenuAction::Inventory,
+            },
+            PointerMenuEntry {
+                label: "Equipment",
+                action: PointerMenuAction::Equipment,
+            },
+            PointerMenuEntry {
+                label: "Monster status",
+                action: PointerMenuAction::MonsterStatus,
+            },
+            PointerMenuEntry {
+                label: "Options",
+                action: PointerMenuAction::Options,
+            },
+            PointerMenuEntry {
+                label: "Help",
+                action: PointerMenuAction::Help,
+            },
+            PointerMenuEntry {
+                label: "Cancel",
+                action: PointerMenuAction::Cancel,
+            },
+        ]);
+        entries
+    }
+
+    fn pointer_menu_bounds(&self, game: &GameState, anchor: PixelPoint, rows: usize) -> PixelRect {
+        let height = POINTER_MENU_PADDING * 2 + POINTER_MENU_ROW_HEIGHT * rows as i16;
+        let map_left = self.display.step_across;
+        let map_top = self.display.step_down;
+        let map_right = (i16::from(game.viewport.rows) + 1) * self.display.step_across - 1;
+        let map_bottom = (i16::from(game.viewport.columns) + 1) * self.display.step_down - 1;
+        let left = (anchor.x + POINTER_MENU_PADDING)
+            .clamp(map_left, (map_right - POINTER_MENU_WIDTH + 1).max(map_left));
+        let top = (anchor.y + POINTER_MENU_PADDING)
+            .clamp(map_top, (map_bottom - height + 1).max(map_top));
+        PixelRect::new(left, top, left + POINTER_MENU_WIDTH - 1, top + height - 1)
+    }
+
+    fn draw_pointer_menu(&mut self, game: &GameState) {
+        let Some(menu) = self.pointer.menu.as_ref() else {
+            return;
+        };
+        let bounds = menu.bounds;
+        let entries = menu.entries.clone();
+        let hovered_row = menu.hovered_row;
+        self.backend.fill_rectangle(bounds, DosColour::Blue as u8);
+        for (row, entry) in entries.iter().enumerate() {
+            let top = bounds.top + POINTER_MENU_PADDING + row as i16 * POINTER_MENU_ROW_HEIGHT;
+            if hovered_row == Some(row) {
+                self.backend.fill_rectangle(
+                    PixelRect::new(
+                        bounds.left + POINTER_MENU_BORDER_INSET,
+                        top,
+                        bounds.right - POINTER_MENU_BORDER_INSET,
+                        top + POINTER_MENU_ROW_HEIGHT - 1,
+                    ),
+                    DosColour::BrightBlue as u8,
+                );
+            }
+            display::draw_game_text_at(
+                &self.display,
+                game,
+                &mut self.backend,
+                self.display.text_colour,
+                PixelPoint::new(
+                    bounds.left + POINTER_MENU_PADDING,
+                    top + POINTER_MENU_TEXT_TOP_INSET,
+                ),
+                entry.label,
+            );
+        }
+        self.backend
+            .draw_rectangle(bounds, DosColour::BrightCyan as u8);
+        self.backend.present();
+    }
+
+    fn pointer_menu_row(menu: &PointerMenu, point: PixelPoint) -> Option<usize> {
+        if point.x <= menu.bounds.left
+            || point.x >= menu.bounds.right
+            || point.y < menu.bounds.top + POINTER_MENU_PADDING
+            || point.y > menu.bounds.bottom - POINTER_MENU_PADDING
+        {
+            return None;
+        }
+        let row = usize::try_from(
+            (point.y - menu.bounds.top - POINTER_MENU_PADDING) / POINTER_MENU_ROW_HEIGHT,
+        )
+        .ok()?;
+        (row < menu.entries.len()).then_some(row)
+    }
+
+    fn close_pointer_menu(&mut self) {
+        let Some(menu) = self.pointer.menu.take() else {
+            return;
+        };
+        self.backend.blit_bgi_image(
+            PixelPoint::new(menu.bounds.left, menu.bounds.top),
+            &menu.backing,
+        );
+        self.backend.present();
+    }
+
+    fn open_pointer_menu(
+        &mut self,
+        game: &GameState,
+        actor: Id<Actor>,
+        target: Position,
+        anchor: PixelPoint,
+    ) {
+        self.close_pointer_menu();
+        self.update_pointer_hover(game, None);
+        self.pointer.walk_target = None;
+        let entries = Self::pointer_menu_entries(game.actors.get(actor).position, target);
+        let bounds = self.pointer_menu_bounds(game, anchor, entries.len());
+        let backing = self.backend.capture_image(bounds);
+        self.pointer.menu = Some(PointerMenu {
+            target,
+            bounds,
+            backing,
+            entries,
+            hovered_row: None,
+        });
+        self.draw_pointer_menu(game);
+    }
+
+    fn next_pointer_step(
+        &mut self,
+        game: &GameState,
+        actor: Id<Actor>,
+    ) -> Option<PlayerPointerAction> {
+        let target = self.pointer.walk_target?;
+        let position = game.actors.get(actor).position;
+        let direction = gameinit::direction_from_delta(
+            GameInt::from(target.row) - GameInt::from(position.row),
+            GameInt::from(target.column) - GameInt::from(position.column),
+        );
+        if direction.is_none() {
+            self.pointer.walk_target = None;
+        }
+        direction.map(PlayerPointerAction::Step)
+    }
+
+    fn select_pointer_menu_action(
+        &mut self,
+        game: &GameState,
+        actor: Id<Actor>,
+        action: PointerMenuAction,
+        target: Position,
+    ) -> Option<PlayerPointerAction> {
+        self.close_pointer_menu();
+        let actor_position = game.actors.get(actor).position;
+        let direction = gameinit::direction_from_delta(
+            GameInt::from(target.row) - GameInt::from(actor_position.row),
+            GameInt::from(target.column) - GameInt::from(actor_position.column),
+        );
+        match action {
+            PointerMenuAction::MoveHere => {
+                self.pointer.walk_target = Some(target);
+                self.next_pointer_step(game, actor)
+            }
+            PointerMenuAction::Examine => {
+                self.pointer.pending_map_target = Some(target);
+                Some(PlayerPointerAction::Key(b'x' as KeyCode))
+            }
+            PointerMenuAction::PickUp => Some(PlayerPointerAction::Key(b'p' as KeyCode)),
+            PointerMenuAction::Operate => {
+                self.pointer.pending_direction = direction;
+                Some(PlayerPointerAction::Key(b'o' as KeyCode))
+            }
+            PointerMenuAction::Kick => {
+                self.pointer.pending_direction = direction;
+                Some(PlayerPointerAction::Key(b'k' as KeyCode))
+            }
+            PointerMenuAction::Bash => {
+                self.pointer.pending_direction = direction;
+                Some(PlayerPointerAction::Key(b'B' as KeyCode))
+            }
+            PointerMenuAction::Jump => {
+                self.pointer.pending_direction = direction;
+                Some(PlayerPointerAction::Key(b'j' as KeyCode))
+            }
+            PointerMenuAction::Inventory => Some(PlayerPointerAction::Key(b'i' as KeyCode)),
+            PointerMenuAction::Equipment => Some(PlayerPointerAction::Key(b'e' as KeyCode)),
+            PointerMenuAction::MonsterStatus => Some(PlayerPointerAction::Key(b'S' as KeyCode)),
+            PointerMenuAction::Options => Some(PlayerPointerAction::Key(b'O' as KeyCode)),
+            PointerMenuAction::Help => Some(PlayerPointerAction::Key(GameKey::QuestionMark.code())),
+            PointerMenuAction::Cancel => None,
+        }
+    }
+
+    fn poll_pointer_action(
+        &mut self,
+        game: &mut GameState,
+        actor: Id<Actor>,
+    ) -> Option<PlayerPointerAction> {
+        let input = self.backend.poll_pointer_input();
+        if self.pointer.menu.is_some() {
+            let hovered_row = input.position.and_then(|point| {
+                Self::pointer_menu_row(self.pointer.menu.as_ref().unwrap(), point)
+            });
+            if self.pointer.menu.as_ref().unwrap().hovered_row != hovered_row {
+                self.pointer.menu.as_mut().unwrap().hovered_row = hovered_row;
+                self.draw_pointer_menu(game);
+            }
+            if let Some(click) = input.click {
+                if click.button == PointerButton::Right {
+                    self.close_pointer_menu();
+                    if let Some(point) = click.position {
+                        if let Some(target) = self.map_position_at_pixel(game, point) {
+                            self.open_pointer_menu(game, actor, target, point);
+                        }
+                    }
+                    return None;
+                }
+                let selection = click.position.and_then(|point| {
+                    let menu = self.pointer.menu.as_ref().unwrap();
+                    Self::pointer_menu_row(menu, point)
+                        .map(|row| (menu.entries[row].action, menu.target))
+                });
+                if let Some((action, target)) = selection {
+                    return self.select_pointer_menu_action(game, actor, action, target);
+                }
+                self.close_pointer_menu();
+            }
+            return None;
+        }
+
+        let hovered = input
+            .position
+            .and_then(|point| self.map_position_at_pixel(game, point));
+        self.update_pointer_hover(game, hovered);
+        if let Some(click) = input.click {
+            let target = click
+                .position
+                .and_then(|point| self.map_position_at_pixel(game, point));
+            match (click.button, click.position, target) {
+                (PointerButton::Left, _, Some(target)) => {
+                    self.pointer.walk_target = Some(target);
+                    return self.next_pointer_step(game, actor);
+                }
+                (PointerButton::Right, Some(point), Some(target)) => {
+                    self.open_pointer_menu(game, actor, target, point);
+                    return None;
+                }
+                _ => {
+                    self.pointer.walk_target = None;
+                }
+            }
+        }
+        self.next_pointer_step(game, actor)
+    }
+
     fn draw_text_page(&mut self, prompt: &str, entries: impl IntoIterator<Item = String>) {
         self.backend.clear_screen();
         display::draw_layered_viewport_border(&self.display, &mut self.backend);
@@ -279,7 +704,11 @@ impl MessageSink for NativeRuntime {
 
 impl KeyInput for NativeRuntime {
     fn read_key_code(&mut self) -> KeyCode {
-        self.backend.read_key_code()
+        self.pointer
+            .pending_direction
+            .take()
+            .map(gameinit::direction_key)
+            .unwrap_or_else(|| self.backend.read_key_code())
     }
 }
 
@@ -1491,6 +1920,9 @@ impl CellGameServices for NativeRuntime {
         self.backend
             .blit_bgi_image(pixel, &self.display.view_wipe_image);
         display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
+        if self.pointer.hovered_cell == Some(position) {
+            self.draw_pointer_hover(game, position);
+        }
     }
 
     fn draw_map_cell(&mut self, game: &GameState, position: Position, glyph: RenderedGlyph) {
@@ -1505,6 +1937,9 @@ impl CellGameServices for NativeRuntime {
                 pixel,
                 glyph.character,
             );
+        }
+        if self.pointer.hovered_cell == Some(position) {
+            self.draw_pointer_hover(game, position);
         }
     }
 }
@@ -1619,7 +2054,10 @@ impl ActorGameServices for NativeRuntime {
     }
 
     fn pick_map_target(&mut self, game: &mut GameState, actor: Id<Actor>) -> Option<Position> {
-        itemcmd::pick_map_target(game, self, actor)
+        self.pointer
+            .pending_map_target
+            .take()
+            .or_else(|| itemcmd::pick_map_target(game, self, actor))
     }
 }
 
@@ -2244,7 +2682,7 @@ impl GameInitServices for NativeRuntime {
         command: PlayerCommand,
     ) -> bool {
         let command_state = &mut state.map.stat.fight.item.command;
-        match command {
+        let result = match command {
             PlayerCommand::NameTarget => {
                 crate::commands::name_target(command_state, game, self, actor)
             }
@@ -2331,11 +2769,20 @@ impl GameInitServices for NativeRuntime {
             PlayerCommand::Parley => {
                 crate::navall::parley_with_monster(&mut command_state.pool, game, self, actor)
             }
-        }
+        };
+        // A command can reject the action before asking for its target (for
+        // example, operating while flying). Never let that abandoned mouse
+        // target leak into a later keyboard command.
+        self.pointer.pending_direction = None;
+        self.pointer.pending_map_target = None;
+        result
     }
 
     fn choose_actor_direction(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Direction> {
-        crate::commands::choose_actor_direction(game, self, actor)
+        self.pointer
+            .pending_direction
+            .take()
+            .or_else(|| crate::commands::choose_actor_direction(game, self, actor))
     }
 
     fn update_actor_directed_walk(
@@ -2375,18 +2822,49 @@ impl GameInitServices for NativeRuntime {
         self.backend.key_ready()
     }
 
+    fn poll_player_pointer(
+        &mut self,
+        game: &mut GameState,
+        actor: Id<Actor>,
+    ) -> Option<PlayerPointerAction> {
+        self.poll_pointer_action(game, actor)
+    }
+
+    fn player_pointer_ui_active(&self) -> bool {
+        self.pointer.menu.is_some()
+    }
+
+    fn cancel_player_pointer_input(&mut self) {
+        self.pointer.walk_target = None;
+        self.pointer.pending_direction = None;
+        self.pointer.pending_map_target = None;
+        self.close_pointer_menu();
+    }
+
+    fn finish_player_pointer_step(&mut self, moved: bool) {
+        if !moved {
+            self.pointer.walk_target = None;
+        }
+    }
+
     fn blink_player_cursor(&mut self, game: &GameState, actor: Id<Actor>) {
         let position = game.actors.get(actor).position;
         let pixel = self.map_pixel(game, position);
         self.backend
             .blit_bgi_image(pixel, &self.display.view_wipe_image);
+        if self.pointer.hovered_cell == Some(position) {
+            self.draw_pointer_hover(game, position);
+        }
         self.backend.present();
         self.backend.spin_delay(self.display.flash_rate);
         let glyph = game.map.cell(position).screen.glyph;
         if glyph != b' ' {
             display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
-            self.backend.present();
         }
+        if self.pointer.hovered_cell == Some(position) {
+            self.draw_pointer_hover(game, position);
+        }
+        self.backend.present();
         self.backend.spin_delay(self.display.dwell_rate);
     }
 
@@ -2402,7 +2880,7 @@ impl GameInitServices for NativeRuntime {
         &mut self,
         game: &GameState,
         screen: ViewportCell,
-        _map_position: Option<Position>,
+        map_position: Option<Position>,
         glyph: Option<u8>,
     ) {
         let pixel = PixelPoint::new(
@@ -2413,6 +2891,11 @@ impl GameInitServices for NativeRuntime {
             .blit_bgi_image(pixel, &self.display.view_wipe_image);
         if let Some(glyph) = glyph {
             display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
+        }
+        if let Some(position) = map_position {
+            if self.pointer.hovered_cell == Some(position) {
+                self.draw_pointer_hover(game, position);
+            }
         }
     }
 

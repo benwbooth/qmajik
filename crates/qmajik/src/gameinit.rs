@@ -214,6 +214,16 @@ pub enum PlayerCommand {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Native pointer input translated into the same semantic actions as a player
+/// turn. The DOS build has no dependency on this Rust-only service boundary.
+pub enum PlayerPointerAction {
+    /// Walk one step toward the active click-to-walk destination.
+    Step(Direction),
+    /// Dispatch a keyboard-equivalent command selected from the context menu.
+    Key(KeyCode),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// One cell prepared for viewport rendering.
 pub struct ViewportCell {
     /// Zero-based column inside the visible 16-column viewport.
@@ -353,6 +363,25 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
     fn update_actor_rest(&mut self, game: &mut GameState, actor: Id<Actor>);
     /// Report whether a key is waiting without blocking the scheduler.
     fn keyboard_key_ready(&mut self) -> bool;
+    /// Update native hover/menu state and return a pointer-selected action.
+    /// Non-pointer frontends inherit the no-op implementation.
+    fn poll_player_pointer(
+        &mut self,
+        _game: &mut GameState,
+        _actor: Id<Actor>,
+    ) -> Option<PlayerPointerAction> {
+        None
+    }
+    /// Report whether a modal pointer overlay currently owns the map. Cursor
+    /// blinking pauses so it cannot paint through a context menu.
+    fn player_pointer_ui_active(&self) -> bool {
+        false
+    }
+    /// Stop an active pointer walk or close its menu when keyboard input wins.
+    fn cancel_player_pointer_input(&mut self) {}
+    /// Tell click-to-walk whether its most recent step succeeded. A blocker
+    /// ends the walk instead of repeatedly spending turns against one cell.
+    fn finish_player_pointer_step(&mut self, _moved: bool) {}
     /// Toggle the player glyph during an idle input wait.
     fn blink_player_cursor(&mut self, game: &GameState, actor: Id<Actor>);
     /// Submit all pending drawing for native presentation.
@@ -1588,6 +1617,19 @@ fn movement_direction(key: KeyCode) -> Option<Direction> {
     }
 }
 
+pub(crate) fn direction_key(direction: Direction) -> KeyCode {
+    match direction {
+        Direction::NorthWest => GameKey::Home.code(),
+        Direction::North => GameKey::Up.code(),
+        Direction::NorthEast => GameKey::PageUp.code(),
+        Direction::West => GameKey::Left.code(),
+        Direction::East => GameKey::Right.code(),
+        Direction::SouthWest => GameKey::End.code(),
+        Direction::South => GameKey::Down.code(),
+        Direction::SouthEast => GameKey::PageDown.code(),
+    }
+}
+
 fn player_command(key: KeyCode) -> Option<(PlayerCommand, bool)> {
     match key as u8 {
         b'n' => Some((PlayerCommand::NameTarget, false)),
@@ -1691,12 +1733,24 @@ pub fn player_input_loop(
     services.refresh_actor_view_edges(game, actor);
 
     loop {
-        if record_is_in_view(game, actor) {
-            while !services.keyboard_key_ready() {
+        let (key, pointer_step) = loop {
+            // A real key cancels click-to-walk and dismisses a pointer menu,
+            // so the player can always interrupt an automated straight-line
+            // walk before another turn is spent.
+            if services.keyboard_key_ready() {
+                services.cancel_player_pointer_input();
+                break (read_key_code(services), false);
+            }
+            if let Some(action) = services.poll_player_pointer(game, actor) {
+                break match action {
+                    PlayerPointerAction::Step(direction) => (direction_key(direction), true),
+                    PlayerPointerAction::Key(key) => (key, false),
+                };
+            }
+            if record_is_in_view(game, actor) && !services.player_pointer_ui_active() {
                 services.blink_player_cursor(game, actor);
             }
-        }
-        let key = read_key_code(services);
+        };
         let mut turn_spent = false;
         let mut interacted = false;
 
@@ -1729,8 +1783,16 @@ pub fn player_input_loop(
                 turn_spent = true;
             }
         } else if let Some(direction) = movement_direction(key) {
-            if !prepare_direction(game, services, actor, movement_scrambled) {
-                let _ = services.object_attempt_step(game, actor, direction);
+            let moved = if prepare_direction(game, services, actor, movement_scrambled) {
+                // A scrambled step did spend the turn, but not necessarily in
+                // the clicked direction, so continuing toward the old target
+                // would be misleading.
+                false
+            } else {
+                services.object_attempt_step(game, actor, direction)
+            };
+            if pointer_step {
+                services.finish_player_pointer_step(moved);
             }
             turn_spent = true;
         } else if pan_viewport(game, key) {

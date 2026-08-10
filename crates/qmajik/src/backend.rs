@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use crate::display::{
     DisplayBackend, GraphicsAdapter, GraphicsMode, PictureBlit, PixelPoint, PixelRect,
 };
-use crate::host::{Host, HostEvent};
+use crate::host::{FramePoint, Host, HostEvent, HostMouseButton};
 use crate::platform::{KeyCode, KeyInput, MessageSink};
 
 // Recovered EGA framebuffer and the native window's initial 2x presentation.
@@ -55,6 +55,33 @@ const NOISE_SAMPLE_DENOMINATOR: u64 = 2;
 // The SDL title effects otherwise finish about ten percent too soon.
 const SPEAKER_TIME_NUMERATOR: u64 = 11;
 const SPEAKER_TIME_DENOMINATOR: u64 = 10;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Mouse buttons understood by the native gameplay UI.
+pub enum PointerButton {
+    /// Primary click-to-walk and menu-selection button.
+    Left,
+    /// Secondary context-menu button.
+    Right,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// One mouse press translated into source-framebuffer coordinates.
+pub struct PointerClick {
+    /// Semantic button identity.
+    pub button: PointerButton,
+    /// Clicked source pixel, absent for a click in the letterbox.
+    pub position: Option<PixelPoint>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Current mouse position plus the oldest unconsumed button press.
+pub struct PointerInput {
+    /// Current source pixel, absent outside the scaled game image.
+    pub position: Option<PixelPoint>,
+    /// Oldest click waiting for gameplay.
+    pub click: Option<PointerClick>,
+}
 
 fn spin_delay_milliseconds(iterations: u16) -> u32 {
     u32::from(iterations)
@@ -145,6 +172,21 @@ impl IndexedFrame {
         for y in bounds.top..=bounds.bottom {
             self.put(PixelPoint::new(bounds.left, y), colour);
             self.put(PixelPoint::new(bounds.right, y), colour);
+        }
+    }
+
+    fn fill_rectangle(&mut self, bounds: PixelRect, colour: u8) {
+        let left = usize::try_from(bounds.left.min(bounds.right)).unwrap_or(0);
+        let right = usize::try_from(bounds.left.max(bounds.right)).unwrap_or(0);
+        let top = usize::try_from(bounds.top.min(bounds.bottom)).unwrap_or(0);
+        let bottom = usize::try_from(bounds.top.max(bounds.bottom)).unwrap_or(0);
+        if left >= self.width || top >= self.height {
+            return;
+        }
+        let right = right.min(self.width - 1);
+        let bottom = bottom.min(self.height - 1);
+        for y in top..=bottom {
+            self.pixels[y * self.width + left..=y * self.width + right].fill(colour & 15);
         }
     }
 
@@ -272,6 +314,10 @@ pub struct NativeBackend {
     resource_override: Option<PathBuf>,
     /// Scripted and host key presses waiting for the game loop.
     keys: VecDeque<KeyCode>,
+    /// Latest pointer position in unscaled framebuffer pixels.
+    pointer_position: Option<PixelPoint>,
+    /// Mouse presses waiting for the native gameplay UI.
+    pointer_clicks: VecDeque<PointerClick>,
     /// Latch set by the SDL close event or an explicit quit command.
     quit_requested: bool,
     /// Whether indexed pixels changed since the last presentation.
@@ -326,6 +372,8 @@ impl NativeBackend {
             frame: IndexedFrame::new(DEFAULT_WIDTH, DEFAULT_HEIGHT),
             resource_override,
             keys,
+            pointer_position: None,
+            pointer_clicks: VecDeque::new(),
             quit_requested: false,
             dirty: true,
             pen: PixelPoint::default(),
@@ -364,6 +412,23 @@ impl NativeBackend {
     /// Seed the recovered pseudo-random sequence.
     pub fn seed_random(&mut self, seed: u32) {
         self.random_state = seed;
+    }
+
+    /// Pump SDL and return the current pointer plus one queued button press.
+    /// Motion is state rather than a queue so a burst of events cannot make
+    /// hover rendering lag behind the actual cursor.
+    pub fn poll_pointer_input(&mut self) -> PointerInput {
+        self.pump_events();
+        PointerInput {
+            position: self.pointer_position,
+            click: self.pointer_clicks.pop_front(),
+        }
+    }
+
+    /// Fill an inclusive rectangle in the indexed framebuffer.
+    pub fn fill_rectangle(&mut self, bounds: PixelRect, colour: u8) {
+        self.frame.fill_rectangle(bounds, colour);
+        self.dirty = true;
     }
 
     /// Set background colour.
@@ -450,6 +515,19 @@ impl NativeBackend {
         for event in events {
             match event {
                 HostEvent::Key(key) => self.keys.push_back(game_key_code(key)),
+                HostEvent::PointerMoved(position) => {
+                    self.pointer_position = position.and_then(pixel_point);
+                }
+                HostEvent::PointerPressed { button, position } => {
+                    self.pointer_position = position.and_then(pixel_point);
+                    self.pointer_clicks.push_back(PointerClick {
+                        button: match button {
+                            HostMouseButton::Left => PointerButton::Left,
+                            HostMouseButton::Right => PointerButton::Right,
+                        },
+                        position: position.and_then(pixel_point),
+                    });
+                }
                 HostEvent::Redraw => redraw_requested = true,
                 HostEvent::Quit => {
                     self.quit_requested = true;
@@ -482,7 +560,7 @@ impl NativeBackend {
         while milliseconds != 0 {
             let interval = milliseconds.min(HOST_EVENT_WAIT_INTERVAL.as_millis() as u32) as u16;
             self.delay_ms(interval);
-            if !self.keys.is_empty() || self.quit_requested {
+            if !self.keys.is_empty() || !self.pointer_clicks.is_empty() || self.quit_requested {
                 return;
             }
             milliseconds -= u32::from(interval);
@@ -629,6 +707,13 @@ fn game_key_code(bios_key: u16) -> KeyCode {
     } else {
         (bios_key >> 8).wrapping_add(EXTENDED_KEY_BASE)
     }
+}
+
+fn pixel_point(point: FramePoint) -> Option<PixelPoint> {
+    Some(PixelPoint::new(
+        i16::try_from(point.x).ok()?,
+        i16::try_from(point.y).ok()?,
+    ))
 }
 
 impl MessageSink for NativeBackend {

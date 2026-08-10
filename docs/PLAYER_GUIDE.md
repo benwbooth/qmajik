@@ -73,6 +73,18 @@ The message panel at the bottom explains attacks, discoveries, item use, conditi
 
 The map remembers explored cells separately from currently visible cells. Darkness, walls, closed doors, smoke, blindness, invisibility, concealment, and creature senses all affect what is drawn. Detection and mapping spells can reveal information that ordinary sight cannot.
 
+## Mouse reference
+
+The native Rust edition adds mouse controls without changing the preserved DOS game:
+
+| Gesture | What it does |
+|---|---|
+| Hover over a map cell | Outlines the exact dungeon cell under the pointer. The hit test follows the crisp integer-scaled image, so black letterbox borders are never part of the map. |
+| Left-click a map cell | Walks toward that cell one game turn at a time. A keyboard command interrupts the walk immediately, and a blocked step ends it instead of repeatedly walking into the obstacle. |
+| Right-click a map cell | Opens a clickable context menu. Every entry calls the same movement, examination, door, combat, inventory, status, options, or help routine as its keyboard equivalent. |
+| Left-click a context-menu row | Chooses that action. Examine receives the clicked map cell directly; Operate, Kick, Bash, and Jump receive the clicked adjacent direction. |
+| Click outside the menu or choose Cancel | Closes the menu without spending a turn. Right-clicking another cell moves the open menu to that cell. |
+
 ## Keyboard reference
 
 Commands are case-sensitive. Uppercase and lowercase letters can mean different things. `Esc` cancels most selectors and menus.

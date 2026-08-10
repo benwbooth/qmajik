@@ -48,7 +48,8 @@ The most useful shared files are:
 | `campaign.rs` | Deliberate Rust-edition start, quest, capacity, and progression policy kept outside recovered DOS logic. |
 | `platform.rs` | Narrow host-independent input, message, randomness, and sound contracts. |
 | `catalogs.rs` | Readable item, actor, action, string, and grant definitions recovered from the DOS data. |
-| `backend.rs` | Indexed framebuffer, drawing primitives, resource decoding, and queued host events. |
+| `backend.rs` | Indexed framebuffer, drawing primitives, resource decoding, and queued keyboard/pointer host events. |
+| `host.rs` | SDL2 window/audio ownership and exact reverse mapping from integer-scaled window coordinates to source-framebuffer mouse pixels. |
 | `source_units.rs` | Authoritative mapping of the nineteen C units to Rust modules. |
 | `embedded_resources.rs` | Six immutable DOS graphics, terrain, logo, and rumor resources compiled into the native executable. |
 | `rumors.rs` | All 135 tavern rumors decoded from `RUMORS.H` into readable static Rust data. |
