@@ -6,6 +6,7 @@
 //! byte-offset representation crosses into gameplay code.
 
 use crate::actorsys::{destroy_actor, ActorGameServices};
+use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::cellrm::{
     add_node_chain_to_cell, cell_accepts_object, detach_actor_from_cell, detach_object_chain,
     place_cell_payload, place_on_map, CellGameServices,
@@ -18,83 +19,23 @@ use crate::itemall::{detach_actor_effect, detach_item_effect_run, prepend_actor_
 use crate::itemcmd::pick_map_target;
 use crate::menuall::{object_attempt_step, unlink_and_recycle_record};
 use crate::model::{
-    Actor, ActorModes, ActorStateFlags, Direction, EffectFlags, EffectRecord, EventCallback,
-    EventRecord, GameInt, GameState, GameWord, Id, Item, ItemFlags, Position, TerrainKind,
+    action_definition_from_record_kind, Actor, ActorAttribute, ActorModes, ActorSpeciesKind,
+    ActorStateFlags, Direction, EffectFlags, EffectRecord, EventCallback, EventRecord, GameInt,
+    GameState, GameWord, Id, Item, ItemFlags, Position, TerrainKind,
 };
 use crate::navall::{direction_from_delta, direction_from_roll};
 use crate::platform::{SoundEffect, SoundSink};
 use crate::poolmem::allocate_pool_record;
+use crate::runtime::dispatch::DefinitionHandler;
 use crate::typeall::{apply_effect_at_compact_position, refresh_actor_view_edges};
 use crate::worldsys::{
     attach_item_effect, format_item_display_name, manufacture_item, ItemManufactureRequest,
     WorldGameServices,
 };
 
-const MASTER_VARIANT_MARK: GameWord = 32_768;
-const MASTER_VARIANT_INDEX_MASK: GameWord = 32_767;
 const PERCENT_ROLL_FACES: GameInt = 100;
 const COMPASS_ROLL_FACES: GameInt = 9;
 const COMPASS_CENTER: GameInt = 5;
-const RECORD_RUN_CONTINUES: GameWord = EffectFlags::CHAINED;
-
-const EFFECT_ACTOR_BLESSING: GameWord = 127;
-const EFFECT_ACTOR_CURSE: GameWord = 128;
-const EFFECT_STAT_DRAIN: GameWord = 134;
-const EFFECT_PARALYSIS_RECOVERY: GameWord = 94;
-const EFFECT_RESISTANCE_STAT: GameWord = 1_051;
-const EFFECT_SPIRIT: GameWord = 139;
-const EFFECT_WATER_BREATHING: GameWord = 93;
-const EFFECT_TIMED_HERO_MARKER: GameWord = 73;
-const EFFECT_MAP_FIELD: GameWord = 1_065;
-const EFFECT_FIELD_POSITION: GameWord = 71;
-const EFFECT_FIELD_UPKEEP: GameWord = 72;
-const EFFECT_CELL_LIGHT: GameWord = 37;
-const EFFECT_SILENCING_FIELD: GameWord = 152;
-const EFFECT_POISON: GameWord = 76;
-const EFFECT_POISON_RESISTANCE: GameWord = 50;
-const EFFECT_POISON_VARIANT_MARKER: GameWord = 28;
-const EFFECT_FEAR: GameWord = 56;
-const EFFECT_FEAR_RESISTANCE: GameWord = 42;
-const EFFECT_FLEE_ACTION: GameWord = 169;
-const EFFECT_GROUP_TELEPORT: GameWord = 138;
-const EFFECT_ITEM_USE_ACTION: GameWord = 60;
-const EFFECT_POISON_SOURCE: GameWord = MASTER_VARIANT_MARK | 29;
-const EFFECT_POISONED_ITEM: GameWord = MASTER_VARIANT_MARK | 50;
-const EFFECT_SPOILED_ITEM: GameWord = 60;
-const EFFECT_POISON_FINISHER: GameWord = 61;
-const EFFECT_POISON_ITEM_COMPANION: GameWord = 62;
-const EFFECT_BURNING: GameWord = MASTER_VARIANT_MARK | 18;
-const EFFECT_ITEM_LIGHT: GameWord = MASTER_VARIANT_MARK | 16;
-const EFFECT_ITEM_DARKNESS: GameWord = MASTER_VARIANT_MARK | 17;
-const EFFECT_WARY_DETECTION: GameWord = MASTER_VARIANT_MARK | 58;
-const EFFECT_TIMID_DETECTION: GameWord = MASTER_VARIANT_MARK | 59;
-
-const TAG_NONE: GameWord = 0;
-const TAG_ENTITY_ARRIVAL: GameWord = 1_008;
-const TAG_ARRIVAL: GameWord = 1_009;
-const TAG_PRE_ACTION_PHASE: GameWord = 1_022;
-const TAG_ITEM_USE: GameWord = 1_023;
-const TAG_ITEM_IMPACT: GameWord = 1_026;
-const TAG_TO_HIT_BONUS: GameWord = 1_032;
-const TAG_TOUCH_SECONDARY: GameWord = 1_035;
-const TAG_TOUCH_RESISTANCE: GameWord = 1_038;
-const TAG_TARGET_TO_HIT_MODIFIER: GameWord = 1_041;
-const TAG_EFFECT_PROTECTION: GameWord = 1_042;
-const TAG_FIELD_UPKEEP: GameWord = 1_043;
-const TAG_ACTION_PHASE: GameWord = 1_044;
-const TAG_INTELLIGENCE: GameWord = 1_051;
-const TAG_DEPARTURE: GameWord = 1_006;
-
-const HANDLER_NONE: GameInt = 0;
-const HANDLER_MAP_FIELD: GameInt = 17;
-const HANDLER_ITEM_USE_ACTION: GameInt = 128;
-const HANDLER_TOUCH_EXPIRY: GameInt = 142;
-const HANDLER_SENSITIVITY: GameInt = 115;
-const HANDLER_FIELD_UPKEEP: GameInt = 0;
-
-const STAT_STRENGTH: usize = 0;
-const STAT_AGILITY: usize = 1;
-const STAT_INTELLIGENCE: usize = 3;
 
 #[derive(Clone, Debug, Default)]
 /// Persistent state for stat operations.
@@ -175,11 +116,11 @@ fn schedule_actor_effect_expiry(
     actor: Id<Actor>,
     effect: Id<EffectRecord>,
     delay: GameInt,
-    callback: GameInt,
+    callback: EventCallback,
 ) {
     let event = game.event_records.insert(EventRecord {
         due_tick: game.game_clock.wrapping_add(delay),
-        callback: EventCallback::Other(callback),
+        callback,
         held_effect: Some(effect),
         held_actor: Some(actor),
         ..EventRecord::default()
@@ -192,11 +133,11 @@ fn schedule_item_effect_expiry(
     item: Id<Item>,
     effect: Id<EffectRecord>,
     delay: GameInt,
-    callback: GameInt,
+    callback: EventCallback,
 ) {
     let event = game.event_records.insert(EventRecord {
         due_tick: game.game_clock.wrapping_add(delay),
-        callback: EventCallback::Other(callback),
+        callback,
         held_effect: Some(effect),
         held_item: Some(item),
         ..EventRecord::default()
@@ -248,7 +189,10 @@ pub fn effect_resistance_succeeds(
     actor: Id<Actor>,
 ) -> bool {
     let mut resistance = 0i16;
-    for selected_tag in [TAG_EFFECT_PROTECTION, TAG_TOUCH_RESISTANCE] {
+    for selected_tag in [
+        EffectTagId::EffectProtection.id(),
+        EffectTagId::TouchResistance.id(),
+    ] {
         let mut cursor = game.actors.get(actor).effects;
         while let Some(effect) = cursor {
             let record = game.effects.get(effect);
@@ -258,8 +202,16 @@ pub fn effect_resistance_succeeds(
             cursor = record.next;
         }
     }
-    let intelligence = GameInt::from(game.actors.get(actor).stats.base_stats[STAT_INTELLIGENCE]);
-    let total = total_actor_effect(game, services, actor, EFFECT_RESISTANCE_STAT, intelligence);
+    let intelligence = GameInt::from(
+        game.actors.get(actor).stats.base_stats[ActorAttribute::Intelligence.index()],
+    );
+    let total = total_actor_effect(
+        game,
+        services,
+        actor,
+        EffectKindId::ResistanceStat.id(),
+        intelligence,
+    );
     services.random_below(PERCENT_ROLL_FACES) < total.wrapping_add(resistance)
 }
 
@@ -300,11 +252,11 @@ pub fn create_record_effect(
     attach_item_effect(
         game,
         owner,
-        EFFECT_ITEM_USE_ACTION,
+        EffectKindId::SpoiledItem.id(),
         0,
         magnitude,
-        TAG_ITEM_USE,
-        HANDLER_ITEM_USE_ACTION,
+        EffectTagId::ItemUse.id(),
+        DefinitionHandler::DrainPositionedActor.id(),
     );
     false
 }
@@ -411,12 +363,19 @@ pub fn apply_healing_or_pain(
     actor: Id<Actor>,
     effect: Id<EffectRecord>,
 ) -> bool {
-    const PAIN_KINDS: [u8; 4] = [3, 5, 6, 9];
+    const PAIN_KINDS: [ActorSpeciesKind; 4] = [
+        ActorSpeciesKind::Undead,
+        ActorSpeciesKind::Vampire,
+        ActorSpeciesKind::Wraith,
+        ActorSpeciesKind::Ghost,
+    ];
     const AMOUNT_DIVISOR: GameInt = 6;
     const DAMAGE_DIE_FACES: GameInt = 6;
     const RECOVERY_DIVISOR: GameInt = 30;
     let amount = game.effects.get(effect).magnitude;
-    if PAIN_KINDS.contains(&game.actors.get(actor).kind_index) {
+    if ActorSpeciesKind::from_index(game.actors.get(actor).kind_index)
+        .is_some_and(|kind| PAIN_KINDS.contains(&kind))
+    {
         services.write_message_line("the monster cringes in pain!");
         let damage = WorldGameServices::roll_dice_total(
             services,
@@ -548,34 +507,40 @@ fn attach_timed_three_record_status(
         EffectRecord {
             kind: status.kind,
             magnitude: status.first_magnitude,
-            tag: TAG_TO_HIT_BONUS,
-            flags: EffectFlags(RECORD_RUN_CONTINUES),
+            tag: EffectTagId::ToHitBonus.id(),
+            flags: EffectFlags(EffectFlags::CHAINED),
             ..EffectRecord::default()
         },
     );
-    schedule_actor_effect_expiry(game, actor, primary, status.delay, HANDLER_TOUCH_EXPIRY);
+    schedule_actor_effect_expiry(
+        game,
+        actor,
+        primary,
+        status.delay,
+        EventCallback::EffectHandler(DefinitionHandler::DetachAndFreeEffect.id()),
+    );
     let secondary = make_record(
         state,
         game,
         status.kind,
         0,
         status.second_magnitude,
-        TAG_TOUCH_SECONDARY,
-        HANDLER_NONE,
+        EffectTagId::TouchSecondary.id(),
+        DefinitionHandler::NoOperation.id(),
     );
     game.effects
         .get_mut(secondary)
         .flags
-        .replace(RECORD_RUN_CONTINUES);
+        .replace(EffectFlags::CHAINED);
     insert_node_after(game, primary, secondary);
     let marker = make_record(
         state,
         game,
-        EFFECT_TIMED_HERO_MARKER,
+        EffectKindId::TimedHeroMarker.id(),
         0,
         status.marker_magnitude,
-        TAG_NONE,
-        HANDLER_NONE,
+        EffectTagId::None.id(),
+        DefinitionHandler::NoOperation.id(),
     );
     insert_node_after(game, secondary, marker);
 }
@@ -596,17 +561,16 @@ pub fn apply_blessing(
     const BASE_BONUS: GameInt = 1;
     const TURNS_PER_AMOUNT: GameInt = 30;
     const BASE_TURNS: GameInt = 30;
-    const MARKER_MAGNITUDE: GameInt = 6;
     let amount = game.effects.get(source).magnitude;
     attach_timed_three_record_status(
         state,
         game,
         recipient,
         TimedThreeRecordStatus {
-            kind: EFFECT_ACTOR_BLESSING,
+            kind: EffectKindId::ActorBlessing.id(),
             first_magnitude: amount / AMOUNT_DIVISOR + BASE_BONUS,
             second_magnitude: amount,
-            marker_magnitude: MARKER_MAGNITUDE,
+            marker_magnitude: ActionId::Bless.id() as GameInt,
             delay: amount
                 .wrapping_mul(TURNS_PER_AMOUNT)
                 .wrapping_add(BASE_TURNS),
@@ -653,15 +617,17 @@ pub fn apply_random_intoxication(
             if game.hero == Some(actor) {
                 services.write_message_line("you are weaker");
             }
-            game.actors.get_mut(actor).stats.base_stats[STAT_STRENGTH] =
-                game.actors.get(actor).stats.base_stats[STAT_STRENGTH].wrapping_sub(1);
+            game.actors.get_mut(actor).stats.base_stats[ActorAttribute::Strength.index()] =
+                game.actors.get(actor).stats.base_stats[ActorAttribute::Strength.index()]
+                    .wrapping_sub(1);
         }
         if services.random_below(ROLL_FACES) < ROLL_LIMIT {
             if game.hero == Some(actor) {
                 services.write_message_line("you are less agile");
             }
-            game.actors.get_mut(actor).stats.base_stats[STAT_AGILITY] =
-                game.actors.get(actor).stats.base_stats[STAT_AGILITY].wrapping_sub(1);
+            game.actors.get_mut(actor).stats.base_stats[ActorAttribute::Dexterity.index()] =
+                game.actors.get(actor).stats.base_stats[ActorAttribute::Dexterity.index()]
+                    .wrapping_sub(1);
         }
         if game.hero == Some(actor) {
             ActorGameServices::refresh_creature_panel(services, game, actor);
@@ -685,7 +651,7 @@ pub fn restore_actor_resources(
 ) -> bool {
     if let Some(effect) = game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_STAT_DRAIN)
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::StatDrain.id())
     {
         detach_actor_record(state, game, actor, effect);
     }
@@ -700,20 +666,20 @@ pub fn restore_actor_resources(
         }
     }
     while remaining != 0
-        && game.actors.get(actor).stats.base_stats[STAT_STRENGTH]
-            < game.actors.get(actor).stats.working_stats[STAT_STRENGTH]
+        && game.actors.get(actor).stats.base_stats[ActorAttribute::Strength.index()]
+            < game.actors.get(actor).stats.working_stats[ActorAttribute::Strength.index()]
     {
-        game.actors.get_mut(actor).stats.base_stats[STAT_STRENGTH] += 1;
+        game.actors.get_mut(actor).stats.base_stats[ActorAttribute::Strength.index()] += 1;
         remaining -= 1;
         if game.hero == Some(actor) {
             services.write_message_line("you are stronger");
         }
     }
     while remaining != 0
-        && game.actors.get(actor).stats.base_stats[STAT_AGILITY]
-            < game.actors.get(actor).stats.working_stats[STAT_AGILITY]
+        && game.actors.get(actor).stats.base_stats[ActorAttribute::Dexterity.index()]
+            < game.actors.get(actor).stats.working_stats[ActorAttribute::Dexterity.index()]
     {
-        game.actors.get_mut(actor).stats.base_stats[STAT_AGILITY] += 1;
+        game.actors.get_mut(actor).stats.base_stats[ActorAttribute::Dexterity.index()] += 1;
         remaining -= 1;
         if game.hero == Some(actor) {
             services.write_message_line("you are nimbler");
@@ -740,17 +706,16 @@ pub fn apply_actor_curse(
     const BASE_PENALTY: GameInt = 1;
     const TURNS_PER_AMOUNT: GameInt = 20;
     const BASE_TURNS: GameInt = 30;
-    const MARKER_MAGNITUDE: GameInt = 7;
     let amount = game.effects.get(source).magnitude;
     attach_timed_three_record_status(
         state,
         game,
         actor,
         TimedThreeRecordStatus {
-            kind: EFFECT_ACTOR_CURSE,
+            kind: EffectKindId::ActorCurse.id(),
             first_magnitude: (amount / AMOUNT_DIVISOR + BASE_PENALTY).wrapping_neg(),
             second_magnitude: amount.wrapping_neg(),
-            marker_magnitude: MARKER_MAGNITUDE,
+            marker_magnitude: ActionId::Curse.id() as GameInt,
             delay: amount
                 .wrapping_mul(TURNS_PER_AMOUNT)
                 .wrapping_add(BASE_TURNS),
@@ -796,7 +761,10 @@ pub fn update_paralyzed_actor(
     }
     if game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_PARALYSIS_RECOVERY)
+        .find_by_kind(
+            game.actors.get(actor).effects,
+            EffectKindId::ParalysisRecovery.id(),
+        )
         .is_some()
         && services.random_below(RECOVERY_ROLL) < RECOVERY_LIMIT
     {
@@ -832,10 +800,17 @@ pub fn handle_resistance_message(
     effect_message: &str,
 ) -> bool {
     const IGNORE_THRESHOLD: GameInt = 13;
-    const ALWAYS_SHUDDERS_KIND: u8 = 3;
     const FIRST_RESISTANCE_LEVEL: u8 = 7;
-    let intelligence = GameInt::from(game.actors.get(actor).stats.base_stats[STAT_INTELLIGENCE]);
-    if total_actor_effect(game, services, actor, TAG_INTELLIGENCE, intelligence) > IGNORE_THRESHOLD
+    let intelligence = GameInt::from(
+        game.actors.get(actor).stats.base_stats[ActorAttribute::Intelligence.index()],
+    );
+    if total_actor_effect(
+        game,
+        services,
+        actor,
+        EffectTagId::Intelligence.id(),
+        intelligence,
+    ) > IGNORE_THRESHOLD
     {
         if game.hero == Some(actor) {
             services.write_message_line(effect_message);
@@ -847,7 +822,7 @@ pub fn handle_resistance_message(
         return true;
     }
     services.write_message_line(effect_message);
-    if game.actors.get(actor).kind_index == ALWAYS_SHUDDERS_KIND {
+    if game.actors.get(actor).kind_index == ActorSpeciesKind::Undead as u8 {
         let name = describe_actor(game, services, actor);
         services.write_message_line(&format!("the {name} shudders and continues on"));
         return true;
@@ -880,7 +855,8 @@ pub fn report_lingering_status(
     const MESSAGE_ROLL: GameInt = 10;
     const MESSAGE_LIMIT: GameInt = 6;
     if game.hero == Some(actor) && services.random_below(MESSAGE_ROLL) < MESSAGE_LIMIT {
-        let id = game.effects.get(effect).kind & MASTER_VARIANT_INDEX_MASK;
+        let id = action_definition_from_record_kind(game.effects.get(effect).kind)
+            .expect("lingering statuses store an action identity");
         let text = game.type_catalog.required_action(id).condition_text;
         services.write_message_line(&format!("you are still {text}"));
     }
@@ -900,17 +876,14 @@ pub fn apply_definition_spell(
     actor: Id<Actor>,
     source: Id<EffectRecord>,
 ) -> bool {
-    const COMMAND_DIE: GameWord = MASTER_VARIANT_MARK | 8;
-    const COMMAND_HALT: GameWord = MASTER_VARIANT_MARK | 9;
-    const COMMAND_GIVE_UP: GameWord = MASTER_VARIANT_MARK | 10;
-    const SPELL_HANDLER: GameInt = 139;
-    const SPELL_EXPIRY_CALLBACK: GameInt = 142;
     const DURATION_BASE: GameInt = 10;
     let kind = game.effects.get(source).kind;
     let command_message = match kind {
-        COMMAND_DIE => Some("a command is spoken: DIE!"),
-        COMMAND_GIVE_UP => Some("a command is spoken: GIVE UP!"),
-        COMMAND_HALT => Some("a command is spoken: HALT!"),
+        kind if kind == ActionId::DieCommand.record_kind() => Some("a command is spoken: DIE!"),
+        kind if kind == ActionId::QuitCommand.record_kind() => {
+            Some("a command is spoken: GIVE UP!")
+        }
+        kind if kind == ActionId::HaltCommand.record_kind() => Some("a command is spoken: HALT!"),
         _ => None,
     };
     if command_message
@@ -933,7 +906,8 @@ pub fn apply_definition_spell(
         game.actors.get_mut(actor).stored_moves =
             game.actors.get(actor).stored_moves.wrapping_add(pace);
     }
-    let definition_id = kind & MASTER_VARIANT_INDEX_MASK;
+    let definition_id = action_definition_from_record_kind(kind)
+        .expect("definition spells store an action identity");
     let definition = game.type_catalog.required_action(definition_id).clone();
     let amount = game.effects.get(source).magnitude;
     let spell = prepend_actor_effect(
@@ -943,15 +917,21 @@ pub fn apply_definition_spell(
         EffectRecord {
             kind: definition_id,
             magnitude: amount,
-            tag: TAG_ACTION_PHASE,
-            handler: SPELL_HANDLER,
+            tag: EffectTagId::ActionPhase.id(),
+            handler: DefinitionHandler::ReportLingeringStatus.id(),
             ..EffectRecord::default()
         },
     );
     let delay = amount
         .wrapping_mul(definition.expiry.duration_scale())
         .wrapping_add(DURATION_BASE);
-    schedule_actor_effect_expiry(game, actor, spell, delay, SPELL_EXPIRY_CALLBACK);
+    schedule_actor_effect_expiry(
+        game,
+        actor,
+        spell,
+        delay,
+        EventCallback::EffectHandler(DefinitionHandler::DetachAndFreeEffect.id()),
+    );
     if game.hero == Some(actor) {
         services.write_message_line(&format!("you feel {}", definition.condition_text));
     } else {
@@ -1008,7 +988,6 @@ pub fn create_directional_fear_action(
     actor: Id<Actor>,
     source: Id<EffectRecord>,
 ) -> bool {
-    const FLEE_HANDLER: GameInt = 140;
     let focus = game.focus_actor.expect("fear requires the acting actor");
     let from = game.actors.get(focus).position;
     let to = game.actors.get(actor).position;
@@ -1036,11 +1015,11 @@ pub fn create_directional_fear_action(
         game,
         actor,
         EffectRecord {
-            kind: EFFECT_FLEE_ACTION,
+            kind: EffectKindId::FleeAction.id(),
             strength: amount,
             magnitude: direction as u8 as GameInt,
-            tag: TAG_ACTION_PHASE,
-            handler: FLEE_HANDLER,
+            tag: EffectTagId::ActionPhase.id(),
+            handler: DefinitionHandler::UpdateActorFleeing.id(),
             ..EffectRecord::default()
         },
     );
@@ -1065,9 +1044,15 @@ pub fn apply_fleeing_if_vulnerable(
     actor: Id<Actor>,
     source: Id<EffectRecord>,
 ) -> bool {
-    const VULNERABLE_KINDS: [u8; 4] = [3, 5, 6, 9];
+    const VULNERABLE_KINDS: [ActorSpeciesKind; 4] = [
+        ActorSpeciesKind::Undead,
+        ActorSpeciesKind::Vampire,
+        ActorSpeciesKind::Wraith,
+        ActorSpeciesKind::Ghost,
+    ];
     let focus = game.focus_actor.expect("fear requires the acting actor");
-    let flees = VULNERABLE_KINDS.contains(&game.actors.get(actor).kind_index)
+    let flees = ActorSpeciesKind::from_index(game.actors.get(actor).kind_index)
+        .is_some_and(|kind| VULNERABLE_KINDS.contains(&kind))
         && game.actors.get(actor).level <= game.actors.get(focus).level;
     if game.focus_actor == game.hero {
         services.write_message_line(if flees {
@@ -1161,7 +1146,7 @@ pub fn remove_spirit(
 ) -> bool {
     if let Some(effect) = game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_SPIRIT)
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::Spirit.id())
     {
         detach_actor_record(state, game, actor, effect);
         services.write_message_line("you see a dark cloud dissipate");
@@ -1225,7 +1210,10 @@ pub fn process_flinch(
     }
     if game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_WATER_BREATHING)
+        .find_by_kind(
+            game.actors.get(actor).effects,
+            EffectKindId::WaterBreathing.id(),
+        )
         .is_some()
     {
         if game.hero == Some(actor) {
@@ -1259,10 +1247,10 @@ pub fn create_map_field(
     let mut cursor = game.map.cell(position).floor_items;
     while let Some(item) = cursor {
         cursor = game.items.get(item).next;
-        if let Some(burning) = game
-            .effects
-            .find_by_kind(game.items.get(item).effects, EFFECT_BURNING)
-        {
+        if let Some(burning) = game.effects.find_by_kind(
+            game.items.get(item).effects,
+            ActionId::Burning.record_kind(),
+        ) {
             if services.random_below(PERCENT_ROLL_FACES)
                 < source_amount.wrapping_mul(EXTINGUISH_SCALE)
             {
@@ -1276,40 +1264,40 @@ pub fn create_map_field(
     let field = make_record(
         state,
         game,
-        EFFECT_MAP_FIELD,
+        EffectKindId::MapField.id(),
         0,
         source_amount,
-        TAG_ARRIVAL,
-        HANDLER_MAP_FIELD,
+        EffectTagId::Arrival.id(),
+        DefinitionHandler::ApplyPoolImmersion.id(),
     );
     game.effects
         .get_mut(field)
         .flags
-        .insert(RECORD_RUN_CONTINUES);
+        .insert(EffectFlags::CHAINED);
     let packed_position =
         (GameInt::from(position.row) << PACKED_ROW_SHIFT) | GameInt::from(position.column);
     let position_record = make_record(
         state,
         game,
-        EFFECT_FIELD_POSITION,
+        EffectKindId::FieldPosition.id(),
         0,
         packed_position,
-        TAG_NONE,
-        HANDLER_NONE,
+        EffectTagId::None.id(),
+        DefinitionHandler::NoOperation.id(),
     );
     game.effects
         .get_mut(position_record)
         .flags
-        .insert(RECORD_RUN_CONTINUES);
+        .insert(EffectFlags::CHAINED);
     insert_node_after(game, field, position_record);
     let upkeep = make_record(
         state,
         game,
-        EFFECT_FIELD_UPKEEP,
+        EffectKindId::FieldUpkeep.id(),
         0,
         UPKEEP_MAGNITUDE,
-        TAG_FIELD_UPKEEP,
-        HANDLER_FIELD_UPKEEP,
+        EffectTagId::FieldUpkeep.id(),
+        DefinitionHandler::NoOperation.id(),
     );
     insert_node_after(game, position_record, upkeep);
     add_node_chain_to_cell(game, position, field);
@@ -1331,7 +1319,10 @@ pub fn noticing_roll(game: &GameState, position: Position) -> GameInt {
     const THIRD_DEPTH: GameInt = 17;
     let light = game
         .effects
-        .find_by_kind(game.map.cell(position).effects, EFFECT_CELL_LIGHT)
+        .find_by_kind(
+            game.map.cell(position).effects,
+            EffectKindId::CellLight.id(),
+        )
         .map_or(0, |effect| game.effects.get(effect).magnitude);
     let depth_score = if game.dungeon_level < FIRST_DEPTH {
         100
@@ -1370,13 +1361,15 @@ pub fn apply_rank_gated_focus_link(
     }
     let effect_kind = game.effects.get(effect).kind;
     let temperament = game.actors.get(actor).disposition.temperament();
-    let detected = (effect_kind == EFFECT_WARY_DETECTION && temperament >= WARY_MINIMUM)
-        || (effect_kind == EFFECT_TIMID_DETECTION && temperament <= TIMID_MAXIMUM);
+    let detected = (effect_kind == ActionId::DetectEvil.record_kind()
+        && temperament >= WARY_MINIMUM)
+        || (effect_kind == ActionId::DetectGood.record_kind() && temperament <= TIMID_MAXIMUM);
     if !detected {
         return false;
     }
     if game.focus_actor == game.hero {
-        let variant = effect_kind & MASTER_VARIANT_INDEX_MASK;
+        let variant = action_definition_from_record_kind(effect_kind)
+            .expect("detection effects store an action identity");
         let condition = game.type_catalog.required_action(variant).condition_text;
         let name = describe_actor(game, services, actor);
         services.write_message_line(&format!("You detect the {condition} {name}"));
@@ -1403,8 +1396,8 @@ pub fn create_sensitivity(
     source: Id<EffectRecord>,
 ) -> bool {
     const DURATION: GameInt = 30;
-    const EXPIRY_CALLBACK: GameInt = 142;
-    let definition_id = game.effects.get(source).kind & MASTER_VARIANT_INDEX_MASK;
+    let definition_id = action_definition_from_record_kind(game.effects.get(source).kind)
+        .expect("sensitivity effects store an action identity");
     let definition = game.type_catalog.required_action(definition_id).clone();
     let effect = prepend_actor_effect(
         pool(state),
@@ -1413,12 +1406,18 @@ pub fn create_sensitivity(
         EffectRecord {
             kind: definition.effect_kind.record_kind(),
             magnitude: game.effects.get(source).magnitude,
-            tag: TAG_ENTITY_ARRIVAL,
-            handler: HANDLER_SENSITIVITY,
+            tag: EffectTagId::EntityArrival.id(),
+            handler: DefinitionHandler::ApplyEffectAtActorPosition.id(),
             ..EffectRecord::default()
         },
     );
-    schedule_actor_effect_expiry(game, actor, effect, DURATION, EXPIRY_CALLBACK);
+    schedule_actor_effect_expiry(
+        game,
+        actor,
+        effect,
+        DURATION,
+        EventCallback::EffectHandler(DefinitionHandler::DetachAndFreeEffect.id()),
+    );
     if game.hero == Some(actor) {
         services.write_message_line(&format!(
             "you are sensitive to {}",
@@ -1460,11 +1459,9 @@ pub fn apply_light(
     const AMOUNT_BASE: GameInt = 1;
     const MAGNITUDE_MULTIPLIER: GameInt = 25;
     const DURATION_PER_AMOUNT: GameInt = 200;
-    const ARRIVAL_HANDLER: GameInt = 108;
-    const DEPARTURE_HANDLER: GameInt = 109;
-    const EXPIRY_CALLBACK: GameInt = 146;
     let source_record = game.effects.get(source).clone();
-    let definition_id = source_record.kind & MASTER_VARIANT_INDEX_MASK;
+    let definition_id = action_definition_from_record_kind(source_record.kind)
+        .expect("light effects store an action identity");
     let definition = game.type_catalog.required_action(definition_id).clone();
     let magnitude =
         (source_record.magnitude / AMOUNT_DIVISOR + AMOUNT_BASE).wrapping_mul(MAGNITUDE_MULTIPLIER);
@@ -1474,21 +1471,21 @@ pub fn apply_light(
         definition.effect_kind.record_kind(),
         0,
         magnitude,
-        TAG_ENTITY_ARRIVAL,
-        ARRIVAL_HANDLER,
+        EffectTagId::EntityArrival.id(),
+        DefinitionHandler::ApplyEffectAtCompactPosition.id(),
     );
     game.effects
         .get_mut(arrival)
         .flags
-        .replace(RECORD_RUN_CONTINUES);
+        .replace(EffectFlags::CHAINED);
     let leaving = make_record(
         state,
         game,
         definition.effect_kind.record_kind(),
         0,
         magnitude,
-        TAG_DEPARTURE,
-        DEPARTURE_HANDLER,
+        EffectTagId::Departure.id(),
+        DefinitionHandler::ApplyPairAtCompactPosition.id(),
     );
     insert_node_after(game, arrival, leaving);
     let position = game.items.get(item).position();
@@ -1502,7 +1499,13 @@ pub fn apply_light(
         .expiry
         .duration_scale()
         .wrapping_add(source_record.magnitude.wrapping_mul(DURATION_PER_AMOUNT));
-    schedule_item_effect_expiry(game, item, arrival, delay, EXPIRY_CALLBACK);
+    schedule_item_effect_expiry(
+        game,
+        item,
+        arrival,
+        delay,
+        EventCallback::EffectHandler(DefinitionHandler::ReportVisibleEffect.id()),
+    );
     false
 }
 
@@ -1531,8 +1534,8 @@ pub fn report_visible_effect(
     }
     if coordinate_visible(game, services, position) {
         let prefix = match game.effects.get(effect).kind {
-            EFFECT_ITEM_LIGHT => "the light from the",
-            EFFECT_ITEM_DARKNESS => "the darkness from the",
+            kind if kind == ActionId::LightThisLoc.record_kind() => "the light from the",
+            kind if kind == ActionId::DarkenThisLoc.record_kind() => "the darkness from the",
             _ => "",
         };
         let name = format_item_display_name(game, services, item);
@@ -1551,21 +1554,21 @@ fn change_cell_light(
 ) -> bool {
     game.map.cell_mut(position).screen.display_dirty = true;
     let amount = game.effects.get(source).magnitude.wrapping_mul(polarity);
-    if let Some(light) = game
-        .effects
-        .find_by_kind(game.map.cell(position).effects, EFFECT_CELL_LIGHT)
-    {
+    if let Some(light) = game.effects.find_by_kind(
+        game.map.cell(position).effects,
+        EffectKindId::CellLight.id(),
+    ) {
         game.effects.get_mut(light).magnitude =
             game.effects.get(light).magnitude.wrapping_add(amount);
     } else {
         let light = make_record(
             state,
             game,
-            EFFECT_CELL_LIGHT,
+            EffectKindId::CellLight.id(),
             0,
             amount,
-            TAG_NONE,
-            HANDLER_NONE,
+            EffectTagId::None.id(),
+            DefinitionHandler::NoOperation.id(),
         );
         add_node_chain_to_cell(game, position, light);
     }
@@ -1613,7 +1616,10 @@ pub fn apply_cell_silence(
 ) -> bool {
     if game
         .effects
-        .find_by_kind(game.map.cell(position).effects, EFFECT_SILENCING_FIELD)
+        .find_by_kind(
+            game.map.cell(position).effects,
+            EffectKindId::SilencingField.id(),
+        )
         .is_some()
     {
         return true;
@@ -1621,11 +1627,11 @@ pub fn apply_cell_silence(
     let effect = make_record(
         state,
         game,
-        EFFECT_SILENCING_FIELD,
+        EffectKindId::SilencingField.id(),
         0,
         game.effects.get(source).magnitude,
-        TAG_NONE,
-        HANDLER_NONE,
+        EffectTagId::None.id(),
+        DefinitionHandler::NoOperation.id(),
     );
     add_node_chain_to_cell(game, position, effect);
     if let Some(actor) = game
@@ -1716,9 +1722,9 @@ pub fn apply_protection(
 ) -> bool {
     const PENALTY_MULTIPLIER: GameInt = -2;
     const DURATION_PER_AMOUNT: GameInt = 6;
-    const EXPIRY_CALLBACK: GameInt = 142;
     let source_record = game.effects.get(source).clone();
-    let definition_id = source_record.kind & MASTER_VARIANT_INDEX_MASK;
+    let definition_id = action_definition_from_record_kind(source_record.kind)
+        .expect("penalty effects store an action identity");
     let definition = game.type_catalog.required_action(definition_id).clone();
     let kind = definition.effect_kind.record_kind();
     let penalty = prepend_actor_effect(
@@ -1728,9 +1734,9 @@ pub fn apply_protection(
         EffectRecord {
             kind,
             magnitude: source_record.magnitude.wrapping_mul(PENALTY_MULTIPLIER),
-            tag: TAG_TARGET_TO_HIT_MODIFIER,
+            tag: EffectTagId::TargetToHitModifier.id(),
             handler: definition.created_record_handler,
-            flags: EffectFlags(RECORD_RUN_CONTINUES),
+            flags: EffectFlags(EffectFlags::CHAINED),
             ..EffectRecord::default()
         },
     );
@@ -1739,7 +1745,7 @@ pub fn apply_protection(
         actor,
         penalty,
         source_record.magnitude.wrapping_mul(DURATION_PER_AMOUNT),
-        EXPIRY_CALLBACK,
+        EventCallback::EffectHandler(DefinitionHandler::DetachAndFreeEffect.id()),
     );
     let bonus = make_record(
         state,
@@ -1747,7 +1753,7 @@ pub fn apply_protection(
         kind,
         0,
         source_record.magnitude.wrapping_shl(1),
-        TAG_EFFECT_PROTECTION,
+        EffectTagId::EffectProtection.id(),
         definition.created_record_handler,
     );
     insert_node_after(game, penalty, bonus);
@@ -1775,7 +1781,7 @@ pub fn apply_actor_linked_effects(
 ) -> bool {
     if let Some(effect) = game
         .effects
-        .find_by_kind(game.items.get(item).effects, EFFECT_POISON_SOURCE)
+        .find_by_kind(game.items.get(item).effects, ActionId::Poison.record_kind())
     {
         detach_item_record(state, game, item, effect);
         if game.focus_actor == game.hero {
@@ -1784,23 +1790,26 @@ pub fn apply_actor_linked_effects(
     }
     if let Some(effect) = game
         .effects
-        .find_by_kind(game.items.get(item).effects, EFFECT_SPOILED_ITEM)
+        .find_by_kind(game.items.get(item).effects, EffectKindId::SpoiledItem.id())
     {
         detach_item_record(state, game, item, effect);
         if game.focus_actor == game.hero {
             services.write_message_line("it is less spoiled");
         }
     }
-    if let Some(effect) = game
-        .effects
-        .find_by_kind(game.items.get(item).effects, EFFECT_POISON_FINISHER)
-    {
-        game.effects.get_mut(effect).kind = EFFECT_POISONED_ITEM;
+    if let Some(effect) = game.effects.find_by_kind(
+        game.items.get(item).effects,
+        EffectKindId::PoisonFinisher.id(),
+    ) {
+        game.effects.get_mut(effect).kind = ActionId::Unholy.record_kind();
         finish_item_poisoning(state, game, item, effect);
         detach_item_record(state, game, item, effect);
         let companion = game
             .effects
-            .find_by_kind(game.items.get(item).effects, EFFECT_POISON_ITEM_COMPANION)
+            .find_by_kind(
+                game.items.get(item).effects,
+                EffectKindId::PoisonItemCompanion.id(),
+            )
             .expect("poison finisher has its companion effect");
         detach_item_record(state, game, item, companion);
     }
@@ -1858,30 +1867,28 @@ pub fn create_poison_effects(
     owner: Id<Item>,
     source: Id<EffectRecord>,
 ) -> bool {
-    const PRIMARY_HANDLER: GameInt = 164;
-    const LINKED_HANDLER: GameInt = 57;
     let magnitude = game.effects.get(source).magnitude;
     let primary = attach_item_effect(
         game,
         owner,
-        EFFECT_POISON,
+        EffectKindId::Poison.id(),
         0,
         magnitude,
-        TAG_ITEM_USE,
-        PRIMARY_HANDLER,
+        EffectTagId::ItemUse.id(),
+        DefinitionHandler::ApplyActionAtPosition.id(),
     );
     game.effects
         .get_mut(primary)
         .flags
-        .replace(RECORD_RUN_CONTINUES);
+        .replace(EffectFlags::CHAINED);
     let linked = make_record(
         state,
         game,
-        EFFECT_POISON,
+        EffectKindId::Poison.id(),
         0,
         magnitude,
-        TAG_ITEM_IMPACT,
-        LINKED_HANDLER,
+        EffectTagId::ItemImpact.id(),
+        DefinitionHandler::ApplyPoison.id(),
     );
     insert_node_after(game, primary, linked);
     services.write_message_line("it is poisoned");
@@ -1920,13 +1927,14 @@ pub fn apply_poison(
 ) -> bool {
     const STRENGTH_DIVISOR: GameInt = 3;
     const DURATION_PER_STRENGTH: GameInt = 10;
-    const POISON_HANDLER: GameInt = 38;
-    const EXPIRY_CALLBACK: GameInt = 142;
     if game.hero == Some(actor) {
         services.write_message_line("you are poisoned");
         if game
             .effects
-            .find_by_kind(game.actors.get(actor).effects, EFFECT_POISON_RESISTANCE)
+            .find_by_kind(
+                game.actors.get(actor).effects,
+                EffectKindId::PoisonResistance.id(),
+            )
             .is_some()
         {
             services.write_message_line("you resist the poison");
@@ -1936,7 +1944,10 @@ pub fn apply_poison(
         services.write_message_line("it is poisoned");
         if game
             .effects
-            .find_by_kind(game.actors.get(actor).effects, EFFECT_POISON_RESISTANCE)
+            .find_by_kind(
+                game.actors.get(actor).effects,
+                EffectKindId::PoisonResistance.id(),
+            )
             .is_some()
         {
             services.write_message_line("it resists the poison");
@@ -1949,10 +1960,10 @@ pub fn apply_poison(
         game,
         actor,
         EffectRecord {
-            kind: EFFECT_POISON,
+            kind: EffectKindId::Poison.id(),
             magnitude,
-            tag: TAG_PRE_ACTION_PHASE,
-            handler: POISON_HANDLER,
+            tag: EffectTagId::PreActionPhase.id(),
+            handler: DefinitionHandler::ApplyPoisonDamage.id(),
             ..EffectRecord::default()
         },
     );
@@ -1961,7 +1972,7 @@ pub fn apply_poison(
         actor,
         poison,
         magnitude.wrapping_mul(DURATION_PER_STRENGTH),
-        EXPIRY_CALLBACK,
+        EventCallback::EffectHandler(DefinitionHandler::DetachAndFreeEffect.id()),
     );
     true
 }
@@ -1981,7 +1992,7 @@ pub fn cure_poison(
     let mut remaining = game.effects.get(source).magnitude;
     while let Some(poison) = game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_POISON)
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::Poison.id())
     {
         if remaining <= 0 {
             break;
@@ -2025,7 +2036,7 @@ pub fn apply_poison_damage(
     if actor_is_gone(game, actor) {
         return true;
     }
-    let mut resistance = count_effect_amount(game, actor, EFFECT_POISON_RESISTANCE);
+    let mut resistance = count_effect_amount(game, actor, EffectKindId::PoisonResistance.id());
     if game.hero != Some(actor) {
         resistance = resistance.wrapping_mul(NONHERO_RESISTANCE_MULTIPLIER);
     }
@@ -2068,7 +2079,8 @@ pub fn finish_item_poisoning(
     owner: Id<Item>,
     source: Id<EffectRecord>,
 ) -> bool {
-    let definition_id = game.effects.get(source).kind & MASTER_VARIANT_INDEX_MASK;
+    let definition_id = action_definition_from_record_kind(game.effects.get(source).kind)
+        .expect("item poisoning stores an action identity");
     let definition = game.type_catalog.required_action(definition_id).clone();
     let effect_kind = definition.effect_kind.record_kind();
     if game
@@ -2090,15 +2102,15 @@ pub fn finish_item_poisoning(
     game.effects
         .get_mut(poison)
         .flags
-        .replace(RECORD_RUN_CONTINUES);
+        .replace(EffectFlags::CHAINED);
     let marker = make_record(
         state,
         game,
-        EFFECT_POISON_VARIANT_MARKER,
+        EffectKindId::Adjective.id(),
         0,
         1,
         definition_id,
-        HANDLER_NONE,
+        DefinitionHandler::NoOperation.id(),
     );
     insert_node_after(game, poison, marker);
     true
@@ -2118,12 +2130,12 @@ pub fn poison_item(
 ) -> bool {
     create_poison_effects(state, game, services, owner, source);
     create_record_effect(game, owner, source);
-    game.effects.get_mut(source).kind = EFFECT_POISONED_ITEM;
+    game.effects.get_mut(source).kind = ActionId::Unholy.record_kind();
     finish_item_poisoning(state, game, owner, source);
-    if let Some(companion) = game
-        .effects
-        .find_by_kind(game.items.get(owner).effects, EFFECT_POISON_ITEM_COMPANION)
-    {
+    if let Some(companion) = game.effects.find_by_kind(
+        game.items.get(owner).effects,
+        EffectKindId::PoisonItemCompanion.id(),
+    ) {
         detach_item_record(state, game, owner, companion);
     }
     services.write_message_line("item is now poisoned, spoiled, and unholy ");
@@ -2145,14 +2157,14 @@ pub fn reduce_fear(
     let mut remaining = source_amount;
     let mut record = game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_FEAR);
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::Fear.id());
     while let Some(fear) = record.filter(|_| remaining > 0) {
         remaining = remaining.wrapping_sub(game.effects.get(fear).magnitude);
         if remaining >= 0 {
             detach_actor_record(state, game, actor, fear);
             record = game
                 .effects
-                .find_by_kind(game.actors.get(actor).effects, EFFECT_FEAR);
+                .find_by_kind(game.actors.get(actor).effects, EffectKindId::Fear.id());
         } else {
             // Preserve the recovered partial-consumption rule: it subtracts
             // the original source amount, not the negative remainder.
@@ -2180,7 +2192,7 @@ pub fn resist_fear(
     actor: Id<Actor>,
     modifier: GameInt,
 ) -> bool {
-    let resistance = count_effect_amount(game, actor, EFFECT_FEAR_RESISTANCE)
+    let resistance = count_effect_amount(game, actor, EffectKindId::FearResistance.id())
         .wrapping_add(GameInt::from(game.actors.get(actor).level));
     if services
         .random_below(PERCENT_ROLL_FACES)
@@ -2216,7 +2228,6 @@ pub fn apply_fear(
 ) -> bool {
     const DURATION_PER_POINT: GameInt = 3;
     const FLEE_THRESHOLD: GameInt = 75;
-    const EXPIRY_CALLBACK: GameInt = 142;
     if !resist_fear(game, services, actor, 0) {
         let amount = game.effects.get(source).magnitude;
         let fear = prepend_actor_effect(
@@ -2224,7 +2235,7 @@ pub fn apply_fear(
             game,
             actor,
             EffectRecord {
-                kind: EFFECT_FEAR,
+                kind: EffectKindId::Fear.id(),
                 magnitude: amount,
                 ..EffectRecord::default()
             },
@@ -2234,7 +2245,7 @@ pub fn apply_fear(
             actor,
             fear,
             amount.wrapping_mul(DURATION_PER_POINT),
-            EXPIRY_CALLBACK,
+            EventCallback::EffectHandler(DefinitionHandler::DetachAndFreeEffect.id()),
         );
         if game.hero == Some(actor) || actor_visible(game, services, actor) {
             let subject = if game.hero == Some(actor) {
@@ -2244,10 +2255,13 @@ pub fn apply_fear(
             };
             services.write_message_line(&format!("{subject} more afraid"));
         }
-        if count_effect_amount(game, actor, EFFECT_FEAR) > FLEE_THRESHOLD
+        if count_effect_amount(game, actor, EffectKindId::Fear.id()) > FLEE_THRESHOLD
             && game
                 .effects
-                .find_by_kind(game.actors.get(actor).effects, EFFECT_FLEE_ACTION)
+                .find_by_kind(
+                    game.actors.get(actor).effects,
+                    EffectKindId::FleeAction.id(),
+                )
                 .is_none()
         {
             create_directional_fear_action(state, game, services, actor, source);
@@ -2318,7 +2332,10 @@ pub fn relocate_actor(
         && game.hero == Some(actor)
         && game
             .effects
-            .find_by_kind(game.actors.get(actor).effects, EFFECT_GROUP_TELEPORT)
+            .find_by_kind(
+                game.actors.get(actor).effects,
+                EffectKindId::GroupTeleport.id(),
+            )
             .is_some();
     let mut destination = None;
     if controlled {
@@ -2451,7 +2468,7 @@ mod tests {
 
         assert!(add_cell_light(&mut state, &mut game, source, position));
         let light = game.map.cell(position).effects.unwrap();
-        assert_eq!(game.effects.get(light).kind, EFFECT_CELL_LIGHT);
+        assert_eq!(game.effects.get(light).kind, EffectKindId::CellLight.id());
         assert_eq!(game.effects.get(light).magnitude, 30);
         assert!(subtract_cell_light(&mut state, &mut game, source, position));
         assert_eq!(game.effects.get(light).magnitude, 0);
@@ -2463,7 +2480,15 @@ mod tests {
         let mut state = StatState::default();
         let mut game = mapped_game();
         let position = Position::new(12, 8);
-        let light = make_record(&mut state, &mut game, EFFECT_CELL_LIGHT, 0, -15, 0, 0);
+        let light = make_record(
+            &mut state,
+            &mut game,
+            EffectKindId::CellLight.id(),
+            0,
+            -15,
+            0,
+            0,
+        );
         add_node_chain_to_cell(&mut game, position, light);
 
         game.dungeon_level = 6;
@@ -2485,7 +2510,15 @@ mod tests {
             ..ActionDefinition::default()
         }]);
         let item = game.items.insert(Item::default());
-        let source = make_record(&mut state, &mut game, MASTER_VARIANT_MARK, 0, 19, 0, 0);
+        let source = make_record(
+            &mut state,
+            &mut game,
+            crate::model::action_record_kind(0),
+            0,
+            19,
+            0,
+            0,
+        );
 
         assert!(finish_item_poisoning(&mut state, &mut game, item, source));
         let poison = game.items.get(item).effects.unwrap();
@@ -2494,7 +2527,7 @@ mod tests {
         assert_eq!(game.effects.get(poison).magnitude, 19);
         assert_eq!(game.effects.get(poison).tag, 1_026);
         assert_eq!(game.effects.get(poison).handler, 57);
-        assert_eq!(game.effects.get(marker).kind, EFFECT_POISON_VARIANT_MARKER);
+        assert_eq!(game.effects.get(marker).kind, EffectKindId::Adjective.id());
         assert_eq!(game.effects.get(marker).tag, 0);
     }
 }

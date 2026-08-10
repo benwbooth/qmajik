@@ -9,18 +9,22 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use crate::catalog_symbols::{EffectKindId, EffectTagId};
 use crate::cellrm::{cell_accepts_object, cell_transmits_sight};
+use crate::display::DosColour;
 use crate::mapall::{
     clear_terrain_grid as clear_native_terrain_grid, mark_terrain_grid as mark_native_terrain_grid,
     position_in_bounds, MapState,
 };
 use crate::model::{
-    Actor, ActorModes, ActorStateFlags, Calendar, Direction, EffectFlags, EffectHandler,
-    EffectKind, EffectRecord, EffectTag, EventCallback, EventRecord, GameClock, GameInt, GameState,
-    GameWord, Id, Item, ItemFlags, MapGrid, Position, TerrainKind, Viewport,
+    ActionDefinitionFlags, Actor, ActorAttribute, ActorModes, ActorStateFlags, ActorTemperament,
+    Calendar, Direction, EffectFlags, EffectKind, EffectRecord, EffectTag, EventCallback,
+    EventRecord, GameClock, GameInt, GameState, GameWord, Id, Item, ItemDescriptorFlags, ItemFlags,
+    MapGrid, Position, TerrainKind, Viewport,
 };
-use crate::platform::{KeyCode, KeyInput, MessageSink, RandomSource};
+use crate::platform::{GameKey, KeyCode, KeyInput, MessageSink, RandomSource};
 use crate::poolmem::{allocate_pool_record, free_record_chain, PoolState};
+use crate::runtime::dispatch::DefinitionHandler;
 use crate::statall::noticing_roll;
 
 const MAP_ROWS: usize = 100;
@@ -36,17 +40,11 @@ const MAXIMUM_VIEW_LEFT: GameInt = 34;
 const INITIAL_SCROLL_MARGIN: GameInt = 4;
 const INITIAL_DUNGEON_LEVEL: GameInt = 75;
 const INITIAL_WORLD_EVENT_DELAY: GameInt = 5_000;
-const INITIAL_WORLD_EVENT_KIND: GameInt = 177;
 const STARTUP_DELAY_MILLISECONDS: u32 = 1;
-const TITLE_BACKGROUND_COLOUR: u8 = 9;
 
-const CONSTITUTION_STAT: usize = 2;
-const INTELLIGENCE_STAT: usize = 3;
 const REGENERATION_ROLL_FACES: GameInt = 10;
 const REGENERATION_ROLL_UNDER: GameInt = 2;
 const REGENERATION_STAT_DIVISOR: GameInt = 6;
-const TAG_PRE_ACTION_PHASE: EffectTag = 1_022;
-const TAG_ACTION_PHASE: EffectTag = 1_044;
 
 const DIRECTION_RETRY_LIMIT: usize = 16;
 const DIRECTION_ROLL_FACES: GameInt = 9;
@@ -54,9 +52,6 @@ const CENTER_DIRECTION: GameInt = 5;
 
 const SIGHT_RADIUS: GameInt = 12;
 const PERCENT_SCALE: GameInt = 100;
-const EFFECT_BLOCKS_CELL: EffectKind = 1_116;
-const EFFECT_SEE_THROUGH_OBSTACLE: EffectKind = 85;
-const EFFECT_SILENCING_FIELD: EffectKind = 152;
 
 const AWARENESS_LEVEL_DIVISOR: GameInt = 2;
 const AWARENESS_HEARING_BASE: GameInt = 10;
@@ -69,54 +64,21 @@ const RECONSIDER_ROLL_UNDER: GameInt = 5;
 const TIMID_HERO_LIMIT: u8 = 5;
 const WARY_HERO_MINIMUM: u8 = 3;
 
-const TEMPERAMENT_TIMID: u8 = 0;
-const TEMPERAMENT_RECONSIDERS: u8 = 2;
-const TEMPERAMENT_ALWAYS_HUNTS_ONE: u8 = 7;
-const TEMPERAMENT_ALWAYS_HUNTS_TWO: u8 = 8;
-const TEMPERAMENT_ALWAYS_HUNTS_THREE: u8 = 4;
-const TEMPERAMENT_ALWAYS_HUNTS_FOUR: u8 = 5;
-const TEMPERAMENT_WARY: u8 = 6;
-
 const VIEW_CENTER_DIVISOR: GameInt = 2;
 const SCROLL_STEP: GameInt = 3;
 const LEVEL_VIEW_ROW_MARGIN: GameInt = 12;
 const LEVEL_VIEW_COLUMN_MARGIN: GameInt = 8;
-
-const EFFECT_TIMED_HERO_MARKER: EffectKind = 73;
-const DEFINITION_INVALIDATES_ACTORS: GameWord = 512;
-const DEFINITION_INVALIDATES_TERRAIN: GameWord = 1_024;
-const DEFINITION_MODIFIES_STATE: GameWord = 16_384;
-const EXPIRY_CLEARS_MODES: GameWord = 32_768;
-const TAG_DEPARTURE: EffectTag = 1_006;
-const DESCRIPTOR_EFFECTS_STOP: GameWord = 32_768;
 
 const EVENT_HAS_FIRST_ARGUMENT: GameWord = 1;
 const EVENT_HAS_SECOND_ARGUMENT: GameWord = 16;
 const EVENT_HAS_THIRD_ARGUMENT: GameWord = 256;
 const EVENT_HAS_INTEGER_ARGUMENT: GameWord = 512;
 
-const INPUT_KEY_CTRL_T: KeyCode = 20;
-const INPUT_KEY_ESCAPE: KeyCode = 27;
-const INPUT_KEY_HOME: KeyCode = 327;
-const INPUT_KEY_UP: KeyCode = 328;
-const INPUT_KEY_PAGE_UP: KeyCode = 329;
-const INPUT_KEY_LEFT: KeyCode = 331;
-const INPUT_KEY_RIGHT: KeyCode = 333;
-const INPUT_KEY_END: KeyCode = 335;
-const INPUT_KEY_DOWN: KeyCode = 336;
-const INPUT_KEY_PAGE_DOWN: KeyCode = 337;
-const INPUT_KEY_INSERT: KeyCode = 338;
-const INPUT_KEY_DELETE: KeyCode = 339;
-const INPUT_KEY_PERIOD: KeyCode = b'.' as KeyCode;
-
 const OVERSPEED_WARNING_ROLL: GameInt = 20;
 const OVERSPEED_WARNING_LIMIT: GameInt = 8;
 const OVERSPEED_PACE: GameWord = 27;
 const VIEW_ROW_PAN: GameInt = 10;
 const VIEW_COLUMN_PAN: GameInt = 5;
-const RUN_DIRECTION_EFFECT: EffectKind = 26;
-const RUN_DIRECTION_HANDLER: EffectHandler = 105;
-
 const HELP_LINES: [&str; 36] = [
     "arrowkeys - take a step",
     "(Q)uit",
@@ -430,7 +392,7 @@ pub fn main(state: &mut GameInitState, services: &mut impl GameInitServices) -> 
     clear_terrain_grid(&mut game);
     services.run_modal_wait();
     services.show_title_information();
-    services.set_background_colour(TITLE_BACKGROUND_COLOUR);
+    services.set_background_colour(DosColour::BrightBlue as u8);
     services.setup_new_game(state, &mut game);
     services.set_background_colour(0);
     initialize_level(state, &mut game, services);
@@ -442,7 +404,7 @@ pub fn main(state: &mut GameInitState, services: &mut impl GameInitServices) -> 
         None,
         None,
         INITIAL_WORLD_EVENT_DELAY,
-        EventCallback::Other(INITIAL_WORLD_EVENT_KIND),
+        EventCallback::EffectHandler(DefinitionHandler::DrawSixLinePanelFifthAlias.id()),
         0,
     );
     game.map_showing = true;
@@ -538,10 +500,10 @@ pub fn run_phase_turns(
         game.focus_actor = Some(actor_id);
 
         if services.random_below(REGENERATION_ROLL_FACES) < REGENERATION_ROLL_UNDER {
-            let recovered =
-                GameInt::from(game.actors.get(actor_id).stats.base_stats[CONSTITUTION_STAT])
-                    / REGENERATION_STAT_DIVISOR
-                    + 1;
+            let recovered = GameInt::from(
+                game.actors.get(actor_id).stats.base_stats[ActorAttribute::Constitution.index()],
+            ) / REGENERATION_STAT_DIVISOR
+                + 1;
             let stats = &mut game.actors.get_mut(actor_id).stats;
             stats.hit_points = stats
                 .hit_points
@@ -552,10 +514,10 @@ pub fn run_phase_turns(
             }
         }
         if services.random_below(REGENERATION_ROLL_FACES) < REGENERATION_ROLL_UNDER {
-            let recovered =
-                GameInt::from(game.actors.get(actor_id).stats.base_stats[INTELLIGENCE_STAT])
-                    / REGENERATION_STAT_DIVISOR
-                    + 1;
+            let recovered = GameInt::from(
+                game.actors.get(actor_id).stats.base_stats[ActorAttribute::Intelligence.index()],
+            ) / REGENERATION_STAT_DIVISOR
+                + 1;
             let stats = &mut game.actors.get_mut(actor_id).stats;
             stats.mana = GameInt::from(stats.mana)
                 .wrapping_add(recovered)
@@ -567,9 +529,10 @@ pub fn run_phase_turns(
 
         let hero = game.hero.expect("phase turns require the hero");
         let shown_hero_hit_points = game.actors.get(hero).stats.hit_points;
-        let mut record = game
-            .effects
-            .find_by_tag(game.actors.get(actor_id).effects, TAG_PRE_ACTION_PHASE);
+        let mut record = game.effects.find_by_tag(
+            game.actors.get(actor_id).effects,
+            EffectTagId::PreActionPhase.id(),
+        );
         while let Some(effect) = record {
             let after_run = next_record_after_run(game, effect);
             if game.effects.get(effect).handler != 0 {
@@ -581,13 +544,16 @@ pub fn run_phase_turns(
             if handler_result != 0 && game.effects.get(effect).flags.0 != EffectFlags::FREED {
                 let _ = detach_and_free_effect(state, game, services, actor_id, Some(effect));
             }
-            record = game.effects.find_by_tag(after_run, TAG_PRE_ACTION_PHASE);
+            record = game
+                .effects
+                .find_by_tag(after_run, EffectTagId::PreActionPhase.id());
         }
 
         if handler_result == 0 {
-            let mut action_record = game
-                .effects
-                .find_by_tag(game.actors.get(actor_id).effects, TAG_ACTION_PHASE);
+            let mut action_record = game.effects.find_by_tag(
+                game.actors.get(actor_id).effects,
+                EffectTagId::ActionPhase.id(),
+            );
             if action_record.is_none() {
                 if game
                     .actors
@@ -624,7 +590,9 @@ pub fn run_phase_turns(
                             break;
                         }
                     }
-                    action_record = game.effects.find_by_tag(next, TAG_ACTION_PHASE);
+                    action_record = game
+                        .effects
+                        .find_by_tag(next, EffectTagId::ActionPhase.id());
                 }
             }
 
@@ -770,7 +738,7 @@ pub fn update_actor_awareness(
             .get(actor)
             .state_flags
             .contains(ActorStateFlags::ASLEEP)
-        && !cell_has_effect(game, hero_position, EFFECT_SILENCING_FIELD)
+        && !cell_has_effect(game, hero_position, EffectKindId::SilencingField.id())
         && !game.actors.get(hero).modes.contains(ActorModes::FLYING)
     {
         game.actors
@@ -799,8 +767,8 @@ pub fn update_actor_awareness(
             .state_flags
             .contains(ActorStateFlags::ASLEEP)
     {
-        if cell_has_effect(game, hero_position, EFFECT_SILENCING_FIELD)
-            || cell_has_effect(game, actor_position, EFFECT_SILENCING_FIELD)
+        if cell_has_effect(game, hero_position, EffectKindId::SilencingField.id())
+            || cell_has_effect(game, actor_position, EffectKindId::SilencingField.id())
         {
             if find_visible_actor(game, services, hero_position, actor_position).is_some() {
                 services.write_message_line("it cannot hear your feet");
@@ -828,22 +796,26 @@ pub fn update_actor_awareness(
     }
 
     let temperament = game.actors.get(actor).disposition.temperament();
+    let temperament_kind = ActorTemperament::from_ordinal(temperament);
     let always_hunts = matches!(
-        temperament,
-        TEMPERAMENT_ALWAYS_HUNTS_ONE
-            | TEMPERAMENT_ALWAYS_HUNTS_TWO
-            | TEMPERAMENT_ALWAYS_HUNTS_THREE
-            | TEMPERAMENT_ALWAYS_HUNTS_FOUR
+        temperament_kind,
+        Some(
+            ActorTemperament::AlwaysHuntsOne
+                | ActorTemperament::AlwaysHuntsTwo
+                | ActorTemperament::AlwaysHuntsThree
+                | ActorTemperament::AlwaysHuntsFour
+        )
     );
     if !always_hunts {
-        let timid_rejects = temperament != TEMPERAMENT_TIMID
+        let timid_rejects = temperament_kind != Some(ActorTemperament::Timid)
             || game.actors.get(hero).disposition.temperament() <= TIMID_HERO_LIMIT;
-        let wary_rejects = temperament != TEMPERAMENT_WARY
+        let wary_rejects = temperament_kind != Some(ActorTemperament::Wary)
             || game.actors.get(hero).disposition.temperament() >= WARY_HERO_MINIMUM;
         if timid_rejects && wary_rejects {
-            if temperament == TEMPERAMENT_RECONSIDERS
-                || temperament == TEMPERAMENT_ALWAYS_HUNTS_FOUR
-            {
+            if matches!(
+                temperament_kind,
+                Some(ActorTemperament::Reconsiders | ActorTemperament::AlwaysHuntsFour)
+            ) {
                 if services.random_below(RECONSIDER_ROLL_FACES) < RECONSIDER_ROLL_UNDER {
                     return false;
                 }
@@ -1023,11 +995,11 @@ fn item_chain_blocks_sight(game: &GameState, mut item: Option<Id<Item>>) -> bool
         let effects = game.items.get(item_id).effects;
         if game
             .effects
-            .find_by_kind(effects, EFFECT_BLOCKS_CELL)
+            .find_by_kind(effects, EffectKindId::BlocksCell.id())
             .is_some()
             && game
                 .effects
-                .find_by_kind(effects, EFFECT_SEE_THROUGH_OBSTACLE)
+                .find_by_kind(effects, EffectKindId::ConcealedItem.id())
                 .is_none()
         {
             return true;
@@ -1090,7 +1062,7 @@ pub fn can_see_coordinate(
         let blocks = (!ignores_obstacles
             && (game
                 .effects
-                .find_by_kind(cell.effects, EFFECT_BLOCKS_CELL)
+                .find_by_kind(cell.effects, EffectKindId::BlocksCell.id())
                 .is_some()
                 || item_chain_blocks_sight(game, cell.floor_items)
                 || cell.terrain == TerrainKind::WALLED))
@@ -1212,22 +1184,31 @@ pub fn pointer_flag_mask(record: &EventRecord) -> GameWord {
 }
 
 fn key_scrolls_toward_far_column(key: KeyCode) -> bool {
-    matches!(key, INPUT_KEY_DOWN | INPUT_KEY_END | INPUT_KEY_PAGE_DOWN)
+    matches!(
+        GameKey::from_code(key),
+        Some(GameKey::Down | GameKey::End | GameKey::PageDown)
+    )
 }
 
 fn key_scrolls_toward_near_column(key: KeyCode) -> bool {
-    matches!(key, INPUT_KEY_UP | INPUT_KEY_HOME | INPUT_KEY_PAGE_UP)
+    matches!(
+        GameKey::from_code(key),
+        Some(GameKey::Up | GameKey::Home | GameKey::PageUp)
+    )
 }
 
 fn key_scrolls_toward_far_row(key: KeyCode) -> bool {
     matches!(
-        key,
-        INPUT_KEY_PAGE_UP | INPUT_KEY_RIGHT | INPUT_KEY_PAGE_DOWN
+        GameKey::from_code(key),
+        Some(GameKey::PageUp | GameKey::Right | GameKey::PageDown)
     )
 }
 
 fn key_scrolls_toward_near_row(key: KeyCode) -> bool {
-    matches!(key, INPUT_KEY_LEFT | INPUT_KEY_HOME | INPUT_KEY_END)
+    matches!(
+        GameKey::from_code(key),
+        Some(GameKey::Left | GameKey::Home | GameKey::End)
+    )
 }
 
 /// MAJIK+0x570A: after the creature at (row, column) moves with the given
@@ -1435,15 +1416,15 @@ pub fn prepare_direction(
 }
 
 fn movement_direction(key: KeyCode) -> Option<Direction> {
-    match key {
-        INPUT_KEY_HOME => Some(Direction::NorthWest),
-        INPUT_KEY_END => Some(Direction::SouthWest),
-        INPUT_KEY_PAGE_UP => Some(Direction::NorthEast),
-        INPUT_KEY_PAGE_DOWN => Some(Direction::SouthEast),
-        INPUT_KEY_LEFT => Some(Direction::West),
-        INPUT_KEY_RIGHT => Some(Direction::East),
-        INPUT_KEY_UP => Some(Direction::North),
-        INPUT_KEY_DOWN => Some(Direction::South),
+    match GameKey::from_code(key) {
+        Some(GameKey::Home) => Some(Direction::NorthWest),
+        Some(GameKey::End) => Some(Direction::SouthWest),
+        Some(GameKey::PageUp) => Some(Direction::NorthEast),
+        Some(GameKey::PageDown) => Some(Direction::SouthEast),
+        Some(GameKey::Left) => Some(Direction::West),
+        Some(GameKey::Right) => Some(Direction::East),
+        Some(GameKey::Up) => Some(Direction::North),
+        Some(GameKey::Down) => Some(Direction::South),
         _ => None,
     }
 }
@@ -1484,7 +1465,11 @@ fn player_command(key: KeyCode) -> Option<(PlayerCommand, bool)> {
 }
 
 fn is_scroll_adjustment_key(key: KeyCode) -> bool {
-    movement_direction(key).is_some() || matches!(key, INPUT_KEY_CTRL_T | INPUT_KEY_PERIOD)
+    movement_direction(key).is_some()
+        || matches!(
+            GameKey::from_code(key),
+            Some(GameKey::ControlT | GameKey::Period)
+        )
 }
 
 fn pan_viewport(game: &mut GameState, key: KeyCode) -> bool {
@@ -1574,10 +1559,10 @@ pub fn player_input_loop(
                     game,
                     actor,
                     EffectRecord {
-                        kind: RUN_DIRECTION_EFFECT,
+                        kind: EffectKindId::Wandering.id(),
                         magnitude: direction as GameInt,
-                        tag: TAG_ACTION_PHASE,
-                        handler: RUN_DIRECTION_HANDLER,
+                        tag: EffectTagId::ActionPhase.id(),
+                        handler: DefinitionHandler::UpdateActorDirectedWalk.id(),
                         ..EffectRecord::default()
                     },
                 );
@@ -1591,13 +1576,16 @@ pub fn player_input_loop(
             turn_spent = true;
         } else if pan_viewport(game, key) {
             redraw_map_viewport(game, services, game.viewport.top, game.viewport.left, false);
-        } else if matches!(key, INPUT_KEY_DELETE | INPUT_KEY_PERIOD) {
+        } else if matches!(
+            GameKey::from_code(key),
+            Some(GameKey::Delete | GameKey::Period)
+        ) {
             services.update_actor_rest(game, actor);
-            interacted = key == INPUT_KEY_PERIOD;
+            interacted = key == GameKey::Period.code();
             turn_spent = true;
         } else if matches!(key as u8, b'<' | b'>') {
             services.write_message_line("these stairs are broken!");
-        } else if key == INPUT_KEY_INSERT {
+        } else if key == GameKey::Insert.code() {
             let position = game.actors.get(actor).position;
             game.viewport.top =
                 clamp_view_top(GameInt::from(position.row) - LEVEL_VIEW_ROW_MARGIN) as u8;
@@ -1606,7 +1594,7 @@ pub fn player_input_loop(
             redraw_map_viewport(game, services, game.viewport.top, game.viewport.left, false);
         } else if key == b'?' as KeyCode {
             help_screen(game, services);
-        } else if key != INPUT_KEY_ESCAPE {
+        } else if key != GameKey::Escape.code() {
             if let Some((command, command_interacted)) = player_command(key) {
                 turn_spent = services.execute_player_command(state, game, actor, command);
                 interacted = command_interacted;
@@ -1850,16 +1838,22 @@ pub fn detach_and_free_effect(
     let mut current = Some(run_head);
     while let Some(effect) = current {
         let record = game.effects.get(effect).clone();
-        if game.hero == Some(actor) && record.kind == EFFECT_TIMED_HERO_MARKER {
+        if game.hero == Some(actor) && record.kind == EffectKindId::TimedHeroMarker.id() {
             let definition = game
                 .type_catalog
                 .required_action(record.magnitude as u16)
                 .clone();
             let clear_mask = definition.applicability.clear_mask() as u8;
-            if definition.flags & DEFINITION_MODIFIES_STATE != 0 {
+            if definition
+                .flags
+                .contains(ActionDefinitionFlags::MODIFIES_STATE)
+            {
                 game.actors.get_mut(actor).state_flags.remove(clear_mask);
             }
-            if definition.flags & EXPIRY_CLEARS_MODES != 0 {
+            if definition
+                .flags
+                .contains(ActionDefinitionFlags::MODIFIES_MODES)
+            {
                 game.actors.get_mut(actor).modes.remove(clear_mask);
             }
             if !definition.condition_text.is_empty() {
@@ -1867,13 +1861,19 @@ pub fn detach_and_free_effect(
                     "you are no longer as {}",
                     definition.condition_text
                 ));
-                if definition.flags & DEFINITION_INVALIDATES_ACTORS != 0 {
+                if definition
+                    .flags
+                    .contains(ActionDefinitionFlags::INVALIDATES_ACTORS)
+                {
                     for actor_id in game.creature_ids() {
                         let position = game.actors.get(actor_id).position;
                         game.map.cell_mut(position).screen.display_dirty = true;
                     }
                 }
-                if definition.flags & DEFINITION_INVALIDATES_TERRAIN != 0 {
+                if definition
+                    .flags
+                    .contains(ActionDefinitionFlags::INVALIDATES_TERRAIN)
+                {
                     mark_terrain_grid(game);
                 }
             }
@@ -1940,7 +1940,7 @@ pub fn run_leaving_handlers(
     let mut current = Some(chain_head);
     while let Some(effect) = current {
         let node = game.effects.get(effect).clone();
-        if node.tag == TAG_DEPARTURE {
+        if node.tag == EffectTagId::Departure.id() {
             let _ = services.dispatch_effect_handler(game, EffectContext::Item(owner), effect);
         }
         if !node.flags.contains(EffectFlags::CHAINED) {
@@ -1953,7 +1953,7 @@ pub fn run_leaving_handlers(
 }
 
 fn callback_is_missing(callback: EventCallback) -> bool {
-    callback == EventCallback::Other(0)
+    callback == EventCallback::EffectHandler(0)
 }
 
 /// Runs every queued event whose due tick equals the clock argument
@@ -2062,8 +2062,7 @@ pub fn run_tag_items(
         .kind(first_item.item_class, first_item.kind)
         .variants[usize::from(first_item.variant)]
     .flags
-        & DESCRIPTOR_EFFECTS_STOP
-        != 0;
+    .contains(ItemDescriptorFlags::ANCHORS_PILE_OR_STOPS_EFFECTS);
     let mut tag_result = false;
     while let Some(item) = record {
         tag_result = any_effect_handles(
@@ -2133,7 +2132,7 @@ mod tests {
 
     impl KeyInput for Services {
         fn read_key_code(&mut self) -> KeyCode {
-            self.keys.pop_front().unwrap_or(INPUT_KEY_ESCAPE)
+            self.keys.pop_front().unwrap_or(GameKey::Escape.code())
         }
     }
 
@@ -2283,7 +2282,7 @@ mod tests {
             None,
             None,
             4,
-            EventCallback::Other(8),
+            EventCallback::EffectHandler(8),
             0,
         );
         let second = create_event_record(
@@ -2294,7 +2293,7 @@ mod tests {
             None,
             None,
             5,
-            EventCallback::Other(9),
+            EventCallback::EffectHandler(9),
             0,
         );
         assert_eq!(game.event_queue, [second, first]);
@@ -2393,7 +2392,7 @@ mod tests {
             None,
             None,
             0,
-            EventCallback::Other(1),
+            EventCallback::EffectHandler(1),
             0,
         );
         let one_shot = create_event_record(
@@ -2404,7 +2403,7 @@ mod tests {
             None,
             None,
             0,
-            EventCallback::Other(2),
+            EventCallback::EffectHandler(2),
             0,
         );
         let mut services = Services::default();

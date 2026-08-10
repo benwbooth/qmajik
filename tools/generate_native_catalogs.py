@@ -87,12 +87,123 @@ CHARACTER_CLASS_NAMES = {
     21: "samurai",
 }
 
-# Meanings established by the handler that consumes the record even though no
-# translated gameplay module compares the raw kind directly.
+# Authoritative names for the closed live effect-record identity domain. This
+# includes runtime-created records that do not occur in immutable catalog rows;
+# keeping the names here makes catalog-symbol regeneration self-contained.
 RECOVERED_EFFECT_NAMES = {
+    0: "EFFECT_NONE",
+    4: "EFFECT_ENCHANTMENT",
+    9: "EFFECT_FIRE_RESISTANCE",
+    10: "EFFECT_QUANTITY",
+    11: "EFFECT_ITEM_FLIGHT",
+    12: "EFFECT_ITEM_CHARGES",
+    13: "EFFECT_MAGIC_MISSLE",
+    26: "EFFECT_WANDERING",
+    28: "EFFECT_ADJECTIVE",
+    29: "EFFECT_GRIP_RESISTANCE",
+    37: "EFFECT_CELL_LIGHT",
+    38: "EFFECT_BLIND_MONSTER",
+    42: "EFFECT_FEAR_RESISTANCE",
+    45: "EFFECT_SUFFIX",
+    48: "EFFECT_CHARM_MONSTER",
+    50: "EFFECT_POISON_RESISTANCE",
+    56: "EFFECT_FEAR",
+    57: "EFFECT_TRUE_SIGHT",
+    60: "EFFECT_SPOILED_ITEM",
+    61: "EFFECT_POISON_FINISHER",
+    62: "EFFECT_POISON_ITEM_COMPANION",
+    63: "EFFECT_FLIGHT_TARGET",
+    65: "EFFECT_COLD_RESISTANCE",
+    66: "EFFECT_HAZARD_TRIGGER",
+    68: "EFFECT_ACID_RESISTANCE",
+    70: "EFFECT_GENERATED_FIELD_UPKEEP",
+    71: "EFFECT_FIELD_POSITION",
+    72: "EFFECT_FIELD_UPKEEP",
+    73: "EFFECT_TIMED_HERO_MARKER",
+    74: "EFFECT_STUNNED",
+    75: "EFFECT_PARALYZED",
+    76: "EFFECT_POISON",
+    80: "EFFECT_HERO_FIRST_POWER",
+    83: "EFFECT_CONTAINER",
+    84: "EFFECT_CLOSED_CONTAINER",
+    85: "EFFECT_CONCEALED_ITEM",
+    86: "EFFECT_HAZARD",
+    87: "EFFECT_LOCK",
+    88: "EFFECT_FOLLOWER_POSITION",
+    89: "EFFECT_FOLLOWER_DURATION",
+    91: "EFFECT_INVISIBILITY",
+    92: "EFFECT_SEE_INVISIBLE",
+    93: "EFFECT_WATER_BREATHING",
+    94: "EFFECT_PARALYSIS_RECOVERY",
+    98: "EFFECT_RESIST_SLEEP",
+    101: "EFFECT_UNRESOLVED101",
+    109: "EFFECT_PARLEY_TEMPERAMENT",
+    110: "EFFECT_STRENGTH",
+    111: "EFFECT_DEXTERITY",
+    112: "EFFECT_CONSTITUTION",
+    113: "EFFECT_INTELLIGENCE",
+    114: "EFFECT_WISDOM",
+    115: "EFFECT_CHARISMA",
+    120: "EFFECT_SPEED",
+    125: "EFFECT_HOLY_AURA",
+    126: "EFFECT_REVIVAL",
+    127: "EFFECT_ACTOR_BLESSING",
+    128: "EFFECT_ACTOR_CURSE",
+    129: "EFFECT_FOLLOWER_BOND",
+    130: "EFFECT_CELL_VALUE",
+    131: "EFFECT_STUCK_TRAP",
+    132: "EFFECT_SHOP_CREDIT",
+    133: "EFFECT_SEE_THROUGH_WALLS",
+    134: "EFFECT_STAT_DRAIN",
+    135: "EFFECT_WALL_PASSAGE",
+    136: "EFFECT_SHOPKEEPER_WATCH",
+    137: "EFFECT_CONFUSION",
+    138: "EFFECT_GROUP_TELEPORT",
+    139: "EFFECT_SPIRIT",
+    140: "EFFECT_FLY",
+    141: "EFFECT_CORPSE_IDENTITY",
+    142: "EFFECT_BROKEN",
+    143: "EFFECT_AIRBORNE_HIT_PENALTY",
+    144: "EFFECT_LEVITATE",
+    145: "EFFECT_DOOR_GUARD",
+    147: "EFFECT_ACTIVE_CELL_VALUE",
+    148: "EFFECT_SECOND_NAME_OVERRIDE",
+    149: "EFFECT_NAME_SLOT",
+    150: "EFFECT_HALLUCINATION",
+    151: "EFFECT_TIRED",
+    152: "EFFECT_SILENCING_FIELD",
+    153: "EFFECT_TO_HIT_BONUS",
+    154: "EFFECT_DAMAGE_BONUS",
+    155: "EFFECT_POWER_BONUS",
+    156: "EFFECT_SILVER_VULNERABILITY",
+    157: "EFFECT_PROTECT_FROM_GOOD",
+    158: "EFFECT_PROTECT_FROM_EVIL",
+    159: "EFFECT_IRON_VULNERABILITY",
+    160: "EFFECT_WOOD_VULNERABILITY",
+    161: "EFFECT_SHIELD_ENEMY",
+    162: "EFFECT_AID_ENEMY",
+    163: "EFFECT_VULNERABILITY",
+    164: "EFFECT_UNHOLY_AURA",
+    165: "EFFECT_CREATURE_TOUCH",
     166: "EFFECT_RUMOR_SOURCE",
     167: "EFFECT_TIME_TELLING_ITEM",
+    168: "EFFECT_KNOWLEDGE",
+    169: "EFFECT_FLEE_ACTION",
+    170: "EFFECT_WEAKNESS",
+    171: "EFFECT_CLUMSINESS",
+    172: "EFFECT_SUCCUMING",
+    173: "EFFECT_STUPIDITY",
+    174: "EFFECT_IRRATIONALITY",
+    175: "EFFECT_UGLINESS",
+    176: "EFFECT_SLOWNESS",
+    177: "EFFECT_FOG_CLOUD",
+    1_034: "EFFECT_ARMOUR",
+    1_051: "EFFECT_RESISTANCE_STAT",
+    1_065: "EFFECT_MAP_FIELD",
+    1_085: "EFFECT_CREATURE_DISGUISE",
     1_113: "EFFECT_ACTOR_REGENERATION_TICK",
+    1_115: "EFFECT_SEE_IN_DARK",
+    1_116: "EFFECT_BLOCKS_CELL",
     1_117: "EFFECT_CLOSED_DOOR_COLLISION",
 }
 
@@ -100,9 +211,48 @@ RECOVERED_EFFECT_NAMES = {
 # live effect chain. Unlike event tags such as ON_WEAR, they group generated
 # item properties and innate actor actions for equality/stacking checks.
 RECOVERED_TAG_NAMES = {
+    0: "TAG_NONE",
     1: "TAG_RESERVED_INNATE_EFFECT_FAMILY",
+    1_001: "TAG_ON_WEAR",
+    1_002: "TAG_ON_TAKE_OFF",
+    1_003: "TAG_FASTENED_ITEM",
+    1_004: "TAG_ON_PICK_UP",
+    1_005: "TAG_ON_OPERATE",
+    1_006: "TAG_DEPARTURE",
+    1_008: "TAG_ENTITY_ARRIVAL",
+    1_009: "TAG_ARRIVAL",
     1_010: "TAG_ITEM_PROPERTY_ACTION",
     1_011: "TAG_INNATE_ACTOR_ACTION",
+    1_016: "TAG_ITEM_OPERATE",
+    1_020: "TAG_ON_READ",
+    1_021: "TAG_BEFORE_PICK_UP",
+    1_022: "TAG_PRE_ACTION_PHASE",
+    1_023: "TAG_ITEM_USE",
+    1_026: "TAG_ITEM_IMPACT",
+    1_029: "TAG_TOUCH_PRIMARY",
+    1_030: "TAG_STRENGTH",
+    1_032: "TAG_TO_HIT_BONUS",
+    1_033: "TAG_DAMAGE_BONUS",
+    1_034: "TAG_ARMOUR_OR_POWER",
+    1_035: "TAG_TOUCH_SECONDARY",
+    1_038: "TAG_TOUCH_RESISTANCE",
+    1_040: "TAG_SEEING",
+    1_041: "TAG_TARGET_TO_HIT_MODIFIER",
+    1_042: "TAG_EFFECT_PROTECTION",
+    1_043: "TAG_FIELD_UPKEEP",
+    1_044: "TAG_ACTION_PHASE",
+    1_047: "TAG_TAUGHT_SPELL",
+    1_048: "TAG_PACE",
+    1_049: "TAG_ITEM_RELEASE",
+    1_051: "TAG_INTELLIGENCE",
+    1_052: "TAG_ITEM_SHATTER",
+    1_054: "TAG_DEXTERITY",
+    1_118: "TAG_MAP_FIELD",
+    1_119: "TAG_POST_TRIGGER",
+    1_120: "TAG_WISDOM",
+    1_121: "TAG_CONSTITUTION",
+    1_122: "TAG_CHARISMA",
+    1_124: "TAG_SPELL_LIBRARY",
 }
 
 RECOVERED_TAG_EXPLANATIONS = {
@@ -360,6 +510,10 @@ class CatalogSymbols:
                 return "EFFECT_" + screaming_snake(action_effect_names[value][0])
             return f"EFFECT_UNRESOLVED_{value}"
 
+        # Gameplay uses a few live-record identities that do not occur in the
+        # immutable catalog rows. Keep them in the same generated enum so the
+        # numeric protocol boundary remains centralized and reproducible.
+        effect_values.extend(RECOVERED_EFFECT_NAMES)
         self.effect_names = unique_symbol_names(effect_values, effect_candidate)
 
         tag_contexts: dict[int, set[str]] = defaultdict(set)
@@ -398,6 +552,9 @@ class CatalogSymbols:
                 return f"TAG_{stem}_FAMILY"
             return f"TAG_RECOVERED_FAMILY_{value}"
 
+        # Zero and several runtime-only callback families are absent from the
+        # catalog inputs but still belong to the same live effect-tag domain.
+        tag_values.extend(RECOVERED_TAG_NAMES)
         self.tag_names = unique_symbol_names(tag_values, tag_candidate)
         self.tag_contexts = {
             value: sorted(contexts) for value, contexts in tag_contexts.items()
@@ -445,7 +602,7 @@ class CatalogSymbols:
     def module_source(self) -> str:
         """Emit the single documented numeric mapping boundary."""
         lines = [
-            "//! Stable enum identities used by the generated native catalogs.",
+            "//! Stable enum identities shared by catalogs and live gameplay records.",
             "//!",
             "//! Numeric values appear only at this protocol boundary. Most names are",
             "//! confirmed by translated gameplay code or player-facing action text.",
@@ -504,6 +661,13 @@ class CatalogSymbols:
             "    /// Return the exact key stored in a live action reference.",
             "    pub(crate) const fn id(self) -> ActionDefinitionId {",
             "        self as ActionDefinitionId",
+            "    }",
+            "",
+            "    /// Pack this action identity into the high-bit form stored in live effect",
+            "    /// records. Catalog data keeps the alternatives separate; this conversion",
+            "    /// is only for mutable records that preserve the recovered representation.",
+            "    pub(crate) const fn record_kind(self) -> EffectKind {",
+            "        (1 << 15) | self.id()",
             "    }",
             "",
             "    /// Return the handler-specific word carried by this action's",
@@ -708,6 +872,30 @@ def glyph_explanation(value: int) -> str:
     if value == 0:
         return "no travelling glyph"
     return f"CP437/VGA glyph index {value}"
+
+
+TERRAIN_GLYPH_VARIANTS = {
+    219: "Wall",
+    242: "RubbleOne",
+    243: "RubbleTwo",
+    244: "RubbleThree",
+    245: "RubbleFour",
+    250: "Rubble",
+}
+
+
+def glyph_expression(value: int) -> str:
+    """Use semantic names for the recovered terrain-glyph identities."""
+    variant = TERRAIN_GLYPH_VARIANTS.get(value)
+    return f"TerrainGlyph::{variant} as u8" if variant else str(value)
+
+
+def property_magnitude_expression(effect_kind: int, magnitude: int) -> str:
+    """Name glyph-valued concealed-item magnitudes; preserve other amounts."""
+    variant = TERRAIN_GLYPH_VARIANTS.get(magnitude)
+    if effect_kind == 85 and variant:
+        return f"TerrainGlyph::{variant} as GameInt"
+    return str(magnitude)
 
 
 def rust_comments(indent: str, text: str, width: int = 100) -> list[str]:
@@ -924,7 +1112,7 @@ def generate_items(
                 f"                    effect: {symbols.effect(int(kind))},",
                 f"                    into_handler: {symbols.handler(int(handler))},",
                 f"                    into_tag: {symbols.property_tag(int(kind), int(tag))},",
-                f"                    magnitude: {magnitude},",
+                f"                    magnitude: {property_magnitude_expression(int(kind), int(magnitude))},",
                 "                },",
             ])
         lines.append("            ] },")
@@ -972,7 +1160,7 @@ def generate_items(
             lines.extend([
                 f"            // Kind {kind_index}: {comment_text(kind_name, 'unnamed kind')}.",
                 "            ItemKind {",
-                f"                glyph: {glyph}, // {glyph_explanation(int(glyph))}.",
+                f"                glyph: {glyph_expression(int(glyph))}, // {glyph_explanation(int(glyph))}.",
                 f"                name: {rust_string(kind_name)},",
                 "                variants: &[",
             ])
@@ -1125,7 +1313,7 @@ def generate_actions(
             f"            spell_level: {spell_level},",
             f"            strength: {strength},",
             f"            handler: {symbols.handler(int(handler))},",
-            f"            glyph: {glyph}, // {glyph_explanation(int(glyph))}.",
+            f"            glyph: {glyph_expression(int(glyph))}, // {glyph_explanation(int(glyph))}.",
             f"            on_creature_handler: {symbols.handler(int(on_creature))},",
             f"            on_lying_handler: {symbols.handler(int(on_lying))},",
             f"            always_handler: {symbols.handler(int(always))},",
@@ -1178,12 +1366,12 @@ def generate_bestiary(
     }
     form_name_lookup = {int(row[1]): row for row in names}
 
-    variant_names = [
-        "RESERVED_ZERO", "FIGHTER", "MAGE", "RANGER", "KNIGHT",
-        "ASSASSIN", "MONK", "ILLUSIONIST", "NECROMANCER", "ALCHEMIST",
-        "ROGUE", "THIEF", "PRIEST", "NINJA", "DRUID", "PALADIN",
-        "RESERVED_SIXTEEN", "RESERVED_SEVENTEEN", "MASTER_FIGHTER",
-        "MASTER_THIEF", "BISHOP", "SAMURAI",
+    advancement_class_names = [
+        "ReservedZero", "Fighter", "Mage", "Ranger", "Knight",
+        "Assassin", "Monk", "Illusionist", "Necromancer", "Alchemist",
+        "Rogue", "Thief", "Priest", "Ninja", "Druid", "Paladin",
+        "ReservedSixteen", "ReservedSeventeen", "MasterFighter",
+        "MasterThief", "Bishop", "Samurai",
     ]
     temperament_names = {
         1: "ReservedOne",
@@ -1316,7 +1504,7 @@ def generate_bestiary(
             f"{indent}        experience: {awarded_experience},",
             f"{indent}    }},",
             f"{indent}    attributes: ActorTemplateAttributes {{",
-            f"{indent}        glyph: {glyph}, // {glyph_explanation(int(glyph))}.",
+            f"{indent}        glyph: {glyph_expression(int(glyph))}, // {glyph_explanation(int(glyph))}.",
             f"{indent}        armour: {armour}, shield: {shield},",
             f"{indent}        base_level: {base_level}, pace: {pace}, strength: {strength},",
             f"{indent}        intelligence: {intelligence}, agility: {agility}, wisdom: {wisdom},",
@@ -1409,7 +1597,7 @@ def generate_bestiary(
         class_name = CHARACTER_CLASS_NAMES.get(int(index), "reserved class identity")
         lines.append(
             "            ClassExperienceRequirement { "
-            f"variant: ActorVariant::{variant_names[int(index)]}, base: {value} "
+            f"class: AdvancementClass::{advancement_class_names[int(index)]}, base: {value} "
             f"}}, // {class_name}."
         )
     lines.extend(["        ],", "        death_phrases: &["])
@@ -1533,13 +1721,13 @@ def generate(records: dict[str, list[list[str]]], symbols: CatalogSymbols) -> st
         "    ActionApplicability, ActionDefinition, ActionDefinitionFlags, ActionExpiry,",
         "    ActorGeneration, ActorGrant, ActorModes, ActorSpecies, ActorSpeciesKind,",
         "    ActorTemperament, ActorTemplate, ActorTemplateAttributes,",
-        "    ActorTemplateGrant, ActorTemplateHitDice, ActorVariant, BestiaryCatalog,",
+        "    ActorTemplateGrant, ActorTemplateHitDice, AdvancementClass, BestiaryCatalog,",
         "    BestiaryNameEntry, CatalogEffect, CatalogRecordTag, ClassExperienceRequirement, CraftAttachmentKind, Dice,",
         "    EnchantmentDefinition, EquipmentSlot, EquipmentSlotDefinition, EquipmentSlotRoute,",
-        "    GameState, GenerationTemplate, ItemCatalog, ItemCategoryFlags, ItemClass,",
+        "    GameInt, GameState, GenerationTemplate, ItemCatalog, ItemCategoryFlags, ItemClass,",
         "    ItemClassDefinition, ItemDescriptorFlags, ItemKind, ItemKindCapabilities, ItemVariant,",
         "    MenuCatalog, Position, PropertyRecipe, TemperamentDescription, TemperamentProfile,",
-        "    TypeCatalog, WearCategory,",
+        "    TerrainGlyph, TypeCatalog, WearCategory,",
         "};",
         "use crate::catalog_symbols::*;",
         "use crate::runtime::dispatch::DefinitionHandler;",
@@ -1579,7 +1767,7 @@ def generate(records: dict[str, list[list[str]]], symbols: CatalogSymbols) -> st
         "        assert_eq!(bestiary.species.len(), 23);",
         "        assert_eq!(bestiary.species.iter().map(|species| species.variants.len()).sum::<usize>(), 247);",
         "        assert_eq!(bestiary.experience_requirements.len(), 22);",
-        "        assert_eq!(bestiary.experience_requirement(ActorVariant::FIGHTER), Some(20));",
+        "        assert_eq!(bestiary.experience_requirement(AdvancementClass::Fighter.actor_variant()), Some(20));",
         "        assert_eq!(bestiary.required_species(ActorSpeciesKind::Dragon as u8).name, \"Dragon\");",
         "",
         "        let menu = menu_catalog();",

@@ -7,6 +7,7 @@
 //! composition.
 
 use crate::actorsys::{create_creature, destroy_actor};
+use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::cellrm::{
     add_actor_to_cell, add_object_chain_to_cell, cell_accepts_object, detach_actor_from_cell,
     place_cell_payload, place_on_map, CellGameServices,
@@ -21,77 +22,44 @@ use crate::menuall::{
     MenuTarget,
 };
 use crate::model::{
-    Actor, ActorModes, ActorStateFlags, CraftAttachmentKind, Direction, EffectFlags, EffectKind,
-    EffectRecord, EventCallback, GameInt, GameState, GameWord, Id, Item, ItemFlags,
-    ItemKindCapabilities, Position, TerrainKind,
+    action_definition_from_record_kind, ActionDefinitionFlags, Actor, ActorAttribute, ActorModes,
+    ActorStateFlags, CraftAttachmentKind, Direction, EffectFlags, EffectRecord, EventCallback,
+    GameInt, GameState, GameWord, Id, Item, ItemClass, ItemFlags, ItemKindCapabilities, Position,
+    TerrainFixtureKind, TerrainKind, TrapKind, TrapVariant,
 };
 use crate::parley::{attack_speed_tier, resolve_actor_attack, run_to_hit_handlers};
 use crate::platform::SoundEffect;
 use crate::poolmem::{allocate_pool_record, free_record_chain, release_item_chain, PoolState};
+use crate::runtime::dispatch::DefinitionHandler;
 use crate::typeall::{apply_bounded_area, refresh_actor_view_edges, TypeGameServices};
 use crate::worldsys::{
     attach_generation_record, format_item_display_name, manufacture_item, map_cell_glyph,
     ItemManufactureRequest, WorldGameServices,
 };
 
-const MASTER_VARIANT_MARK: GameWord = 32_768;
-const MASTER_VARIANT_INDEX_MASK: GameWord = 32_767;
 const PERCENT_ROLL_FACES: GameInt = 100;
 
-const DEFINITION_STACKS_AMOUNT: GameWord = 2;
-const DEFINITION_SUPPRESSES_EVENT: GameWord = 8;
-const DEFINITION_QUADRUPLES_AMOUNT: GameWord = 32;
-const DEFINITION_REDUCES_AMOUNT: GameWord = 64;
-const DEFINITION_NEGATES_AMOUNT: GameWord = 128;
-const DEFINITION_ZEROES_STRENGTH: GameWord = 256;
-const DEFINITION_INVALIDATES_ACTORS: GameWord = 512;
-const DEFINITION_INVALIDATES_TERRAIN: GameWord = 1_024;
-const DEFINITION_UNIQUE: GameWord = 4_096;
-const DEFINITION_MODIFIES_STATE: GameWord = 16_384;
-const DEFINITION_MODIFIES_MODES: GameWord = 32_768;
 const DEFINITION_REDUCTION_DIVISOR: GameInt = 5;
 const DEFINITION_REDUCTION_BASE: GameInt = 1;
 const DEFINITION_QUADRUPLE_MULTIPLIER: GameInt = 4;
 
-const EFFECT_NONE: GameWord = 0;
-const EFFECT_ITEM_FLIGHT: GameWord = 11;
-const EFFECT_ITEM_CHARGES: GameWord = 12;
-const EFFECT_REMOVED_ON_HIT: GameWord = 26;
-const EFFECT_GRIP_RESISTANCE: GameWord = 29;
-const EFFECT_TIMED_HERO_MARKER: GameWord = 73;
-const EFFECT_CONCEALED_ITEM: GameWord = 85;
-const EFFECT_HAZARD: GameWord = 86;
-const EFFECT_CURSE_INVERSION: GameWord = 128;
-const EFFECT_CELL_VALUE: GameWord = 130;
-const EFFECT_CONFUSION: GameWord = 137;
-const EFFECT_BROKEN_SHIELD: GameWord = 142;
-const EFFECT_ACTIVE_CELL_VALUE: GameWord = 147;
-const EFFECT_TO_HIT_BONUS: EffectKind = 153;
-const EFFECT_DAMAGE_BONUS: EffectKind = 154;
-const EFFECT_POWER_BONUS: EffectKind = 155;
-const EFFECT_HAZARD_TRIGGER: GameWord = 66;
-const HIDDEN_HAZARD_MARKER: GameWord = MASTER_VARIANT_MARK | 133;
-
-const TAG_NONE: GameWord = 0;
-const TAG_FASTENED_ITEM: GameWord = 1_003;
-const TAG_ON_PICK_UP: GameWord = 1_004;
-const TAG_ARRIVAL: GameWord = 1_009;
-const TAG_STRENGTH: GameWord = 1_030;
-const TAG_DAMAGE_BONUS: GameWord = 1_033;
-const TAG_ARMOUR_OR_POWER: GameWord = 1_034;
-const TAG_DEXTERITY: GameWord = 1_054;
-const TAG_TAUGHT_SPELL: GameWord = 1_047;
-const TAG_MAP_FIELD: GameWord = 1_118;
-
-const DEFINITION_COUNTDOWN_EVENT: GameInt = 174;
-const DEFINITION_REMOVAL_EVENT: GameInt = 142;
-const HAZARD_DISARMED_HANDLER: GameInt = 121;
-const RECORD_SUPPRESSES_EVENT: GameWord = 8;
 const AREA_HALF_DIVISOR: GameInt = 2;
 const AREA_SMALL_DIVISOR: GameInt = 7;
 const AREA_BASE_MAGNITUDE: GameInt = 1;
-const STAT_AGILITY: usize = 2;
 const SCHEDULE_NEXT_TURN: GameInt = 1;
+
+/// Property-group row selected when an effect creates a field trap.
+///
+/// These are sparse recovered catalog keys rather than magnitudes. Naming the
+/// two legal choices prevents the old list offsets from leaking into logic.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(usize)]
+enum CreatedFieldPropertyGroup {
+    /// Field created for a non-hero focus actor.
+    OtherActor = 21,
+    /// Field created while the hero is the focus actor.
+    Hero = 24,
+}
 
 #[derive(Clone, Debug, Default)]
 /// Persistent state for item operations.
@@ -157,21 +125,22 @@ pub trait ItemGameServices: TypeGameServices + EffectActionGameServices {
 }
 
 fn action_id(effect: &EffectRecord) -> u16 {
-    effect.kind & MASTER_VARIANT_INDEX_MASK
+    action_definition_from_record_kind(effect.kind)
+        .expect("definition-driven item effects store an action identity")
 }
 
 fn action_mask(definition: &crate::model::ActionDefinition) -> GameWord {
     definition.applicability.clear_mask()
 }
 
-fn transformed_amount(flags: GameWord, mut amount: GameInt) -> GameInt {
-    if flags & DEFINITION_REDUCES_AMOUNT != 0 {
+fn transformed_amount(flags: ActionDefinitionFlags, mut amount: GameInt) -> GameInt {
+    if flags.contains(ActionDefinitionFlags::REDUCES_AMOUNT) {
         amount = amount / DEFINITION_REDUCTION_DIVISOR + DEFINITION_REDUCTION_BASE;
     }
-    if flags & DEFINITION_QUADRUPLES_AMOUNT != 0 {
+    if flags.contains(ActionDefinitionFlags::QUADRUPLES_AMOUNT) {
         amount = amount.wrapping_mul(DEFINITION_QUADRUPLE_MULTIPLIER);
     }
-    if flags & DEFINITION_NEGATES_AMOUNT != 0 {
+    if flags.contains(ActionDefinitionFlags::NEGATES_AMOUNT) {
         amount = amount.wrapping_neg();
     }
     amount
@@ -397,8 +366,19 @@ pub fn resolve_strike_damage(
     const DAMAGE_DIE_DIVISOR: GameInt = 7;
     const BASE_DAMAGE: GameInt = 2;
     const ITEM_DAMAGE_CHANCE: GameInt = 34;
-    const BURN_STRIKES: [usize; 5] = [38, 79, 18, 56, 62];
-    const BURST_STRIKES: [usize; 4] = [81, 20, 55, 61];
+    const BURN_STRIKES: [ActionId; 5] = [
+        ActionId::FireBolt,
+        ActionId::Fireball,
+        ActionId::Burning,
+        ActionId::LineOfFire,
+        ActionId::SheetOfFire,
+    ];
+    const BURST_STRIKES: [ActionId; 4] = [
+        ActionId::ColdBall,
+        ActionId::Freeze,
+        ActionId::LineOfCold,
+        ActionId::SheetOfCold,
+    ];
 
     let definition_id = action_id(game.effects.get(source));
     let definition = game.type_catalog.required_action(definition_id).clone();
@@ -452,9 +432,15 @@ pub fn resolve_strike_damage(
     game.actors.get_mut(actor).stats.hit_points -= damage;
     if game.hero == Some(actor) {
         services.draw_hit_points(game, actor);
-        let damaging_capability = if BURN_STRIKES.contains(&usize::from(definition_id)) {
+        let damaging_capability = if BURN_STRIKES
+            .iter()
+            .any(|action| action.id() == definition_id)
+        {
             Some((ItemKindCapabilities::SCROLL, "burned"))
-        } else if BURST_STRIKES.contains(&usize::from(definition_id)) {
+        } else if BURST_STRIKES
+            .iter()
+            .any(|action| action.id() == definition_id)
+        {
             Some((ItemKindCapabilities::POTION, "burst"))
         } else {
             None
@@ -496,7 +482,7 @@ pub fn resolve_strike_damage(
         }
     }
     crate::typeall::visible_actor_reaction(&mut state.command.pool, game, services, actor);
-    if let Some(effect) = actor_effect(game, actor, EFFECT_REMOVED_ON_HIT) {
+    if let Some(effect) = actor_effect(game, actor, EffectKindId::Wandering.id()) {
         detach_actor_effect(&mut state.command.pool, game, actor, effect);
     }
     false
@@ -532,35 +518,50 @@ pub fn apply_definition_effect(
     let definition = game.type_catalog.required_action(definition_id).clone();
     let effect_kind = definition.effect_kind.record_kind();
     let mut existing = None;
-    if definition.flags & DEFINITION_UNIQUE != 0 {
+    if definition.flags.contains(ActionDefinitionFlags::UNIQUE) {
         existing = actor_effect(game, actor, effect_kind);
         if existing.is_some() {
             return false;
         }
     }
-    if definition.flags & DEFINITION_INVALIDATES_ACTORS != 0 {
+    if definition
+        .flags
+        .contains(ActionDefinitionFlags::INVALIDATES_ACTORS)
+    {
         mark_all_actor_squares_dirty(game);
     }
-    if definition.flags & DEFINITION_STACKS_AMOUNT != 0 {
+    if definition
+        .flags
+        .contains(ActionDefinitionFlags::STACKS_AMOUNT)
+    {
         existing = actor_effect(game, actor, effect_kind);
     }
-    let amount = transformed_amount(definition.flags.bits(), source_record.magnitude);
+    let amount = transformed_amount(definition.flags, source_record.magnitude);
     let effect = if let Some(existing) = existing {
         game.effects.get_mut(existing).magnitude =
             game.effects.get(existing).magnitude.wrapping_add(amount);
         existing
     } else {
         let mask = action_mask(&definition);
-        let tag = if definition.flags & DEFINITION_MODIFIES_STATE != 0 {
+        let tag = if definition
+            .flags
+            .contains(ActionDefinitionFlags::MODIFIES_STATE)
+        {
             game.actors.get_mut(actor).state_flags.insert(mask as u8);
             0
-        } else if definition.flags & DEFINITION_MODIFIES_MODES != 0 {
+        } else if definition
+            .flags
+            .contains(ActionDefinitionFlags::MODIFIES_MODES)
+        {
             game.actors.get_mut(actor).modes.insert(mask as u8);
             0
         } else {
             mask
         };
-        let strength = if definition.flags & DEFINITION_ZEROES_STRENGTH == 0 {
+        let strength = if !definition
+            .flags
+            .contains(ActionDefinitionFlags::ZEROES_STRENGTH)
+        {
             definition.strength as GameInt
         } else {
             0
@@ -583,7 +584,7 @@ pub fn apply_definition_effect(
             game,
             effect,
             EffectRecord {
-                kind: EFFECT_TIMED_HERO_MARKER,
+                kind: EffectKindId::TimedHeroMarker.id(),
                 magnitude: definition_id as GameInt,
                 ..EffectRecord::default()
             },
@@ -595,13 +596,24 @@ pub fn apply_definition_effect(
         effect
     };
 
-    if !source_record.flags.contains(RECORD_SUPPRESSES_EVENT)
-        && definition.flags & DEFINITION_SUPPRESSES_EVENT == 0
+    if !source_record.flags.contains(EffectFlags::SUPPRESSES_EVENT)
+        && !definition
+            .flags
+            .contains(ActionDefinitionFlags::SUPPRESSES_EVENT)
     {
-        let (callback, argument) = if definition.flags & DEFINITION_STACKS_AMOUNT != 0 {
-            (EventCallback::Other(DEFINITION_COUNTDOWN_EVENT), amount)
+        let (callback, argument) = if definition
+            .flags
+            .contains(ActionDefinitionFlags::STACKS_AMOUNT)
+        {
+            (
+                EventCallback::EffectHandler(DefinitionHandler::UpdateTimedEffect.id()),
+                amount,
+            )
         } else {
-            (EventCallback::Other(DEFINITION_REMOVAL_EVENT), 0)
+            (
+                EventCallback::EffectHandler(DefinitionHandler::DetachAndFreeEffect.id()),
+                0,
+            )
         };
         services.schedule_effect_event(
             game,
@@ -652,7 +664,7 @@ pub fn update_timed_effect(
         let remaining = game.effects.get(effect).magnitude;
         if remaining != 0 && game.hero == Some(actor) {
             if let Some(companion) = game.effects.get(effect).next {
-                if game.effects.get(companion).kind == EFFECT_TIMED_HERO_MARKER {
+                if game.effects.get(companion).kind == EffectKindId::TimedHeroMarker.id() {
                     let definition_id = game.effects.get(companion).magnitude as u16;
                     let text = &game
                         .type_catalog
@@ -701,18 +713,27 @@ pub fn apply_actor_effect(
     let action_record = game.effects.get(action).clone();
     let definition_id = action_id(&action_record);
     let definition = game.type_catalog.required_action(definition_id).clone();
-    let amount = transformed_amount(definition.flags.bits(), action_record.magnitude);
-    if definition.flags & DEFINITION_INVALIDATES_ACTORS != 0 {
+    let amount = transformed_amount(definition.flags, action_record.magnitude);
+    if definition
+        .flags
+        .contains(ActionDefinitionFlags::INVALIDATES_ACTORS)
+    {
         mark_all_actor_squares_dirty(game);
     }
-    if definition.flags & DEFINITION_INVALIDATES_TERRAIN != 0 {
+    if definition
+        .flags
+        .contains(ActionDefinitionFlags::INVALIDATES_TERRAIN)
+    {
         services.mark_terrain_grid(game);
     }
     let effect_kind = definition.effect_kind.record_kind();
     let mut cursor = actor_effect(game, actor, effect_kind);
     let mut changed = false;
     while let Some(mut effect) = cursor {
-        if definition.flags & DEFINITION_STACKS_AMOUNT != 0 {
+        if definition
+            .flags
+            .contains(ActionDefinitionFlags::STACKS_AMOUNT)
+        {
             game.effects.get_mut(effect).magnitude -= amount;
             if game.effects.get(effect).magnitude == 0 {
                 detach_actor_effect_run(&mut state.command.pool, game, actor, effect);
@@ -747,10 +768,16 @@ pub fn apply_actor_effect(
     }
     if changed && actor_effect(game, actor, effect_kind).is_none() {
         let mask = action_mask(&definition) as u8;
-        if definition.flags & DEFINITION_MODIFIES_STATE != 0 {
+        if definition
+            .flags
+            .contains(ActionDefinitionFlags::MODIFIES_STATE)
+        {
             game.actors.get_mut(actor).state_flags.0 &= !mask;
         }
-        if definition.flags & DEFINITION_MODIFIES_MODES != 0 {
+        if definition
+            .flags
+            .contains(ActionDefinitionFlags::MODIFIES_MODES)
+        {
             game.actors.get_mut(actor).modes.clear_mask(mask);
         }
     }
@@ -803,8 +830,8 @@ pub fn reveal_hidden_hazard(
 ) -> bool {
     let mut item = game.map.cell(position).floor_items;
     while let Some(current) = item {
-        if item_effect(game, current, EFFECT_CONCEALED_ITEM).is_none()
-            && item_effect(game, current, HIDDEN_HAZARD_MARKER).is_some()
+        if item_effect(game, current, EffectKindId::ConcealedItem.id()).is_none()
+            && item_effect(game, current, ActionId::Food.record_kind()).is_some()
         {
             let record = game.items.get(current);
             let glyph = game.item_catalog.kind(record.item_class, record.kind).glyph;
@@ -845,14 +872,16 @@ pub fn clear_map_hazard(
     while let Some(current) = item {
         let record = game.items.get(current);
         let is_hazard = game.item_catalog.kind(record.item_class, record.kind).glyph == b'^'
-            || item_effect(game, current, EFFECT_HAZARD).is_some();
+            || item_effect(game, current, EffectKindId::Hazard.id()).is_some();
         if is_hazard {
-            if let Some(trigger) = item_effect(game, current, EFFECT_HAZARD_TRIGGER) {
-                game.effects.get_mut(trigger).handler = HAZARD_DISARMED_HANDLER;
+            if let Some(trigger) = item_effect(game, current, EffectKindId::HazardTrigger.id()) {
+                game.effects.get_mut(trigger).handler =
+                    DefinitionHandler::ShowClosedDoorMessage.id();
             }
-            if let Some(concealment) = item_effect(game, current, EFFECT_CONCEALED_ITEM) {
-                game.effects.get_mut(concealment).kind = EFFECT_NONE;
-                game.effects.get_mut(concealment).tag = TAG_NONE;
+            if let Some(concealment) = item_effect(game, current, EffectKindId::ConcealedItem.id())
+            {
+                game.effects.get_mut(concealment).kind = EffectKindId::None.id();
+                game.effects.get_mut(concealment).tag = EffectTagId::None.id();
             }
             let glyph = map_cell_glyph(game, services, position) as u8;
             game.map.cell_mut(position).screen.glyph = glyph;
@@ -889,15 +918,6 @@ pub fn split_source_records(
     source: Id<EffectRecord>,
     position: Position,
 ) -> bool {
-    const PRIMARY_A: GameWord = MASTER_VARIANT_MARK | 62;
-    const PRIMARY_B: GameWord = MASTER_VARIANT_MARK | 61;
-    const PRIMARY_C: GameWord = MASTER_VARIANT_MARK | 63;
-    const SOURCE_A: GameWord = MASTER_VARIANT_MARK | 79;
-    const SOURCE_B: GameWord = MASTER_VARIANT_MARK | 81;
-    const SECONDARY_A: GameWord = MASTER_VARIANT_MARK | 42;
-    const SECONDARY_B: GameWord = MASTER_VARIANT_MARK | 31;
-    const EXTRA_A: GameWord = MASTER_VARIANT_MARK | 32;
-    const EXTRA_B: GameWord = MASTER_VARIANT_MARK | 20;
     services.play_sound_effect(SoundEffect::CrackleDescending);
     let source_record = game.effects.get(source).clone();
     let divisor = game
@@ -908,9 +928,9 @@ pub fn split_source_records(
     let scratch = allocate_pool_record(&mut state.command.pool, game);
     *game.effects.get_mut(scratch) = EffectRecord {
         kind: match source_record.kind {
-            SOURCE_A => PRIMARY_A,
-            SOURCE_B => PRIMARY_B,
-            _ => PRIMARY_C,
+            kind if kind == ActionId::Fireball.record_kind() => ActionId::SheetOfFire.record_kind(),
+            kind if kind == ActionId::ColdBall.record_kind() => ActionId::SheetOfCold.record_kind(),
+            _ => ActionId::SheetOfLightning.record_kind(),
         },
         magnitude: source_record.magnitude,
         ..EffectRecord::default()
@@ -918,7 +938,10 @@ pub fn split_source_records(
     apply_bounded_area(game, services, scratch, count, position);
     game.effects.get_mut(scratch).magnitude =
         source_record.magnitude / AREA_HALF_DIVISOR + AREA_BASE_MAGNITUDE;
-    for kind in [SECONDARY_A, SECONDARY_B] {
+    for kind in [
+        ActionId::Concussion.record_kind(),
+        ActionId::Stun.record_kind(),
+    ] {
         game.effects.get_mut(scratch).kind = kind;
         apply_bounded_area(
             game,
@@ -928,8 +951,8 @@ pub fn split_source_records(
             position,
         );
     }
-    if source_record.kind == SOURCE_A {
-        game.effects.get_mut(scratch).kind = EXTRA_A;
+    if source_record.kind == ActionId::Fireball.record_kind() {
+        game.effects.get_mut(scratch).kind = ActionId::SmokeCloud.record_kind();
         apply_bounded_area(
             game,
             services,
@@ -937,8 +960,8 @@ pub fn split_source_records(
             count / AREA_SMALL_DIVISOR + AREA_BASE_MAGNITUDE,
             position,
         );
-    } else if source_record.kind == SOURCE_B {
-        game.effects.get_mut(scratch).kind = EXTRA_B;
+    } else if source_record.kind == ActionId::ColdBall.record_kind() {
+        game.effects.get_mut(scratch).kind = ActionId::Freeze.record_kind();
         apply_bounded_area(
             game,
             services,
@@ -1036,11 +1059,11 @@ pub fn scan_actor_cell_objects(
     let position = game.actors.get(actor).position;
     let mut item = game.map.cell(position).floor_items;
     while let Some(current) = item {
-        if item_effect(game, current, EFFECT_CELL_VALUE).is_some() {
+        if item_effect(game, current, EffectKindId::CellValue.id()).is_some() {
             accumulate_record_value(game, services, actor);
             return false;
         }
-        if item_effect(game, current, EFFECT_ACTIVE_CELL_VALUE).is_some() {
+        if item_effect(game, current, EffectKindId::ActiveCellValue.id()).is_some() {
             update_active_record_value(game, services, actor);
             return false;
         }
@@ -1074,15 +1097,15 @@ pub fn apply_pit_trap(
     const BOULDER_THRESHOLD: GameInt = 20;
     const KEEPER_THRESHOLD: GameInt = 25;
     const HOLD_TURNS_PER_LEVEL: GameInt = 30;
-    const STUN_DEFINITION: GameWord = MASTER_VARIANT_MARK | 31;
-    const RELEASE_EVENT: GameInt = 150;
     let source_record = game.effects.get(source).clone();
-    let agility = GameInt::from(game.actors.get(victim).stats.base_stats[STAT_AGILITY]);
+    let agility = GameInt::from(
+        game.actors.get(victim).stats.base_stats[ActorAttribute::Constitution.index()],
+    );
     let avoidance = crate::itemcmd::ItemCommandGameServices::total_actor_effect(
         services,
         game,
         victim,
-        TAG_DEXTERITY,
+        EffectTagId::Dexterity.id(),
         agility,
     );
     if services.random_below(PERCENT_ROLL_FACES) - 1 + source_record.magnitude < avoidance {
@@ -1108,7 +1131,7 @@ pub fn apply_pit_trap(
         victim,
         None,
         trap_level.wrapping_mul(HOLD_TURNS_PER_LEVEL),
-        EventCallback::Other(RELEASE_EVENT),
+        EventCallback::EffectHandler(DefinitionHandler::ClearOtherFlags.id()),
         GameInt::from(ActorModes::HELD),
     );
     if trap_level < SPIKE_THRESHOLD {
@@ -1126,7 +1149,7 @@ pub fn apply_pit_trap(
         services.write_message_line("you are stunned");
         let stun = allocate_pool_record(&mut state.command.pool, game);
         *game.effects.get_mut(stun) = EffectRecord {
-            kind: STUN_DEFINITION,
+            kind: ActionId::Stun.record_kind(),
             magnitude: trap_level,
             ..EffectRecord::default()
         };
@@ -1188,13 +1211,12 @@ pub fn apply_web_to_actor(
     const STRENGTH_DIVISOR: GameInt = 6;
     const ESCAPE_THRESHOLD: GameInt = 17;
     const HOLD_TICKS_PER_LEVEL: GameInt = 50;
-    const RELEASE_EVENT: GameInt = 150;
     let strength = GameInt::from(game.actors.get(actor).stats.base_stats[0]);
     let strength = crate::itemcmd::ItemCommandGameServices::total_actor_effect(
         services,
         game,
         actor,
-        TAG_STRENGTH,
+        EffectTagId::Strength.id(),
         strength,
     );
     if strength - game.effects.get(source).magnitude / STRENGTH_DIVISOR > ESCAPE_THRESHOLD {
@@ -1223,7 +1245,7 @@ pub fn apply_web_to_actor(
         actor,
         None,
         web_level.wrapping_mul(HOLD_TICKS_PER_LEVEL),
-        EventCallback::Other(RELEASE_EVENT),
+        EventCallback::EffectHandler(DefinitionHandler::ClearOtherFlags.id()),
         GameInt::from(ActorModes::HELD),
     );
     false
@@ -1241,33 +1263,28 @@ pub fn create_item_in_empty_cell(
     source: Id<EffectRecord>,
     position: Position,
 ) -> bool {
-    const FIELD_ITEM_CLASS: u8 = 8;
-    const FIELD_ITEM_KIND: usize = 0;
-    const FIELD_ITEM_VARIANT: usize = 1;
-    const HERO_FIELD_PROPERTY_GROUP: usize = 24;
-    const OTHER_FIELD_PROPERTY_GROUP: usize = 21;
     let mut cursor = game.map.cell(position).floor_items;
     while let Some(item) = cursor {
-        if item_effect(game, item, EFFECT_ACTIVE_CELL_VALUE).is_some() {
+        if item_effect(game, item, EffectKindId::ActiveCellValue.id()).is_some() {
             return false;
         }
         cursor = game.items.get(item).next;
     }
     let property_group = if game.focus_actor == game.hero {
-        HERO_FIELD_PROPERTY_GROUP
+        CreatedFieldPropertyGroup::Hero
     } else {
-        OTHER_FIELD_PROPERTY_GROUP
+        CreatedFieldPropertyGroup::OtherActor
     };
     let Some(item) = manufacture_item(
         game,
         services,
         ItemManufactureRequest {
-            item_class: FIELD_ITEM_CLASS,
-            kind: Some(FIELD_ITEM_KIND),
-            variant: Some(FIELD_ITEM_VARIANT),
+            item_class: ItemClass::Traps as u8,
+            kind: Some(TrapKind::Trap as usize),
+            variant: Some(TrapVariant::CreatedField as usize),
             level: game.effects.get(source).magnitude,
             enchantment: None,
-            property_group: Some(property_group),
+            property_group: Some(property_group as usize),
         },
     ) else {
         return false;
@@ -1275,9 +1292,9 @@ pub fn create_item_in_empty_cell(
     add_object_chain_to_cell(game, services, position, Some(item));
     if let Some(actor) = game.map.cell(position).actor {
         if game.hero == Some(actor) {
-            services.run_item_effects_for_actor(game, item, TAG_MAP_FIELD, actor);
+            services.run_item_effects_for_actor(game, item, EffectTagId::MapField.id(), actor);
         }
-        services.run_item_effects_for_actor(game, item, TAG_ARRIVAL, actor);
+        services.run_item_effects_for_actor(game, item, EffectTagId::Arrival.id(), actor);
     }
     true
 }
@@ -1326,7 +1343,7 @@ pub fn apply_actor_boost(
     let upper = QUALITY_RANGE - amount;
     let gain = QUALITY_RANGE - services.random_below(upper);
     game.items.get_mut(item).quality = game.items.get(item).quality.wrapping_add(gain as u8);
-    let suffix = if let Some(damage) = item_effect(game, item, EFFECT_BROKEN_SHIELD) {
+    let suffix = if let Some(damage) = item_effect(game, item, EffectKindId::Broken.id()) {
         game.effects.get_mut(damage).magnitude -= amount;
         if game.effects.get(damage).magnitude <= 1 {
             detach_item_effect_run(&mut state.command.pool, game, item, damage);
@@ -1338,7 +1355,7 @@ pub fn apply_actor_boost(
         "strengthened"
     };
     services.write_message_line(&format!("the{name} is {suffix}"));
-    if item_effect(game, item, EFFECT_CURSE_INVERSION).is_none()
+    if item_effect(game, item, EffectKindId::ActorCurse.id()).is_none()
         && game.items.get(item).quality > MAXIMUM_QUALITY
     {
         game.items.get_mut(item).quality = RESET_QUALITY;
@@ -1363,8 +1380,6 @@ pub fn trigger_cell_transition(
 ) -> bool {
     const DROP_ROLL_FACES: GameInt = 10;
     const DROP_ROLL_UNDER: GameInt = 4;
-    const DROP_ITEM_CLASS: u8 = 9;
-    const DROP_ITEM_KIND: usize = 9;
     const DROP_ITEM_LEVEL: GameInt = 1;
     if game.map.cell(position).terrain == TerrainKind::WALLED {
         game.map.cell_mut(position).terrain = TerrainKind::OCCUPIED;
@@ -1373,8 +1388,8 @@ pub fn trigger_cell_transition(
                 game,
                 services,
                 ItemManufactureRequest {
-                    item_class: DROP_ITEM_CLASS,
-                    kind: Some(DROP_ITEM_KIND),
+                    item_class: ItemClass::TerrainAndFixtures as u8,
+                    kind: Some(TerrainFixtureKind::Rubble as usize),
                     variant: None,
                     level: DROP_ITEM_LEVEL,
                     enchantment: None,
@@ -1447,8 +1462,8 @@ pub fn apply_potion_effect(
         services.write_message_line("nothing happens!");
         return false;
     };
-    let mut amount = transformed_amount(definition.flags.bits(), potion_record.magnitude);
-    if definition.effect_kind.record_kind() == EFFECT_DAMAGE_BONUS {
+    let mut amount = transformed_amount(definition.flags, potion_record.magnitude);
+    if definition.effect_kind.record_kind() == EffectKindId::DamageBonus.id() {
         amount /= DAMAGE_DIVISOR;
         if amount == 0 {
             amount = 1;
@@ -1457,13 +1472,13 @@ pub fn apply_potion_effect(
             amount = 0;
         }
     }
-    if definition.effect_kind.record_kind() == EFFECT_TO_HIT_BONUS {
+    if definition.effect_kind.record_kind() == EffectKindId::ToHitBonus.id() {
         amount = amount.wrapping_mul(TO_HIT_MULTIPLIER);
         if game.effects.get(effect).magnitude + amount > TO_HIT_MAXIMUM {
             amount = 0;
         }
     }
-    if definition.effect_kind.record_kind() == EFFECT_POWER_BONUS
+    if definition.effect_kind.record_kind() == EffectKindId::PowerBonus.id()
         && game.effects.get(effect).magnitude + amount > POWER_MAXIMUM
     {
         amount = 0;
@@ -1524,7 +1539,6 @@ pub fn walk_mutating_effects(
     mut owner: Option<Id<Item>>,
     tag: GameWord,
 ) -> bool {
-    const HANDLER_RUNNING: GameWord = 8;
     while let Some(item) = owner {
         let mut effect = game.effects.find_by_tag(game.items.get(item).effects, tag);
         while let Some(current) = effect {
@@ -1546,9 +1560,12 @@ pub fn walk_mutating_effects(
             }
             let handler = game.effects.get(current).handler;
             if handler != 0 {
-                game.effects.get_mut(current).flags.insert(HANDLER_RUNNING);
+                game.effects
+                    .get_mut(current)
+                    .flags
+                    .insert(EffectFlags::HANDLER_RUNNING);
                 services.dispatch_mutating_item_handler(game, handler, item, current);
-                game.effects.get_mut(current).flags.0 &= !HANDLER_RUNNING;
+                game.effects.get_mut(current).flags.0 &= !EffectFlags::HANDLER_RUNNING;
             }
             effect = if original_next
                 .is_some_and(|next| game.effects.get(next).flags.0 != EffectFlags::FREED)
@@ -1583,7 +1600,7 @@ pub fn consume_eligible_effect(
     let mut effect = game.items.get(owner).effects;
     while let Some(current) = effect {
         let record = game.effects.get(current);
-        if record.kind & MASTER_VARIANT_MARK != 0 && record.magnitude <= limit {
+        if action_definition_from_record_kind(record.kind).is_some() && record.magnitude <= limit {
             detach_item_effect_run(&mut state.command.pool, game, owner, current);
             services.write_message_line("the magical aura fades away");
             break;
@@ -1611,7 +1628,7 @@ pub fn process_charged_wand(
     const FUMBLE_ROLL: GameInt = 20;
     const FUMBLE_LIMIT: GameInt = 2;
     const EXPLOSION_CHANCE: GameInt = 51;
-    if let Some(charge) = item_effect(game, wand, EFFECT_ITEM_CHARGES) {
+    if let Some(charge) = item_effect(game, wand, EffectKindId::ItemCharges.id()) {
         game.effects.get_mut(charge).magnitude +=
             game.effects.get(source).magnitude / CHARGE_DIVISOR + 1;
         if (game.effects.get(charge).magnitude > OVERLOAD_CHARGE
@@ -1685,7 +1702,7 @@ pub fn apply_potion_to_held_item(
             (
                 slots.right_hand(),
                 slots.left_hand(),
-                slots.items[crate::model::EquipmentSlots::SHIELD_ARM],
+                slots.items[crate::model::EquipmentSlot::ShieldArm.index()],
             )
         })
         .unwrap_or((None, None, None));
@@ -1744,25 +1761,25 @@ pub fn spawn_random_single_record(
     game: &mut GameState,
     services: &mut impl ItemGameServices,
 ) -> bool {
-    const PRIMARY_A: GameWord = MASTER_VARIANT_MARK | 62;
-    const PRIMARY_B: GameWord = MASTER_VARIANT_MARK | 61;
-    const PRIMARY_C: GameWord = MASTER_VARIANT_MARK | 63;
     const KIND_ROLL: GameInt = 10;
     const PRIMARY_A_LIMIT: GameInt = 4;
     const PRIMARY_B_LIMIT: GameInt = 6;
     const LEVEL_DIVISOR: GameInt = 4;
     services.play_sound_effect(SoundEffect::CrackleDescending);
     let kind = if services.random_below(KIND_ROLL) < PRIMARY_A_LIMIT {
-        PRIMARY_A
+        ActionId::SheetOfFire.record_kind()
     } else if services.random_below(KIND_ROLL) < PRIMARY_B_LIMIT {
-        PRIMARY_B
+        ActionId::SheetOfCold.record_kind()
     } else {
-        PRIMARY_C
+        ActionId::SheetOfLightning.record_kind()
     };
     let magnitude = game.dungeon_level / LEVEL_DIVISOR + AREA_BASE_MAGNITUDE;
     let divisor = game
         .type_catalog
-        .required_action(kind & MASTER_VARIANT_INDEX_MASK)
+        .required_action(
+            action_definition_from_record_kind(kind)
+                .expect("random sheet effects store an action identity"),
+        )
         .amount_divisor;
     let radius = magnitude / GameInt::from(divisor);
     let record = allocate_pool_record(&mut state.command.pool, game);
@@ -1827,7 +1844,7 @@ pub fn resolve_actor_cast(
     let Some(target) = game.actors.get(actor).quarry else {
         return true;
     };
-    if actor_effect(game, actor, EFFECT_CONFUSION).is_some() {
+    if actor_effect(game, actor, EffectKindId::Confusion.id()).is_some() {
         let direction = loop {
             if let Some(direction) = rolled_direction(services.random_below(DIRECTION_ROLL_FACES)) {
                 break direction;
@@ -1837,7 +1854,7 @@ pub fn resolve_actor_cast(
             services, game, actor, direction,
         );
     }
-    if let Some(effect) = actor_effect(game, target, EFFECT_REMOVED_ON_HIT) {
+    if let Some(effect) = actor_effect(game, target, EffectKindId::Wandering.id()) {
         detach_actor_effect(&mut state.command.pool, game, target, effect);
     }
     let caster_visible = !game
@@ -1881,7 +1898,7 @@ pub fn resolve_actor_cast(
             services,
             game,
             actor,
-            TAG_DAMAGE_BONUS,
+            EffectTagId::DamageBonus.id(),
             GameInt::from(game.actors.get(actor).stats.damage),
         );
     }
@@ -1913,7 +1930,7 @@ pub fn resolve_actor_cast(
             services,
             game,
             target,
-            EFFECT_GRIP_RESISTANCE,
+            EffectKindId::GripResistance.id(),
             0,
         );
         if game.hero != Some(target) {
@@ -1925,7 +1942,7 @@ pub fn resolve_actor_cast(
             services,
             game,
             target,
-            TAG_ARMOUR_OR_POWER,
+            EffectTagId::ArmourOrPower.id(),
             GameInt::from(game.actors.get(target).stats.armour_base),
         )
         .min(MAXIMUM_RESISTANCE_PERCENT);
@@ -2181,7 +2198,7 @@ pub fn move_actor_along_line(
     const COLLISION_APPEARANCE: u8 = 50;
     const SCROLL_MARGIN: GameInt = 4;
     let start = game.actors.get(actor).position;
-    if game.effects.get(movement).kind == EFFECT_ITEM_FLIGHT
+    if game.effects.get(movement).kind == EffectKindId::ItemFlight.id()
         && game.effects.get(movement).magnitude == 0
     {
         return false;
@@ -2313,8 +2330,6 @@ pub fn craft_item_attachment(
     const ATTEMPT_DIVISOR: GameInt = 5;
     const SHATTER_ROLL_MULTIPLIER: GameInt = 3;
     const ATTACHMENT_LEVEL_DIVISOR: u8 = 2;
-    const PICKUP_HANDLER: GameInt = 110;
-    const FASTENED_HANDLER: GameInt = 123;
     if game.actors.get(actor).equipment.is_none() {
         return false;
     }
@@ -2367,14 +2382,14 @@ pub fn craft_item_attachment(
         }
         let Some(book) = book else {
             services.write_message_line("none");
-            walk_mutating_effects(game, services, Some(tool), TAG_ON_PICK_UP);
+            walk_mutating_effects(game, services, Some(tool), EffectTagId::OnPickUp.id());
             return false;
         };
         clear_screen_entries(&mut state.command.menu);
         let mut page = list_spellbook_pages(&mut state.command, game, book);
         if state.command.menu.entries.is_empty() {
             services.write_message_line("no pages in spellbook!");
-            walk_mutating_effects(game, services, Some(tool), TAG_ON_PICK_UP);
+            walk_mutating_effects(game, services, Some(tool), EffectTagId::OnPickUp.id());
             return false;
         }
         if state.command.menu.entries.len() > 1 {
@@ -2382,7 +2397,7 @@ pub fn craft_item_attachment(
         }
         let Some(page) = page else {
             services.write_message_line("none");
-            walk_mutating_effects(game, services, Some(tool), TAG_ON_PICK_UP);
+            walk_mutating_effects(game, services, Some(tool), EffectTagId::OnPickUp.id());
             return false;
         };
 
@@ -2390,11 +2405,11 @@ pub fn craft_item_attachment(
         let mut record = game.items.get(page).effects;
         while let Some(effect) = record {
             let snapshot = game.effects.get(effect);
-            let definition = snapshot.kind & MASTER_VARIANT_INDEX_MASK;
-            let craftable = snapshot.kind & MASTER_VARIANT_MARK != 0
+            let definition = action_definition_from_record_kind(snapshot.kind);
+            let craftable = definition.is_some()
                 && game
                     .type_catalog
-                    .action(definition)
+                    .action(definition.expect("checked above"))
                     .map(|action| action.craft_attachment)
                     .unwrap_or_default()
                     != CraftAttachmentKind::Unsupported;
@@ -2440,7 +2455,8 @@ pub fn craft_item_attachment(
             return true;
         }
         let selected_record = game.effects.get(selected).clone();
-        let definition_id = selected_record.kind & MASTER_VARIANT_INDEX_MASK;
+        let definition_id = action_definition_from_record_kind(selected_record.kind)
+            .expect("crafting choices contain action definitions");
         let scale = GameInt::from(game.actors.get(actor).level / ATTACHMENT_LEVEL_DIVISOR);
         match game
             .type_catalog
@@ -2455,8 +2471,8 @@ pub fn craft_item_attachment(
                     selected_record.kind,
                     selected_record.strength,
                     scale,
-                    TAG_ON_PICK_UP,
-                    PICKUP_HANDLER,
+                    EffectTagId::OnPickUp.id(),
+                    DefinitionHandler::ExecutePositionCallbacks.id(),
                 );
                 let mut head = game.items.get(tool).effects;
                 attach_generation_record(
@@ -2472,8 +2488,8 @@ pub fn craft_item_attachment(
                     selected_record.kind,
                     selected_record.strength,
                     scale,
-                    TAG_FASTENED_ITEM,
-                    FASTENED_HANDLER,
+                    EffectTagId::FastenedItem.id(),
+                    DefinitionHandler::ApplyActorEffect.id(),
                 );
                 let mut head = game.items.get(tool).effects;
                 attach_generation_record(&mut game.effects, &mut head, fastened, 0);
@@ -2491,7 +2507,7 @@ pub fn craft_item_attachment(
                     selected_record.kind,
                     selected_record.strength,
                     scale,
-                    TAG_TAUGHT_SPELL,
+                    EffectTagId::TaughtSpell.id(),
                     handler,
                 );
                 let mut head = game.items.get(tool).effects;
@@ -2516,7 +2532,7 @@ pub fn craft_item_attachment(
         services.write_message_line(&format!("adding{name} to gem"));
         attempt += 1;
     }
-    walk_mutating_effects(game, services, Some(tool), TAG_ON_PICK_UP);
+    walk_mutating_effects(game, services, Some(tool), EffectTagId::OnPickUp.id());
     true
 }
 
@@ -2589,7 +2605,7 @@ pub fn transfer_selected_item(
     clear_screen_entries(&mut state.command.menu);
     let mut effect = game.items.get(source).effects;
     while let Some(record) = effect {
-        if game.effects.get(record).kind & MASTER_VARIANT_MARK != 0 {
+        if action_definition_from_record_kind(game.effects.get(record).kind).is_some() {
             add_text_list_entry(
                 &mut state.command.menu,
                 game,
@@ -2635,7 +2651,10 @@ pub fn transfer_selected_item(
     let selected_kind = game.effects.get(selected).kind;
     let spell_level = game
         .type_catalog
-        .required_action(selected_kind & MASTER_VARIANT_INDEX_MASK)
+        .required_action(
+            action_definition_from_record_kind(selected_kind)
+                .expect("spellbook entries contain action definitions"),
+        )
         .spell_level;
     for _ in 0..spell_level {
         target = game
@@ -2647,7 +2666,9 @@ pub fn transfer_selected_item(
     let mut insertion = game.items.get(target).effects;
     while let Some(current) = insertion {
         let current_kind = game.effects.get(current).kind;
-        if current_kind & MASTER_VARIANT_MARK != 0 && current_kind as i16 >= selected_kind as i16 {
+        if action_definition_from_record_kind(current_kind).is_some()
+            && current_kind as i16 >= selected_kind as i16
+        {
             break;
         }
         insertion = game.effects.get(current).next;
@@ -2696,13 +2717,16 @@ mod tests {
 
     #[test]
     fn definition_amount_transform_preserves_recovered_order() {
-        assert_eq!(transformed_amount(0, 19), 19);
-        assert_eq!(transformed_amount(DEFINITION_REDUCES_AMOUNT, 19), 4);
+        assert_eq!(transformed_amount(ActionDefinitionFlags::NONE, 19), 19);
+        assert_eq!(
+            transformed_amount(ActionDefinitionFlags::REDUCES_AMOUNT, 19),
+            4
+        );
         assert_eq!(
             transformed_amount(
-                DEFINITION_REDUCES_AMOUNT
-                    | DEFINITION_QUADRUPLES_AMOUNT
-                    | DEFINITION_NEGATES_AMOUNT,
+                ActionDefinitionFlags::REDUCES_AMOUNT
+                    .union(ActionDefinitionFlags::QUADRUPLES_AMOUNT)
+                    .union(ActionDefinitionFlags::NEGATES_AMOUNT),
                 19,
             ),
             -16

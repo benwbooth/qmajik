@@ -8,25 +8,15 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use crate::catalog_symbols::{EffectKindId, EffectTagId};
 use crate::model::{
-    Actor, ActorStateFlags, Arena, EffectFlags, EffectRecord, EquipmentSlots, EventRecord, GameInt,
-    GameState, Id, Item, ItemFlags, Position,
+    Actor, ActorAttribute, ActorSpeciesKind, ActorStateFlags, Arena, CharacterClass, EffectFlags,
+    EffectRecord, EquipmentSlots, EventRecord, GameInt, GameState, Id, Item, ItemDescriptorFlags,
+    ItemFlags, Position,
 };
 use crate::platform::{MessageSink, RandomSource, SoundEffect, SoundSink};
 
 const SAVED_BUNDLE_LIMIT: usize = 99;
-const DESCRIPTOR_HAS_DAMAGE_DICE: u16 = 256;
-const EFFECT_REMOVED_ON_HIT: u16 = 26;
-const EFFECT_GRIP_RESISTANCE: u16 = 29;
-const EFFECT_POISON: u16 = 76;
-const TAG_ITEM_IMPACT: u16 = 1_026;
-const TAG_STRENGTH: u16 = 1_030;
-const TAG_DAMAGE_BONUS: u16 = 1_033;
-const TAG_ARMOUR_OR_POWER: u16 = 1_034;
-const TAG_TOUCH_PRIMARY: u16 = 1_029;
-const STRENGTH_BASE_STAT_INDEX: usize = 0;
-const HERO_ACTOR_KIND: u8 = 0;
-
 const STRENGTH_DAMAGE_THRESHOLD: GameInt = 18;
 const STRENGTH_DAMAGE_DIVISOR: GameInt = 2;
 const NONHERO_GRIP_RESISTANCE_MULTIPLIER: GameInt = 3;
@@ -37,7 +27,16 @@ const HEALTH_TIER_MAXIMUM_INDEX: usize = 5;
 const PAIN_ROLL_FACES: GameInt = 20;
 const PAIN_ROLL_THRESHOLD: GameInt = 3;
 
-const DUAL_WIELDING_CLASSES: [u8; 8] = [1, 21, 4, 5, 3, 13, 15, 6];
+const DUAL_WIELDING_CLASSES: [CharacterClass; 8] = [
+    CharacterClass::Fighter,
+    CharacterClass::Samurai,
+    CharacterClass::Knight,
+    CharacterClass::Assassin,
+    CharacterClass::Ranger,
+    CharacterClass::Ninja,
+    CharacterClass::Paladin,
+    CharacterClass::Monk,
+];
 const HEALTH_MESSAGES: [&str; 6] = [
     " mortally injured!",
     " slightly hurt!",
@@ -614,7 +613,7 @@ fn corrode_weapon(
 ) {
     if game
         .effects
-        .find_by_kind(game.items.get(item).effects, EFFECT_POISON)
+        .find_by_kind(game.items.get(item).effects, EffectKindId::Poison.id())
         .is_none()
     {
         return;
@@ -660,12 +659,15 @@ fn apply_weapon_damage(
         .kind(item_record.item_class, item_record.kind)
         .variants[usize::from(item_record.variant)]
     .clone();
-    if descriptor.flags & DESCRIPTOR_HAS_DAMAGE_DICE != 0 {
+    if descriptor
+        .flags
+        .contains(ItemDescriptorFlags::HAS_DAMAGE_DICE)
+    {
         let dice = descriptor.secondary_dice;
         *damage = damage.wrapping_add(services.roll_dice_total(dice.base, dice.count, dice.faces));
     }
     let effects = game.items.get(item).effects;
-    services.run_item_impact_effects(game, effects, TAG_ITEM_IMPACT, defender);
+    services.run_item_impact_effects(game, effects, EffectTagId::ItemImpact.id(), defender);
     if game
         .actors
         .get(defender)
@@ -700,17 +702,19 @@ pub fn melee_apply_hit_damage(
     defender: Id<Actor>,
 ) -> bool {
     let base_strength =
-        GameInt::from(game.actors.get(attacker).stats.base_stats[STRENGTH_BASE_STAT_INDEX]);
-    let strength = services.total_actor_effect(game, attacker, TAG_STRENGTH, base_strength);
+        GameInt::from(game.actors.get(attacker).stats.base_stats[ActorAttribute::Strength.index()]);
+    let strength =
+        services.total_actor_effect(game, attacker, EffectTagId::Strength.id(), base_strength);
     let mut damage = ((strength - STRENGTH_DAMAGE_THRESHOLD) / STRENGTH_DAMAGE_DIVISOR).max(0);
     damage = damage.wrapping_add(services.total_actor_effect(
         game,
         attacker,
-        TAG_DAMAGE_BONUS,
+        EffectTagId::DamageBonus.id(),
         GameInt::from(game.actors.get(attacker).stats.damage),
     ));
 
-    let mut armour = services.total_actor_effect(game, defender, EFFECT_GRIP_RESISTANCE, 0);
+    let mut armour =
+        services.total_actor_effect(game, defender, EffectKindId::GripResistance.id(), 0);
     if game.hero != Some(defender) {
         armour = armour.wrapping_mul(NONHERO_GRIP_RESISTANCE_MULTIPLIER);
     }
@@ -729,7 +733,9 @@ pub fn melee_apply_hit_damage(
                 .item_catalog
                 .kind(record.item_class, record.kind)
                 .variants[usize::from(record.variant)];
-            descriptor.flags & DESCRIPTOR_HAS_DAMAGE_DICE != 0
+            descriptor
+                .flags
+                .contains(ItemDescriptorFlags::HAS_DAMAGE_DICE)
         };
         if apply_weapon_damage(game, services, defender, item, &mut damage) {
             return true;
@@ -738,9 +744,10 @@ pub fn melee_apply_hit_damage(
 
     let attacker_record = game.actors.get(attacker);
     let dual_wield_gate = !weapon_rolled
-        || (attacker_record.kind_index == HERO_ACTOR_KIND
+        || (attacker_record.kind_index == ActorSpeciesKind::Human as u8
             && strength > STRENGTH_DAMAGE_THRESHOLD
-            && DUAL_WIELDING_CLASSES.contains(&attacker_record.variant.0));
+            && CharacterClass::from_index(attacker_record.variant.0)
+                .is_some_and(|class| DUAL_WIELDING_CLASSES.contains(&class)));
     if dual_wield_gate {
         if let Some(item) = left_hand.filter(|left| Some(*left) != right_hand) {
             corrode_weapon(game, services, attacker, item, false);
@@ -750,8 +757,7 @@ pub fn melee_apply_hit_damage(
                     .kind(record.item_class, record.kind)
                     .variants[usize::from(record.variant)]
                 .flags
-                    & DESCRIPTOR_HAS_DAMAGE_DICE
-                    != 0
+                .contains(ItemDescriptorFlags::HAS_DAMAGE_DICE)
             };
             if has_damage_dice {
                 if weapon_rolled {
@@ -780,17 +786,17 @@ fn finish_melee_damage(
     mut damage: GameInt,
     mut armour: GameInt,
 ) -> bool {
-    if let Some(effect) = game
-        .effects
-        .find_by_tag(game.actors.get(defender).effects, TAG_TOUCH_PRIMARY)
-    {
+    if let Some(effect) = game.effects.find_by_tag(
+        game.actors.get(defender).effects,
+        EffectTagId::TouchPrimary.id(),
+    ) {
         services.dispatch_damage_handler(game, defender, effect);
     }
     damage = services.intercept_damage_with_shield(game, defender, damage);
     armour = armour.wrapping_add(services.total_actor_effect(
         game,
         defender,
-        TAG_ARMOUR_OR_POWER,
+        EffectTagId::ArmourOrPower.id(),
         GameInt::from(game.actors.get(defender).stats.armour_base),
     ));
     armour = armour.min(MAXIMUM_ARMOUR_PERCENT);
@@ -861,10 +867,10 @@ fn finish_melee_damage(
     {
         return true;
     }
-    if let Some(effect) = game
-        .effects
-        .find_by_kind(game.actors.get(defender).effects, EFFECT_REMOVED_ON_HIT)
-    {
+    if let Some(effect) = game.effects.find_by_kind(
+        game.actors.get(defender).effects,
+        EffectKindId::Wandering.id(),
+    ) {
         services.detach_and_free_effect(game, defender, effect);
     }
 
@@ -989,9 +995,9 @@ mod tests {
             base: GameInt,
         ) -> GameInt {
             match effect_or_tag {
-                TAG_STRENGTH => self.strength,
-                EFFECT_GRIP_RESISTANCE => self.grip_resistance,
-                TAG_ARMOUR_OR_POWER => self.armour,
+                value if value == EffectTagId::Strength.id() => self.strength,
+                value if value == EffectKindId::GripResistance.id() => self.grip_resistance,
+                value if value == EffectTagId::ArmourOrPower.id() => self.armour,
                 _ => base,
             }
         }
@@ -1007,7 +1013,7 @@ mod tests {
             tag: u16,
             _defender: Id<Actor>,
         ) {
-            assert_eq!(tag, TAG_ITEM_IMPACT);
+            assert_eq!(tag, EffectTagId::ItemImpact.id());
             self.impacts += 1;
         }
 
@@ -1276,7 +1282,7 @@ mod tests {
                     count: 1,
                     faces: 6,
                 },
-                flags: crate::model::ItemDescriptorFlags(DESCRIPTOR_HAS_DAMAGE_DICE),
+                flags: ItemDescriptorFlags::HAS_DAMAGE_DICE,
                 ..ItemVariant::default()
             }]),
             ..ItemKind::default()
@@ -1289,7 +1295,7 @@ mod tests {
         equipment.set_right_hand(Some(weapon));
         let attacker = game.actors.insert(Actor {
             equipment: Some(equipment),
-            kind_index: HERO_ACTOR_KIND,
+            kind_index: ActorSpeciesKind::Human as u8,
             position: Position::new(1, 1),
             ..Actor::default()
         });
@@ -1346,7 +1352,7 @@ mod tests {
         equipment.set_right_hand(Some(held_item));
         let attacker = game.actors.insert(Actor {
             equipment: Some(equipment),
-            kind_index: HERO_ACTOR_KIND,
+            kind_index: ActorSpeciesKind::Human as u8,
             ..Actor::default()
         });
         let defender = game.actors.insert(Actor {
@@ -1382,13 +1388,13 @@ mod tests {
                     count: 1,
                     faces: 4,
                 },
-                flags: crate::model::ItemDescriptorFlags(DESCRIPTOR_HAS_DAMAGE_DICE),
+                flags: ItemDescriptorFlags::HAS_DAMAGE_DICE,
                 ..ItemVariant::default()
             }]),
             ..ItemKind::default()
         }]]);
         let poison = game.effects.insert(EffectRecord {
-            kind: EFFECT_POISON,
+            kind: EffectKindId::Poison.id(),
             ..EffectRecord::default()
         });
         let weapon = game.items.insert(Item {
@@ -1401,7 +1407,7 @@ mod tests {
         equipment.set_left_hand(Some(weapon));
         let attacker = game.actors.insert(Actor {
             equipment: Some(equipment),
-            kind_index: HERO_ACTOR_KIND,
+            kind_index: ActorSpeciesKind::Human as u8,
             ..Actor::default()
         });
         let defender = game.actors.insert(Actor {

@@ -10,59 +10,23 @@
 use crate::actorsys::{
     describe_related_owner, destroy_actor, remove_parley_actor, ActorGameServices,
 };
+use crate::catalog_symbols::{EffectKindId, EffectTagId};
 use crate::cellrm::{
     add_object_chain_to_cell, cell_accepts_object, detach_actor_from_cell, place_cell_payload,
     place_on_map,
 };
 use crate::model::{
-    ActionDefinitionId, Actor, ActorModes, ActorStateFlags, Direction, EffectHandler, EffectKind,
-    EffectRecord, EffectTag, EventCallback, EventRecord, GameInt, GameState, GameWord, Id, Item,
-    ItemFlags, ItemKindCapabilities, Position,
+    action_definition_from_record_kind, action_record_kind, ActionDefinitionId, Actor,
+    ActorAttribute, ActorModes, ActorSpeciesKind, ActorStateFlags, ActorTemperament,
+    CharacterClass, Direction, EffectFlags, EffectHandler, EffectKind, EffectRecord, EffectTag,
+    EventCallback, EventRecord, GameInt, GameState, GameWord, HumanVariant, Id, Item,
+    ItemCategoryFlags, ItemDescriptorFlags, ItemFlags, ItemKindCapabilities, Position,
+    SpellTraditions,
 };
-use crate::platform::SoundEffect;
+use crate::platform::{GameKey, SoundEffect};
 use crate::poolmem::{allocate_pool_record, free_record_chain, PoolGameServices, PoolState};
+use crate::runtime::dispatch::DefinitionHandler;
 use crate::worldsys::{attach_item_effect, format_item_display_name};
-
-const STAT_STRENGTH: usize = 0;
-const STAT_AGILITY: usize = 1;
-const STAT_CONSTITUTION: usize = 2;
-const STAT_INTELLIGENCE: usize = 3;
-const STAT_CHARISMA: usize = 5;
-
-const EFFECT_QUANTITY: EffectKind = 10;
-const EFFECT_WANDERING: EffectKind = 26;
-const EFFECT_FLIGHT_TARGET: EffectKind = 63;
-const EFFECT_WATER_BREATHING: EffectKind = 93;
-const EFFECT_FOLLOWER_POSITION: EffectKind = 88;
-const EFFECT_FOLLOWER_DURATION: EffectKind = 89;
-const EFFECT_CURSE_INVERSION: EffectKind = 128;
-const EFFECT_PARLEY_TEMPER: EffectKind = 109;
-const EFFECT_SHOP_CREDIT: EffectKind = 132;
-const EFFECT_SHOPKEEPER_WATCH: EffectKind = 136;
-const EFFECT_CONFUSION: EffectKind = 137;
-const EFFECT_SILENCING_FIELD: EffectKind = 152;
-const EFFECT_TIRED: EffectKind = 151;
-
-const TAG_ON_WEAR: EffectTag = 1_001;
-const TAG_ON_TAKE_OFF: EffectTag = 1_002;
-const TAG_FASTENED_ITEM: EffectTag = 1_003;
-const TAG_STRENGTH: EffectTag = 1_030;
-const TAG_PRE_ACTION_PHASE: EffectTag = 1_022;
-const TAG_ACTION_PHASE: EffectTag = 1_044;
-const TAG_TAUGHT_SPELL: EffectTag = 1_047;
-const TAG_INTELLIGENCE: EffectTag = 1_051;
-const TAG_DEXTERITY: EffectTag = 1_054;
-const TAG_CHARISMA: EffectTag = 1_122;
-
-const HANDLER_NONE: EffectHandler = 0;
-const HANDLER_FOLLOWER_DURATION: EffectHandler = 118;
-const HANDLER_FOLLOWER_POSITION: EffectHandler = 148;
-const HANDLER_LINKED_PURSUIT: EffectHandler = 166;
-
-const MASTER_VARIANT_MARK: EffectKind = 0x8000;
-const JUMP_MOVEMENT_ACTIVE: GameWord = 0x0001;
-const DESCRIPTOR_FASTENS_TO_ITEM: GameWord = 0x4000;
-const CATEGORY_SHIELD_ARM: GameWord = 0x0100;
 
 const REST_RECOVERY_DIVISOR: i16 = 6;
 const REST_RECOVERY_BASE: i16 = 1;
@@ -87,12 +51,9 @@ const JUMP_VERY_HEAVY_WEIGHT_LIMIT: u8 = 175;
 const JUMP_MAXIMUM_WEIGHT: u8 = 250;
 const JUMP_DISTANCE_SCALE: i16 = 20;
 const JUMP_MAP_DISTANCE_DIVISOR: i16 = 40;
-const JUMP_MOVEMENT_EFFECT: EffectKind = 11;
 
 const SHOP_GREETING_DISTANCE_LIMIT: i16 = 5;
 const SHOP_WARNING_DISTANCE_LIMIT: i16 = 6;
-const TOWNSFOLK_KIND: u8 = 0;
-const GUARD_VARIANT: u8 = 16;
 
 const POOL_DEPTH_TIER_DIVISOR: i16 = 3;
 const POOL_WADING_PACE_DIVISOR: u16 = 2;
@@ -108,13 +69,9 @@ const NOISE_PACE_BASE: u16 = 1;
 const THEFT_ROLL_FACES: i16 = 100;
 
 const PARLEY_MAXIMUM_DISTANCE: i16 = 1;
-const PARLEY_LOW_TEMPERAMENT: u8 = 0;
-const PARLEY_HIGH_TEMPERAMENT: u8 = 6;
 const PARLEY_HERO_LOW_LIMIT: u8 = 3;
 const PARLEY_HERO_HIGH_LIMIT: u8 = 5;
-const PARLEY_ALWAYS_HOSTILE_TEMPERAMENT: u8 = 8;
 const PARLEY_MINIMUM_INTELLIGENCE: i16 = 10;
-const PARLEY_SHOPKEEPER_VARIANT: u8 = 17;
 const PARLEY_DISPOSITION_HOSTILE: i16 = 0;
 const PARLEY_DISPOSITION_FREE_ATTACK: i16 = 1;
 const PARLEY_DISPOSITION_BREAKS_OFF: i16 = 2;
@@ -132,7 +89,6 @@ const PARLEY_SEEN_ROLL_UNDER: i16 = 7;
 const PARLEY_GIFT_LEVEL_LIMIT: i16 = -7;
 const PARLEY_GIFT_LEVEL_VALUE: i16 = 50;
 const PARLEY_GIFT_BASE_VALUE: i16 = 10;
-const PARLEY_FOLLOWER_EVENT_KIND: i16 = 147;
 const PARLEY_FOLLOWER_BASE_MAGNITUDE: i16 = 400;
 const PARLEY_WHEEDLE_ROLL_UNDER: i16 = 3;
 const PARLEY_ENCHANTMENT_VALUE: i16 = 500;
@@ -142,7 +98,6 @@ const PARLEY_SELL_PRICE_DIVISOR: i16 = 2;
 const PARLEY_TEACHER_LEVEL_DIVISOR: u8 = 3;
 const PARLEY_FIRST_SPELL_LEVEL: u8 = 1;
 const PARLEY_MAXIMUM_SPELL_LEVEL: u8 = 7;
-const PARLEY_ESCAPE_KEY: u8 = 27;
 const PARLEY_AVERAGE_CHARISMA: i16 = 12;
 const PARLEY_CHARISMA_PRICE_DIVISOR: i16 = 12;
 
@@ -502,16 +457,18 @@ pub fn update_actor_rest(
     if game.hero == Some(actor)
         && services.random_below(REST_RECOVERY_ROLL_FACES) < REST_RECOVERY_ROLL_BELOW
     {
-        let health_gain = i16::from(game.actors.get(actor).stats.base_stats[STAT_CONSTITUTION])
-            / REST_RECOVERY_DIVISOR
+        let health_gain = i16::from(
+            game.actors.get(actor).stats.base_stats[ActorAttribute::Constitution.index()],
+        ) / REST_RECOVERY_DIVISOR
             + REST_RECOVERY_BASE;
         let maximum_health = game.actors.get(actor).stats.maximum_hit_points;
         let health = game.actors.get(actor).stats.hit_points + health_gain;
         game.actors.get_mut(actor).stats.hit_points = health.min(maximum_health);
         services.draw_hit_points(game, actor);
 
-        let mana_gain = i16::from(game.actors.get(actor).stats.base_stats[STAT_INTELLIGENCE])
-            / REST_RECOVERY_DIVISOR
+        let mana_gain = i16::from(
+            game.actors.get(actor).stats.base_stats[ActorAttribute::Intelligence.index()],
+        ) / REST_RECOVERY_DIVISOR
             + REST_RECOVERY_BASE;
         let maximum_mana = i16::from(game.actors.get(actor).stats.maximum_mana);
         let mana = i16::from(game.actors.get(actor).stats.mana) + mana_gain;
@@ -519,7 +476,7 @@ pub fn update_actor_rest(
         services.draw_mana(game, actor);
     }
 
-    if let Some(tired) = actor_effect(game, actor, EFFECT_TIRED) {
+    if let Some(tired) = actor_effect(game, actor, EffectKindId::Tired.id()) {
         detach_actor_effect(pool, game, actor, tired);
         if game.hero == Some(actor) {
             services.write_message_line("you are less tired");
@@ -548,7 +505,7 @@ pub fn confused_wander_or_pursue_tick(
     actor: Id<Actor>,
     effect: Option<Id<EffectRecord>>,
 ) -> bool {
-    if actor_effect(game, actor, EFFECT_CONFUSION).is_some() {
+    if actor_effect(game, actor, EffectKindId::Confusion.id()).is_some() {
         return choose_random_action(pool, game, services, actor, effect);
     }
     if game.actors.get(actor).quarry.is_none() {
@@ -559,9 +516,9 @@ pub fn confused_wander_or_pursue_tick(
         game,
         actor,
         EffectRecord {
-            kind: EFFECT_WANDERING,
-            tag: TAG_ACTION_PHASE,
-            handler: HANDLER_LINKED_PURSUIT,
+            kind: EffectKindId::Wandering.id(),
+            tag: EffectTagId::ActionPhase.id(),
+            handler: DefinitionHandler::MoveTowardLinkedActor.id(),
             ..EffectRecord::default()
         },
     );
@@ -591,12 +548,12 @@ pub fn update_actor_jump(
     if modes.contains(ActorModes::LEVITATED) || modes.contains(ActorModes::FLYING) {
         return false;
     }
-    if actor_effect(game, actor, EFFECT_TIRED).is_some() {
+    if actor_effect(game, actor, EffectKindId::Tired.id()).is_some() {
         update_actor_rest(pool, game, services, actor);
         return true;
     }
 
-    let direction = if actor_effect(game, actor, EFFECT_CONFUSION).is_some() {
+    let direction = if actor_effect(game, actor, EffectKindId::Confusion.id()).is_some() {
         loop {
             if let Some(direction) =
                 direction_from_roll(services.random_below(DIRECTION_ROLL_FACES))
@@ -642,26 +599,30 @@ pub fn update_actor_jump(
         }
     }
 
-    let strength = i16::from(game.actors.get(actor).stats.base_stats[STAT_STRENGTH]);
+    let strength =
+        i16::from(game.actors.get(actor).stats.base_stats[ActorAttribute::Strength.index()]);
     let mut jump_power =
-        total_actor_effect(services, game, actor, TAG_STRENGTH, strength) / JUMP_STRENGTH_DIVISOR;
+        total_actor_effect(services, game, actor, EffectTagId::Strength.id(), strength)
+            / JUMP_STRENGTH_DIVISOR;
     if services.random_below(JUMP_TIRING_ROLL) < JUMP_TIRING_LIMIT {
         prepend_actor_effect(
             pool,
             game,
             actor,
             EffectRecord {
-                kind: EFFECT_TIRED,
+                kind: EffectKindId::Tired.id(),
                 strength: -1,
-                tag: TAG_STRENGTH,
+                tag: EffectTagId::Strength.id(),
                 ..EffectRecord::default()
             },
         );
     }
 
-    let agility = i16::from(game.actors.get(actor).stats.base_stats[STAT_AGILITY]);
+    let agility =
+        i16::from(game.actors.get(actor).stats.base_stats[ActorAttribute::Dexterity.index()]);
     if services.random_below(JUMP_FUMBLE_ROLL)
-        > total_actor_effect(services, game, actor, TAG_DEXTERITY, agility) * JUMP_DEXTERITY_SCALE
+        > total_actor_effect(services, game, actor, EffectTagId::Dexterity.id(), agility)
+            * JUMP_DEXTERITY_SCALE
     {
         if services.random_below(JUMP_FUMBLE_ROLL) < JUMP_MINOR_FUMBLE_LIMIT {
             jump_power -= 1;
@@ -690,7 +651,7 @@ pub fn update_actor_jump(
         game,
         actor,
         EffectRecord {
-            kind: JUMP_MOVEMENT_EFFECT,
+            kind: EffectKindId::ItemFlight.id(),
             magnitude: displacement,
             ..EffectRecord::default()
         },
@@ -698,7 +659,7 @@ pub fn update_actor_jump(
     game.effects
         .get_mut(movement)
         .flags
-        .insert(JUMP_MOVEMENT_ACTIVE);
+        .insert(EffectFlags::CHAINED);
     let destination = offset_position(
         position,
         displacement / JUMP_MAP_DISTANCE_DIVISOR,
@@ -708,7 +669,7 @@ pub fn update_actor_jump(
     let target = make_effect(
         pool,
         game,
-        EFFECT_FLIGHT_TARGET,
+        EffectKindId::FlightTarget.id(),
         0,
         packed_destination,
         0,
@@ -758,16 +719,6 @@ pub fn choose_retreat_direction(
     services: &mut impl NavigationGameServices,
     actor: Id<Actor>,
 ) {
-    const ALL_DIRECTIONS: [Direction; 8] = [
-        Direction::SouthWest,
-        Direction::South,
-        Direction::SouthEast,
-        Direction::West,
-        Direction::East,
-        Direction::NorthWest,
-        Direction::North,
-        Direction::NorthEast,
-    ];
     let actor_position = game.actors.get(actor).position;
     let quarry = game.actors.get(actor).quarry.or(game.hero);
     let Some(quarry) = quarry else {
@@ -778,7 +729,7 @@ pub fn choose_retreat_direction(
     if game.actors.get(actor).quarry.is_some()
         && actor_is_visible(services, game, quarry_position, actor)
     {
-        for candidate in ALL_DIRECTIONS {
+        for candidate in Direction::ALL {
             let Some(position) = stepped_position(actor_position, candidate) else {
                 continue;
             };
@@ -898,7 +849,7 @@ pub fn shopkeeper_track_customer(
             .get_mut(hero)
             .modes
             .insert(ActorModes::SHOP_RESTRICTED);
-        if actor_effect(game, shopkeeper, EFFECT_SHOPKEEPER_WATCH).is_some() {
+        if actor_effect(game, shopkeeper, EffectKindId::ShopkeeperWatch.id()).is_some() {
             return true;
         }
         prepend_actor_effect(
@@ -906,7 +857,7 @@ pub fn shopkeeper_track_customer(
             game,
             shopkeeper,
             EffectRecord {
-                kind: EFFECT_SHOPKEEPER_WATCH,
+                kind: EffectKindId::ShopkeeperWatch.id(),
                 ..EffectRecord::default()
             },
         );
@@ -914,7 +865,7 @@ pub fn shopkeeper_track_customer(
         return true;
     }
 
-    let Some(watch) = actor_effect(game, shopkeeper, EFFECT_SHOPKEEPER_WATCH) else {
+    let Some(watch) = actor_effect(game, shopkeeper, EffectKindId::ShopkeeperWatch.id()) else {
         return true;
     };
     if inventory_contains_flag(game, hero, ItemFlags::SHOP_STOCK) {
@@ -941,7 +892,9 @@ pub fn shopkeeper_track_customer(
         detach_actor_effect(pool, game, shopkeeper, watch);
         for actor in game.creature_ids() {
             let record = game.actors.get(actor);
-            if record.kind_index == TOWNSFOLK_KIND && record.variant.0 == GUARD_VARIANT {
+            if record.kind_index == ActorSpeciesKind::Human as u8
+                && record.variant.0 == HumanVariant::CityGuard as u8
+            {
                 let record = game.actors.get_mut(actor);
                 record
                     .state_flags
@@ -1005,9 +958,11 @@ pub fn apply_pool_immersion(
             let pace = pace_after_effects(services, game, actor) / POOL_WADING_PACE_DIVISOR
                 + POOL_WADING_PACE_BASE;
             wrapping_add_moves(game, actor, pace);
-            let agility = i16::from(game.actors.get(actor).stats.base_stats[STAT_AGILITY]);
+            let agility = i16::from(
+                game.actors.get(actor).stats.base_stats[ActorAttribute::Dexterity.index()],
+            );
             if services.random_below(POOL_SLIP_ROLL_FACES)
-                > total_actor_effect(services, game, actor, TAG_DEXTERITY, agility)
+                > total_actor_effect(services, game, actor, EffectTagId::Dexterity.id(), agility)
                     * POOL_SLIP_DEXTERITY_SCALE
             {
                 if game.hero == Some(actor) {
@@ -1036,7 +991,7 @@ pub fn apply_pool_immersion(
             }
             let pace = pace_after_effects(services, game, actor);
             wrapping_add_moves(game, actor, pace);
-            if actor_effect(game, actor, EFFECT_WATER_BREATHING).is_none() {
+            if actor_effect(game, actor, EffectKindId::WaterBreathing.id()).is_none() {
                 game.actors.get_mut(actor).stats.hit_points -=
                     depth / POOL_DEPTH_TIER_DIVISOR + POOL_IMMERSION_DAMAGE_BASE;
                 if game.actors.get(actor).stats.hit_points < 0 {
@@ -1078,9 +1033,10 @@ pub fn resolve_actor_theft(
     let Some(thief) = game.focus_actor else {
         return true;
     };
-    let agility = i16::from(game.actors.get(victim).stats.base_stats[STAT_AGILITY]);
+    let agility =
+        i16::from(game.actors.get(victim).stats.base_stats[ActorAttribute::Dexterity.index()]);
     if services.random_below(THEFT_ROLL_FACES)
-        < total_actor_effect(services, game, victim, TAG_DEXTERITY, agility)
+        < total_actor_effect(services, game, victim, EffectTagId::Dexterity.id(), agility)
     {
         if game.hero == Some(victim) {
             services.write_message_line("you feel a tug on your pack!");
@@ -1145,7 +1101,7 @@ pub fn wake_on_noise(
         .effects
         .find_by_kind(
             game.map.cell(actor_position).effects,
-            EFFECT_SILENCING_FIELD,
+            EffectKindId::SilencingField.id(),
         )
         .is_some()
     {
@@ -1276,7 +1232,7 @@ pub fn detach_selected_item(
         return false;
     }
     if right == Some(selected) {
-        if services.run_item_tag_until_handled(game, selected, TAG_FASTENED_ITEM) {
+        if services.run_item_tag_until_handled(game, selected, EffectTagId::FastenedItem.id()) {
             let pace = pace_after_effects(services, game, actor);
             wrapping_add_moves(game, actor, pace);
             return true;
@@ -1291,7 +1247,7 @@ pub fn detach_selected_item(
     if left != Some(selected) {
         return false;
     }
-    if services.run_item_tag_until_handled(game, selected, TAG_FASTENED_ITEM) {
+    if services.run_item_tag_until_handled(game, selected, EffectTagId::FastenedItem.id()) {
         let pace = pace_after_effects(services, game, actor);
         wrapping_add_moves(game, actor, pace);
         return true;
@@ -1324,7 +1280,10 @@ pub fn wear_selected_item(
     let descriptor = game.item_catalog.kind(item.item_class, item.kind).variants
         [usize::from(item.variant)]
     .clone();
-    if descriptor.flags & DESCRIPTOR_FASTENS_TO_ITEM != 0 {
+    if descriptor
+        .flags
+        .contains(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED)
+    {
         let Some(slot) = services.choose_pin_anchor_slot(game, actor) else {
             services.write_message_line("there is nothing to fasten it to!");
             return false;
@@ -1353,7 +1312,7 @@ pub fn wear_selected_item(
         if detach_selected_item(game, services, actor, selected) {
             return true;
         }
-        if descriptor.categories & CATEGORY_SHIELD_ARM != 0 {
+        if descriptor.categories.contains(ItemCategoryFlags::SHIELD) {
             let left = game
                 .actors
                 .get(actor)
@@ -1361,7 +1320,7 @@ pub fn wear_selected_item(
                 .as_ref()
                 .and_then(|equipment| equipment.left_hand());
             if let Some(left) = left {
-                if services.run_item_tag_until_handled(game, left, TAG_FASTENED_ITEM) {
+                if services.run_item_tag_until_handled(game, left, EffectTagId::FastenedItem.id()) {
                     let pace = pace_after_effects(services, game, actor);
                     wrapping_add_moves(game, actor, pace);
                     return true;
@@ -1405,7 +1364,7 @@ pub fn wear_selected_item(
     let item_name = format_item_display_name(game, services, selected);
     services.write_message_line(&format!("the {actor_name} puts on the{item_name}"));
     services.play_sound_effect(SoundEffect::BurstDescending);
-    services.walk_mutating_item_effects(game, selected, TAG_ON_WEAR);
+    services.walk_mutating_item_effects(game, selected, EffectTagId::OnWear.id());
     let pace = pace_after_effects(services, game, actor);
     wrapping_add_moves(game, actor, pace);
     true
@@ -1434,7 +1393,9 @@ pub fn takeoff_selected_item(
     while let Some(item) = cursor {
         game.items.get_mut(item).row = position.row;
         game.items.get_mut(item).column = position.column;
-        cursor = if descriptor.flags & DESCRIPTOR_FASTENS_TO_ITEM == 0
+        cursor = if !descriptor
+            .flags
+            .contains(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED)
             && game.items.get(item).flags.contains(ItemFlags::CHAINED)
         {
             game.items.get(item).next
@@ -1442,18 +1403,23 @@ pub fn takeoff_selected_item(
             None
         };
     }
-    if descriptor.flags & DESCRIPTOR_FASTENS_TO_ITEM == 0
-        && services.run_item_tag_until_handled(game, selected, TAG_ON_TAKE_OFF)
+    if !descriptor
+        .flags
+        .contains(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED)
+        && services.run_item_tag_until_handled(game, selected, EffectTagId::OnTakeOff.id())
     {
         let pace = pace_after_effects(services, game, actor);
         wrapping_add_moves(game, actor, pace);
         return true;
     }
-    if descriptor.flags & DESCRIPTOR_FASTENS_TO_ITEM != 0 {
+    if descriptor
+        .flags
+        .contains(ItemDescriptorFlags::FASTENS_OR_LISTS_WHEN_CONTAINED)
+    {
         if services.item_effects_handle(
             game,
             selected,
-            TAG_ON_TAKE_OFF,
+            EffectTagId::OnTakeOff.id(),
             NavigationEffectTarget::Item(selected),
         ) {
             let pace = pace_after_effects(services, game, actor);
@@ -1575,13 +1541,36 @@ fn parley_spell_list(
     teacher: Id<Actor>,
     student: Id<Actor>,
 ) -> Option<&[ActionDefinitionId]> {
-    const DIVINE_CLASSES: [u8; 7] = [6, 12, 14, 15, 20, 22, 23];
-    const ARCANE_CLASSES: [u8; 7] = [2, 3, 7, 8, 9, 20, 21];
-    let teacher_class = game.actors.get(teacher).variant.0;
-    let student_class = game.actors.get(student).variant.0;
-    if DIVINE_CLASSES.contains(&teacher_class) && DIVINE_CLASSES.contains(&student_class) {
+    fn traditions(variant: u8) -> SpellTraditions {
+        match CharacterClass::from_index(variant) {
+            Some(
+                CharacterClass::Monk
+                | CharacterClass::Priest
+                | CharacterClass::Druid
+                | CharacterClass::Paladin,
+            ) => SpellTraditions::DIVINE,
+            Some(
+                CharacterClass::Mage
+                | CharacterClass::Ranger
+                | CharacterClass::Illusionist
+                | CharacterClass::Necromancer
+                | CharacterClass::Alchemist
+                | CharacterClass::Samurai,
+            ) => SpellTraditions::ARCANE,
+            Some(CharacterClass::Bishop) => SpellTraditions::DIVINE.union(SpellTraditions::ARCANE),
+            // The recovered teaching rule explicitly grants divine access to
+            // variants 22 and 23 even though neither is a playable class.
+            None if matches!(variant, 22 | 23) => SpellTraditions::DIVINE,
+            _ => SpellTraditions::NONE,
+        }
+    }
+
+    let teacher_traditions = traditions(game.actors.get(teacher).variant.0);
+    let student_traditions = traditions(game.actors.get(student).variant.0);
+    let shared = SpellTraditions(teacher_traditions.bits() & student_traditions.bits());
+    if shared.contains(SpellTraditions::DIVINE) {
         Some(game.type_catalog.divine_spells)
-    } else if ARCANE_CLASSES.contains(&teacher_class) && ARCANE_CLASSES.contains(&student_class) {
+    } else if shared.contains(SpellTraditions::ARCANE) {
         Some(game.type_catalog.arcane_spells)
     } else {
         None
@@ -1618,7 +1607,7 @@ fn schedule_follower_expiration(
     let event = game.event_records.insert(EventRecord {
         due_tick: game.game_clock.wrapping_add(delay),
         repeat_period: 0,
-        callback: EventCallback::Other(PARLEY_FOLLOWER_EVENT_KIND),
+        callback: EventCallback::EffectHandler(DefinitionHandler::ReleaseBoundActor.id()),
         held_actor: Some(actor),
         held_effect: Some(effect),
         ..EventRecord::default()
@@ -1645,7 +1634,8 @@ pub fn parley_spell_endowment(
     student: Id<Actor>,
     level_difference: GameInt,
 ) -> bool {
-    if level_difference < 0 || game.actors.get(teacher).kind_index != TOWNSFOLK_KIND {
+    if level_difference < 0 || game.actors.get(teacher).kind_index != ActorSpeciesKind::Human as u8
+    {
         return false;
     }
     let Some(spell_list) = parley_spell_list(game, teacher, student) else {
@@ -1685,7 +1675,7 @@ pub fn parley_spell_endowment(
         services.write_message_line("cannot find page");
         return false;
     };
-    let spell_kind = MASTER_VARIANT_MARK | chosen as EffectKind;
+    let spell_kind = action_record_kind(chosen as ActionDefinitionId);
     if game
         .effects
         .find_by_kind(game.items.get(page).effects, spell_kind)
@@ -1702,7 +1692,7 @@ pub fn parley_spell_endowment(
         spell_kind,
         spell.strength as i16,
         i16::from(spell.spell_level),
-        TAG_TAUGHT_SPELL,
+        EffectTagId::TaughtSpell.id(),
         spell.handler,
     );
     services.play_sound_effect(SoundEffect::PairsDescending);
@@ -1771,7 +1761,7 @@ fn item_variant(game: &GameState, item: Id<Item>) -> crate::model::ItemVariant {
 
 fn item_quantity(game: &GameState, item: Id<Item>) -> Option<GameInt> {
     game.effects
-        .find_by_kind(game.items.get(item).effects, EFFECT_QUANTITY)
+        .find_by_kind(game.items.get(item).effects, EffectKindId::Quantity.id())
         .map(|effect| game.effects.get(effect).magnitude)
 }
 
@@ -1779,7 +1769,7 @@ fn effect_chain_has_master_variant(game: &GameState, item: Id<Item>) -> bool {
     let mut cursor = game.items.get(item).effects;
     while let Some(effect) = cursor {
         let record = game.effects.get(effect);
-        if record.kind & MASTER_VARIANT_MARK != 0 {
+        if action_definition_from_record_kind(record.kind).is_some() {
             return true;
         }
         cursor = record.next;
@@ -1800,7 +1790,7 @@ fn buy_price(game: &GameState, item: Id<Item>) -> GameInt {
     let mut cursor = record.effects;
     while let Some(effect) = cursor {
         let effect = game.effects.get(effect);
-        if effect.kind & MASTER_VARIANT_MARK != 0 {
+        if action_definition_from_record_kind(effect.kind).is_some() {
             value += (effect.magnitude / PARLEY_ENCHANTMENT_PRICE_DIVISOR) * value;
         }
         cursor = effect.next;
@@ -1868,8 +1858,11 @@ fn parley_mood(disposition: GameInt) -> &'static str {
 
 fn first_unhandled_credit(game: &GameState, actor: Id<Actor>) -> Option<Id<EffectRecord>> {
     let mut cursor = game.actors.get(actor).effects;
-    while let Some(effect) = game.effects.find_by_kind(cursor, EFFECT_SHOP_CREDIT) {
-        if game.effects.get(effect).handler == HANDLER_NONE {
+    while let Some(effect) = game
+        .effects
+        .find_by_kind(cursor, EffectKindId::ShopCredit.id())
+    {
+        if game.effects.get(effect).handler == DefinitionHandler::NoOperation.id() {
             return Some(effect);
         }
         cursor = game.effects.get(effect).next;
@@ -1944,10 +1937,11 @@ pub fn parley_with_monster(
     let actor_temperament = game.actors.get(actor).disposition.temperament();
     let hero_temperament = game.actors.get(hero).disposition.temperament();
     let target_temperament = game.actors.get(target).disposition.temperament();
-    if (actor_temperament == PARLEY_LOW_TEMPERAMENT && hero_temperament > PARLEY_HERO_HIGH_LIMIT)
-        || (actor_temperament == PARLEY_HIGH_TEMPERAMENT
+    if (actor_temperament == ActorTemperament::Timid as u8
+        && hero_temperament > PARLEY_HERO_HIGH_LIMIT)
+        || (actor_temperament == ActorTemperament::Wary as u8
             && hero_temperament < PARLEY_HERO_LOW_LIMIT)
-        || target_temperament == PARLEY_ALWAYS_HOSTILE_TEMPERAMENT
+        || target_temperament == ActorTemperament::AlwaysHuntsTwo as u8
     {
         services.write_message_line("the monster sneers at you and attacks!");
         return false;
@@ -1956,7 +1950,7 @@ pub fn parley_with_monster(
         .effects
         .find_by_kind(
             game.map.cell(actor_position).effects,
-            EFFECT_SILENCING_FIELD,
+            EffectKindId::SilencingField.id(),
         )
         .is_some()
     {
@@ -1964,9 +1958,9 @@ pub fn parley_with_monster(
         return false;
     }
 
-    let shopkeeper = game.actors.get(target).kind_index == TOWNSFOLK_KIND
-        && game.actors.get(target).variant.0 == PARLEY_SHOPKEEPER_VARIANT;
-    let disposition_effect = actor_effect(game, target, EFFECT_PARLEY_TEMPER);
+    let shopkeeper = game.actors.get(target).kind_index == ActorSpeciesKind::Human as u8
+        && game.actors.get(target).variant.0 == HumanVariant::Shopkeeper as u8;
+    let disposition_effect = actor_effect(game, target, EffectKindId::ParleyTemperament.id());
     let mut disposition = disposition_effect
         .map(|effect| game.effects.get(effect).magnitude)
         .unwrap_or(PARLEY_DISPOSITION_NEUTRAL);
@@ -1985,7 +1979,7 @@ pub fn parley_with_monster(
                 game,
                 target,
                 EffectRecord {
-                    kind: EFFECT_PARLEY_TEMPER,
+                    kind: EffectKindId::ParleyTemperament.id(),
                     magnitude: disposition,
                     ..EffectRecord::default()
                 },
@@ -1993,9 +1987,15 @@ pub fn parley_with_monster(
         }
         return true;
     }
-    let intelligence = i16::from(game.actors.get(target).stats.base_stats[STAT_INTELLIGENCE]);
-    if total_actor_effect(services, game, target, TAG_INTELLIGENCE, intelligence)
-        < PARLEY_MINIMUM_INTELLIGENCE
+    let intelligence =
+        i16::from(game.actors.get(target).stats.base_stats[ActorAttribute::Intelligence.index()]);
+    if total_actor_effect(
+        services,
+        game,
+        target,
+        EffectTagId::Intelligence.id(),
+        intelligence,
+    ) < PARLEY_MINIMUM_INTELLIGENCE
     {
         services.write_message_line("monster too dumb to parley");
         let pace = pace_after_effects(services, game, actor);
@@ -2039,7 +2039,7 @@ pub fn parley_with_monster(
                     game,
                     target,
                     EffectRecord {
-                        kind: EFFECT_PARLEY_TEMPER,
+                        kind: EffectKindId::ParleyTemperament.id(),
                         magnitude: disposition,
                         ..EffectRecord::default()
                     },
@@ -2056,11 +2056,11 @@ pub fn parley_with_monster(
         services.write_message_line(&format!("Monster is {mood}. Select action or <esc> parley"));
 
         match services.read_key_code() as u8 {
-            PARLEY_ESCAPE_KEY => {
+            key if key == GameKey::Escape.code() as u8 => {
                 services.restore_game_screen();
                 let pace = pace_after_effects(services, game, actor);
                 wrapping_add_moves(game, actor, pace);
-                if let Some(credit) = actor_effect(game, target, EFFECT_SHOP_CREDIT) {
+                if let Some(credit) = actor_effect(game, target, EffectKindId::ShopCredit.id()) {
                     let amount = game.effects.get(credit).magnitude;
                     services.give_parley_change(game, actor, amount);
                     services.write_message_line("here's your change!");
@@ -2081,7 +2081,8 @@ pub fn parley_with_monster(
                 }
             }
             b'a' => {
-                let agility = game.actors.get(target).stats.base_stats[STAT_AGILITY];
+                let agility =
+                    game.actors.get(target).stats.base_stats[ActorAttribute::Dexterity.index()];
                 if agility > PARLEY_ATTACK_STAT_LIMIT
                     || services.random_below(THEFT_ROLL_FACES)
                         < i16::from(agility) * PARLEY_ATTACK_STAT_MULTIPLIER
@@ -2096,7 +2097,7 @@ pub fn parley_with_monster(
                             game,
                             target,
                             EffectRecord {
-                                kind: EFFECT_PARLEY_TEMPER,
+                                kind: EffectKindId::ParleyTemperament.id(),
                                 magnitude: disposition,
                                 ..EffectRecord::default()
                             },
@@ -2120,7 +2121,7 @@ pub fn parley_with_monster(
                         game,
                         target,
                         EffectRecord {
-                            kind: EFFECT_PARLEY_TEMPER,
+                            kind: EffectKindId::ParleyTemperament.id(),
                             magnitude: disposition,
                             ..EffectRecord::default()
                         },
@@ -2131,10 +2132,17 @@ pub fn parley_with_monster(
             }
             b'r' => {
                 services.write_message_line("you attempt to steal");
-                let agility = i16::from(game.actors.get(actor).stats.base_stats[STAT_AGILITY]);
+                let agility = i16::from(
+                    game.actors.get(actor).stats.base_stats[ActorAttribute::Dexterity.index()],
+                );
                 if services.random_below(THEFT_ROLL_FACES)
-                    < total_actor_effect(services, game, actor, TAG_DEXTERITY, agility)
-                        * PARLEY_RIPOFF_STAT_MULTIPLIER
+                    < total_actor_effect(
+                        services,
+                        game,
+                        actor,
+                        EffectTagId::Dexterity.id(),
+                        agility,
+                    ) * PARLEY_RIPOFF_STAT_MULTIPLIER
                 {
                     let roots = root_inventory_items(game, target);
                     if !roots.is_empty() {
@@ -2167,7 +2175,7 @@ pub fn parley_with_monster(
                                 game,
                                 target,
                                 EffectRecord {
-                                    kind: EFFECT_PARLEY_TEMPER,
+                                    kind: EffectKindId::ParleyTemperament.id(),
                                     magnitude: disposition,
                                     ..EffectRecord::default()
                                 },
@@ -2210,7 +2218,7 @@ pub fn parley_with_monster(
                         && services.item_effects_handle(
                             game,
                             selected,
-                            TAG_FASTENED_ITEM,
+                            EffectTagId::FastenedItem.id(),
                             NavigationEffectTarget::Actor(actor),
                         )
                     {
@@ -2220,7 +2228,7 @@ pub fn parley_with_monster(
                         && services.item_effects_handle(
                             game,
                             selected,
-                            TAG_FASTENED_ITEM,
+                            EffectTagId::FastenedItem.id(),
                             NavigationEffectTarget::Actor(actor),
                         )
                     {
@@ -2234,7 +2242,10 @@ pub fn parley_with_monster(
                 accumulated_gift_value += item_variant(game, selected).base_value;
                 if game
                     .effects
-                    .find_by_kind(game.items.get(selected).effects, EFFECT_CURSE_INVERSION)
+                    .find_by_kind(
+                        game.items.get(selected).effects,
+                        EffectKindId::ActorCurse.id(),
+                    )
                     .is_some()
                 {
                     services.remove_item_record(pool, game, selected, true);
@@ -2244,7 +2255,7 @@ pub fn parley_with_monster(
                 let mut effect = game.items.get(selected).effects;
                 while let Some(current) = effect {
                     let record = game.effects.get(current);
-                    if record.kind & MASTER_VARIANT_MARK != 0 {
+                    if action_definition_from_record_kind(record.kind).is_some() {
                         accumulated_gift_value += PARLEY_ENCHANTMENT_VALUE;
                     }
                     effect = record.next;
@@ -2285,21 +2296,21 @@ pub fn parley_with_monster(
                     game,
                     target,
                     EffectRecord {
-                        kind: EFFECT_FOLLOWER_POSITION,
+                        kind: EffectKindId::FollowerPosition.id(),
                         magnitude: 1,
-                        tag: TAG_ACTION_PHASE,
-                        handler: HANDLER_FOLLOWER_POSITION,
+                        tag: EffectTagId::ActionPhase.id(),
+                        handler: DefinitionHandler::TamedFollowerTurn.id(),
                         ..EffectRecord::default()
                     },
                 );
                 let duration_effect = make_effect(
                     pool,
                     game,
-                    EFFECT_FOLLOWER_DURATION,
+                    EffectKindId::FollowerDuration.id(),
                     0,
                     PARLEY_FOLLOWER_BASE_MAGNITUDE,
-                    TAG_PRE_ACTION_PHASE,
-                    HANDLER_FOLLOWER_DURATION,
+                    EffectTagId::PreActionPhase.id(),
+                    DefinitionHandler::HungerProgressionTurn.id(),
                 );
                 append_effect(game, position_effect, duration_effect);
                 schedule_follower_expiration(
@@ -2336,10 +2347,16 @@ pub fn parley_with_monster(
                 services.write_message_line(&format!("that costs {price}. Pay? (y/n)"));
                 let mut answer = services.read_key_code() as u8;
                 if answer == b'n' {
-                    let charisma =
-                        i16::from(game.actors.get(actor).stats.base_stats[STAT_CHARISMA]);
-                    let effective =
-                        total_actor_effect(services, game, actor, TAG_CHARISMA, charisma);
+                    let charisma = i16::from(
+                        game.actors.get(actor).stats.base_stats[ActorAttribute::Charisma.index()],
+                    );
+                    let effective = total_actor_effect(
+                        services,
+                        game,
+                        actor,
+                        EffectTagId::Charisma.id(),
+                        charisma,
+                    );
                     if effective > PARLEY_AVERAGE_CHARISMA {
                         price -= ((effective - PARLEY_AVERAGE_CHARISMA) * price)
                             / PARLEY_CHARISMA_PRICE_DIVISOR;
@@ -2352,7 +2369,7 @@ pub fn parley_with_monster(
                 if answer != b'y' {
                     continue;
                 }
-                if let Some(credit) = actor_effect(game, target, EFFECT_SHOP_CREDIT) {
+                if let Some(credit) = actor_effect(game, target, EffectKindId::ShopCredit.id()) {
                     if game.effects.get(credit).magnitude - price < 0 {
                         services.write_message_line("you do not have enough credit for this");
                         continue;
@@ -2388,17 +2405,18 @@ pub fn parley_with_monster(
                     disposition = disposition.max(PARLEY_DISPOSITION_HOSTILE);
                     continue;
                 }
-                let credit = actor_effect(game, target, EFFECT_SHOP_CREDIT).unwrap_or_else(|| {
-                    prepend_actor_effect(
-                        pool,
-                        game,
-                        target,
-                        EffectRecord {
-                            kind: EFFECT_SHOP_CREDIT,
-                            ..EffectRecord::default()
-                        },
-                    )
-                });
+                let credit = actor_effect(game, target, EffectKindId::ShopCredit.id())
+                    .unwrap_or_else(|| {
+                        prepend_actor_effect(
+                            pool,
+                            game,
+                            target,
+                            EffectRecord {
+                                kind: EffectKindId::ShopCredit.id(),
+                                ..EffectRecord::default()
+                            },
+                        )
+                    });
                 game.effects.get_mut(credit).magnitude += payment;
                 let (right, left) = game
                     .actors
@@ -2536,13 +2554,13 @@ mod tests {
     fn shop_prices_follow_identification_quantity_and_enchantment_rules() {
         let (mut game, actor, item) = priced_game();
         let quantity = game.effects.insert(EffectRecord {
-            kind: EFFECT_QUANTITY,
+            kind: EffectKindId::Quantity.id(),
             magnitude: 3,
             ..EffectRecord::default()
         });
         let enchantment = game.effects.insert(EffectRecord {
             previous: Some(quantity),
-            kind: MASTER_VARIANT_MARK | 7,
+            kind: action_record_kind(7),
             magnitude: 6,
             ..EffectRecord::default()
         });

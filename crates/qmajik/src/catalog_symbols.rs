@@ -1,4 +1,4 @@
-//! Stable enum identities used by the generated native catalogs.
+//! Stable enum identities shared by catalogs and live gameplay records.
 //!
 //! Numeric values appear only at this protocol boundary. Most names are
 //! confirmed by translated gameplay code or player-facing action text.
@@ -11,173 +11,231 @@ use crate::model::{ActionDefinitionId, EffectKind, EffectTag, GameWord};
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u16)]
 pub(crate) enum EffectKindId {
-    /// effect 0: EFFECT_NONE.
+    /// none record kind (0), identified by its consuming handler.
     None = 0,
-    /// effect 9: EFFECT_FIRE_RESISTANCE / EFFECT_HERO_THIRD_POWER.
+    /// enchantment record kind (4), identified by its consuming handler.
+    Enchantment = 4,
+    /// fire resistance record kind (9), identified by its consuming handler.
     FireResistance = 9,
-    /// effect 12: EFFECT_ITEM_CHARGES.
+    /// quantity record kind (10), identified by its consuming handler.
+    Quantity = 10,
+    /// item flight record kind (11), identified by its consuming handler.
+    ItemFlight = 11,
+    /// item charges record kind (12), identified by its consuming handler.
     ItemCharges = 12,
-    /// magic missle record kind (13), named by the action definition that creates it.
+    /// magic missle record kind (13), identified by its consuming handler.
     MagicMissle = 13,
-    /// effect 26: EFFECT_REMOVED_ON_HIT / EFFECT_WANDERING.
+    /// wandering record kind (26), identified by its consuming handler.
     Wandering = 26,
-    /// effect 28: EFFECT_ADJECTIVE / EFFECT_FORM_NAME / EFFECT_POISON_VARIANT_MARKER.
+    /// adjective record kind (28), identified by its consuming handler.
     Adjective = 28,
-    /// effect 29: EFFECT_GRIP_RESISTANCE.
+    /// grip resistance record kind (29), identified by its consuming handler.
     GripResistance = 29,
-    /// effect 37: EFFECT_CELL_LIGHT.
+    /// cell light record kind (37), identified by its consuming handler.
     CellLight = 37,
-    /// blind monster record kind (38), named by the action definition that creates it.
+    /// blind monster record kind (38), identified by its consuming handler.
     BlindMonster = 38,
-    /// effect 42: EFFECT_FEAR_RESISTANCE.
+    /// fear resistance record kind (42), identified by its consuming handler.
     FearResistance = 42,
-    /// effect 45: EFFECT_SUFFIX.
+    /// suffix record kind (45), identified by its consuming handler.
     Suffix = 45,
-    /// charm monster record kind (48), named by the action definition that creates it.
+    /// charm monster record kind (48), identified by its consuming handler.
     CharmMonster = 48,
-    /// effect 50: EFFECT_POISON_RESISTANCE.
+    /// poison resistance record kind (50), identified by its consuming handler.
     PoisonResistance = 50,
-    /// effect 57: EFFECT_TRUE_SIGHT.
+    /// fear record kind (56), identified by its consuming handler.
+    Fear = 56,
+    /// true sight record kind (57), identified by its consuming handler.
     TrueSight = 57,
-    /// effect 60: EFFECT_ITEM_USE_ACTION / EFFECT_SPOILED_ITEM.
+    /// spoiled item record kind (60), identified by its consuming handler.
     SpoiledItem = 60,
-    /// effect 61: EFFECT_POISON_FINISHER.
+    /// poison finisher record kind (61), identified by its consuming handler.
     PoisonFinisher = 61,
-    /// effect 62: EFFECT_POISON_ITEM_COMPANION.
+    /// poison item companion record kind (62), identified by its consuming handler.
     PoisonItemCompanion = 62,
-    /// effect 65: EFFECT_COLD_RESISTANCE / EFFECT_HERO_SECOND_POWER.
+    /// flight target record kind (63), identified by its consuming handler.
+    FlightTarget = 63,
+    /// cold resistance record kind (65), identified by its consuming handler.
     ColdResistance = 65,
-    /// effect 66: EFFECT_HAZARD_TRIGGER.
+    /// hazard trigger record kind (66), identified by its consuming handler.
     HazardTrigger = 66,
-    /// effect 68: EFFECT_ACID_RESISTANCE.
+    /// acid resistance record kind (68), identified by its consuming handler.
     AcidResistance = 68,
-    /// effect 74: EFFECT_HELPLESS_SECONDARY / EFFECT_STUNNED.
+    /// generated field upkeep record kind (70), identified by its consuming handler.
+    GeneratedFieldUpkeep = 70,
+    /// field position record kind (71), identified by its consuming handler.
+    FieldPosition = 71,
+    /// field upkeep record kind (72), identified by its consuming handler.
+    FieldUpkeep = 72,
+    /// timed hero marker record kind (73), identified by its consuming handler.
+    TimedHeroMarker = 73,
+    /// stunned record kind (74), identified by its consuming handler.
     Stunned = 74,
-    /// effect 75: EFFECT_HELPLESS_PRIMARY / EFFECT_PARALYZED.
+    /// paralyzed record kind (75), identified by its consuming handler.
     Paralyzed = 75,
-    /// effect 80: EFFECT_HERO_FIRST_POWER.
+    /// poison record kind (76), identified by its consuming handler.
+    Poison = 76,
+    /// hero first power record kind (80), identified by its consuming handler.
     HeroFirstPower = 80,
-    /// effect 83: EFFECT_CONTAINER / EFFECT_OPEN_CONTAINER.
+    /// container record kind (83), identified by its consuming handler.
     Container = 83,
-    /// effect 84: EFFECT_CLOSED_CONTAINER.
+    /// closed container record kind (84), identified by its consuming handler.
     ClosedContainer = 84,
-    /// effect 85: EFFECT_CONCEALED_ITEM / EFFECT_SEE_THROUGH_OBSTACLE.
+    /// concealed item record kind (85), identified by its consuming handler.
     ConcealedItem = 85,
-    /// effect 86: EFFECT_HAZARD.
+    /// hazard record kind (86), identified by its consuming handler.
     Hazard = 86,
-    /// effect 87: EFFECT_LOCK.
+    /// lock record kind (87), identified by its consuming handler.
     Lock = 87,
-    /// invisibility record kind (91), named by the action definition that creates it.
+    /// follower position record kind (88), identified by its consuming handler.
+    FollowerPosition = 88,
+    /// follower duration record kind (89), identified by its consuming handler.
+    FollowerDuration = 89,
+    /// invisibility record kind (91), identified by its consuming handler.
     Invisibility = 91,
-    /// see invisible record kind (92), named by the action definition that creates it.
+    /// see invisible record kind (92), identified by its consuming handler.
     SeeInvisible = 92,
-    /// effect 93: EFFECT_WATER_BREATHING.
+    /// water breathing record kind (93), identified by its consuming handler.
     WaterBreathing = 93,
-    /// effect 94: EFFECT_PARALYSIS_RECOVERY.
+    /// paralysis recovery record kind (94), identified by its consuming handler.
     ParalysisRecovery = 94,
-    /// resist sleep record kind (98), named by the action definition that creates it.
+    /// resist sleep record kind (98), identified by its consuming handler.
     ResistSleep = 98,
-    /// effect 101: unnamed stable record kind compared directly by gameplay rules.
+    /// unresolved101 record kind (101), identified by its consuming handler.
     Unresolved101 = 101,
-    /// strength record kind (110), named by the action definition that creates it.
+    /// parley temperament record kind (109), identified by its consuming handler.
+    ParleyTemperament = 109,
+    /// strength record kind (110), identified by its consuming handler.
     Strength = 110,
-    /// dexterity record kind (111), named by the action definition that creates it.
+    /// dexterity record kind (111), identified by its consuming handler.
     Dexterity = 111,
-    /// constitution record kind (112), named by the action definition that creates it.
+    /// constitution record kind (112), identified by its consuming handler.
     Constitution = 112,
-    /// intelligence record kind (113), named by the action definition that creates it.
+    /// intelligence record kind (113), identified by its consuming handler.
     Intelligence = 113,
-    /// wisdom record kind (114), named by the action definition that creates it.
+    /// wisdom record kind (114), identified by its consuming handler.
     Wisdom = 114,
-    /// charisma record kind (115), named by the action definition that creates it.
+    /// charisma record kind (115), identified by its consuming handler.
     Charisma = 115,
-    /// speed record kind (120), named by the action definition that creates it.
+    /// speed record kind (120), identified by its consuming handler.
     Speed = 120,
-    /// effect 125: unnamed stable record kind compared directly by gameplay rules.
-    Unresolved125 = 125,
-    /// effect 126: EFFECT_REVIVAL.
+    /// holy aura record kind (125), identified by its consuming handler.
+    HolyAura = 125,
+    /// revival record kind (126), identified by its consuming handler.
     Revival = 126,
-    /// effect 128: EFFECT_ACTOR_CURSE / EFFECT_CURSED_ITEM / EFFECT_CURSE_INVERSION.
+    /// actor blessing record kind (127), identified by its consuming handler.
+    ActorBlessing = 127,
+    /// actor curse record kind (128), identified by its consuming handler.
     ActorCurse = 128,
-    /// effect 130: EFFECT_CELL_VALUE.
+    /// follower bond record kind (129), identified by its consuming handler.
+    FollowerBond = 129,
+    /// cell value record kind (130), identified by its consuming handler.
     CellValue = 130,
-    /// stuck trap record kind (131), named by the action definition that creates it.
+    /// stuck trap record kind (131), identified by its consuming handler.
     StuckTrap = 131,
-    /// see through walls record kind (133), named by the action definition that creates it.
+    /// shop credit record kind (132), identified by its consuming handler.
+    ShopCredit = 132,
+    /// see through walls record kind (133), identified by its consuming handler.
     SeeThroughWalls = 133,
-    /// effect 134: EFFECT_STAT_DRAIN.
+    /// stat drain record kind (134), identified by its consuming handler.
     StatDrain = 134,
-    /// effect 135: EFFECT_WALL_PASSAGE.
+    /// wall passage record kind (135), identified by its consuming handler.
     WallPassage = 135,
-    /// effect 137: EFFECT_CONFUSION.
+    /// shopkeeper watch record kind (136), identified by its consuming handler.
+    ShopkeeperWatch = 136,
+    /// confusion record kind (137), identified by its consuming handler.
     Confusion = 137,
-    /// effect 138: EFFECT_GROUP_TELEPORT.
+    /// group teleport record kind (138), identified by its consuming handler.
     GroupTeleport = 138,
-    /// effect 139: EFFECT_SPIRIT.
+    /// spirit record kind (139), identified by its consuming handler.
     Spirit = 139,
-    /// fly record kind (140), named by the action definition that creates it.
+    /// fly record kind (140), identified by its consuming handler.
     Fly = 140,
-    /// effect 143: EFFECT_AIRBORNE_HIT_PENALTY.
+    /// corpse identity record kind (141), identified by its consuming handler.
+    CorpseIdentity = 141,
+    /// broken record kind (142), identified by its consuming handler.
+    Broken = 142,
+    /// airborne hit penalty record kind (143), identified by its consuming handler.
     AirborneHitPenalty = 143,
-    /// levitate record kind (144), named by the action definition that creates it.
+    /// levitate record kind (144), identified by its consuming handler.
     Levitate = 144,
-    /// effect 145: EFFECT_DOOR_GUARD.
+    /// door guard record kind (145), identified by its consuming handler.
     DoorGuard = 145,
-    /// effect 147: EFFECT_ACTIVE_CELL_VALUE.
+    /// active cell value record kind (147), identified by its consuming handler.
     ActiveCellValue = 147,
-    /// hallucination record kind (150), named by the action definition that creates it.
+    /// second name override record kind (148), identified by its consuming handler.
+    SecondNameOverride = 148,
+    /// name slot record kind (149), identified by its consuming handler.
+    NameSlot = 149,
+    /// hallucination record kind (150), identified by its consuming handler.
     Hallucination = 150,
-    /// effect 153: EFFECT_TO_HIT_BONUS.
+    /// tired record kind (151), identified by its consuming handler.
+    Tired = 151,
+    /// silencing field record kind (152), identified by its consuming handler.
+    SilencingField = 152,
+    /// to hit bonus record kind (153), identified by its consuming handler.
     ToHitBonus = 153,
-    /// effect 154: EFFECT_DAMAGE_BONUS.
+    /// damage bonus record kind (154), identified by its consuming handler.
     DamageBonus = 154,
-    /// effect 155: EFFECT_POWER_BONUS.
+    /// power bonus record kind (155), identified by its consuming handler.
     PowerBonus = 155,
-    /// protect from good record kind (157), named by the action definition that creates it.
+    /// silver vulnerability record kind (156), identified by its consuming handler.
+    SilverVulnerability = 156,
+    /// protect from good record kind (157), identified by its consuming handler.
     ProtectFromGood = 157,
-    /// protect from evil record kind (158), named by the action definition that creates it.
+    /// protect from evil record kind (158), identified by its consuming handler.
     ProtectFromEvil = 158,
-    /// effect 159: unnamed stable record kind compared directly by gameplay rules.
-    Unresolved159 = 159,
-    /// effect 160: unnamed stable record kind compared directly by gameplay rules.
-    Unresolved160 = 160,
-    /// shield enemy record kind (161), named by the action definition that creates it.
+    /// iron vulnerability record kind (159), identified by its consuming handler.
+    IronVulnerability = 159,
+    /// wood vulnerability record kind (160), identified by its consuming handler.
+    WoodVulnerability = 160,
+    /// shield enemy record kind (161), identified by its consuming handler.
     ShieldEnemy = 161,
-    /// aid enemy record kind (162), named by the action definition that creates it.
+    /// aid enemy record kind (162), identified by its consuming handler.
     AidEnemy = 162,
-    /// vulnerability record kind (163), named by the action definition that creates it.
+    /// vulnerability record kind (163), identified by its consuming handler.
     Vulnerability = 163,
-    /// effect 164: unnamed stable record kind compared directly by gameplay rules.
-    Unresolved164 = 164,
+    /// unholy aura record kind (164), identified by its consuming handler.
+    UnholyAura = 164,
+    /// creature touch record kind (165), identified by its consuming handler.
+    CreatureTouch = 165,
     /// rumor source record kind (166), identified by its consuming handler.
     RumorSource = 166,
     /// time telling item record kind (167), identified by its consuming handler.
     TimeTellingItem = 167,
-    /// effect 168: EFFECT_KNOWLEDGE / EFFECT_MONSTER_KNOWLEDGE.
+    /// knowledge record kind (168), identified by its consuming handler.
     Knowledge = 168,
-    /// weakness record kind (170), named by the action definition that creates it.
+    /// flee action record kind (169), identified by its consuming handler.
+    FleeAction = 169,
+    /// weakness record kind (170), identified by its consuming handler.
     Weakness = 170,
-    /// clumsiness record kind (171), named by the action definition that creates it.
+    /// clumsiness record kind (171), identified by its consuming handler.
     Clumsiness = 171,
-    /// succuming record kind (172), named by the action definition that creates it.
+    /// succuming record kind (172), identified by its consuming handler.
     Succuming = 172,
-    /// stupidity record kind (173), named by the action definition that creates it.
+    /// stupidity record kind (173), identified by its consuming handler.
     Stupidity = 173,
-    /// irrationality record kind (174), named by the action definition that creates it.
+    /// irrationality record kind (174), identified by its consuming handler.
     Irrationality = 174,
-    /// ugliness record kind (175), named by the action definition that creates it.
+    /// ugliness record kind (175), identified by its consuming handler.
     Ugliness = 175,
-    /// slowness record kind (176), named by the action definition that creates it.
+    /// slowness record kind (176), identified by its consuming handler.
     Slowness = 176,
-    /// fog cloud record kind (177), named by the action definition that creates it.
+    /// fog cloud record kind (177), identified by its consuming handler.
     FogCloud = 177,
-    /// effect 1085: EFFECT_CREATURE_DISGUISE.
+    /// armour record kind (1034), identified by its consuming handler.
+    Armour = 1034,
+    /// resistance stat record kind (1051), identified by its consuming handler.
+    ResistanceStat = 1051,
+    /// map field record kind (1065), identified by its consuming handler.
+    MapField = 1065,
+    /// creature disguise record kind (1085), identified by its consuming handler.
     CreatureDisguise = 1085,
     /// actor regeneration tick record kind (1113), identified by its consuming handler.
     ActorRegenerationTick = 1113,
-    /// see in dark record kind (1115), named by the action definition that creates it.
+    /// see in dark record kind (1115), identified by its consuming handler.
     SeeInDark = 1115,
-    /// effect 1116: EFFECT_BLOCKS_CELL.
+    /// blocks cell record kind (1116), identified by its consuming handler.
     BlocksCell = 1116,
     /// closed door collision record kind (1117), identified by its consuming handler.
     ClosedDoorCollision = 1117,
@@ -556,6 +614,13 @@ impl ActionId {
         self as ActionDefinitionId
     }
 
+    /// Pack this action identity into the high-bit form stored in live effect
+    /// records. Catalog data keeps the alternatives separate; this conversion
+    /// is only for mutable records that preserve the recovered representation.
+    pub(crate) const fn record_kind(self) -> EffectKind {
+        (1 << 15) | self.id()
+    }
+
     /// Return the handler-specific word carried by this action's
     /// applicability union, or zero when it carries no such word.
     pub(crate) const fn clear_mask(self) -> GameWord {
@@ -622,25 +687,31 @@ impl ActionId {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(u16)]
 pub(crate) enum EffectTagId {
+    /// tag 0: unnamed stacking/trigger family compared directly by gameplay rules.
+    None = 0,
     /// reserved family word (1), present only on innate actor grants of effect kinds 125 and 164; no translated rule compares it.
-    /// Catalog contexts: unresolved 125, unresolved 164.
+    /// Catalog contexts: holy aura, unholy aura.
     ReservedInnateEffectFamily = 1,
-    /// tag 1001: TAG_ON_WEAR.
+    /// tag 1001: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: accuracy, aid enemy, amplify damage, blind monster, breathe water, charisma, clumsiness, constitution, dexterity, displacement, fly, hallucination, intelligence, invisibility, irrationality, knowledge, levitate, protection, resist cold, resist fear, resist heat, resist lightning, resist paralyze, resist sleep, resist stun, see invisible, see in dark, see through walls, shield enemy, slowness, speed, strength, stupidity, succuming, teleport control, ugliness, unmask monster, vulnerability, walk through walls, weakness, wisdom, actor curse.
     OnWear = 1001,
-    /// tag 1002: TAG_ON_TAKE_OFF.
+    /// tag 1002: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: accuracy, aid enemy, amplify damage, blind monster, breathe water, charisma, clumsiness, constitution, dexterity, displacement, fly, hallucination, intelligence, invisibility, irrationality, knowledge, levitate, protection, resist cold, resist fear, resist heat, resist lightning, resist paralyze, resist sleep, resist stun, see invisible, see in dark, see through walls, shield enemy, slowness, speed, strength, stupidity, succuming, teleport control, ugliness, unmask monster, vulnerability, walk through walls, weakness, wisdom, actor curse.
     OnTakeOff = 1002,
-    /// tag 1003: TAG_FASTENED_ITEM.
+    /// tag 1003: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: accuracy, aid enemy, amplify damage, blind monster, fly, mastery, see through walls, shield enemy, unmask monster, vulnerability, walk through walls, weakness, actor curse.
     FastenedItem = 1003,
-    /// tag 1004: TAG_ON_PICK_UP.
+    /// tag 1004: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: accuracy, aid enemy, amplify damage, blind monster, fly, make item light source, mastery, see through walls, shield enemy, unmask monster, vulnerability, walk through walls, weakness, actor curse, time telling item.
     OnPickUp = 1004,
-    /// tag 1005: TAG_ON_OPERATE.
+    /// tag 1005: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: closed door collision, hazard trigger.
     OnOperate = 1005,
-    /// tag 1009: TAG_ARRIVAL / TAG_FIELD_CREATURE_EFFECT.
+    /// tag 1006: unnamed stacking/trigger family compared directly by gameplay rules.
+    Departure = 1006,
+    /// tag 1008: unnamed stacking/trigger family compared directly by gameplay rules.
+    EntityArrival = 1008,
+    /// tag 1009: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: active cell value.
     Arrival = 1009,
     /// generated item-property action family (1010).
@@ -649,36 +720,76 @@ pub(crate) enum EffectTagId {
     /// innate actor-action family (1011).
     /// Catalog contexts: acid cloud, alchemy, bite, blind monster, burning, charm monster, claw, clone self, cold ball, concussion, confusion, crush, curse, drown monster, entangle, fear, fireball, fire bolt, fog cloud, hallucination, jump to target, levitate, life suck, lightning ball, lightning bolt, line of cold, magic missle, make item dark source, make item light source, monster fly, monster land, monster pray, move to target, paralyze, phase door, poison, poison cloud, possess monster, random move, run away, shopkeeper, silence, slime, spray web, steal, sting, stink, stink cloud, stone touch, strike, summon demon, summon undead, telekinese object, teleportation, teleport to me, tentacle strike, throw monster, vampregain, vamptobat, vamptowolf, creature disguise, none.
     InnateActorAction = 1011,
-    /// tag 1020: TAG_ON_READ.
+    /// tag 1016: unnamed stacking/trigger family compared directly by gameplay rules.
+    ItemOperate = 1016,
+    /// tag 1020: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: air elemental control, cold ball, confusion, dispell magic, earth elemental control, exorcise, fireball, fire bolt, fire elemental control, fog cloud, heal, invisibility, line of cold, line of fire, line of lightning, make wall, poison cloud, protect from evil, protect from good, purify, remove curse, see invisible, silence, smoke cloud, spray web, stink cloud, summon demon, tame monster, teleportation, teleport group, tunnelling, walk through walls, water elemental control.
     OnRead = 1020,
-    /// tag 1022: TAG_PRE_ACTION_PHASE.
+    /// tag 1021: unnamed stacking/trigger family compared directly by gameplay rules.
+    BeforePickUp = 1021,
+    /// tag 1022: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: actor regeneration tick.
     PreActionPhase = 1022,
-    /// tag 1023: TAG_ITEM_USE.
+    /// tag 1023: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: food, hallucination, invisibility, poison, see invisible, spoiled item.
     ItemUse = 1023,
-    /// tag 1026: TAG_ITEM_IMPACT.
+    /// tag 1026: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: concussion, fire bolt, heal, lightning bolt, line of cold, paralyze, slay dragon, slay evil, slay good, poison finisher, poison item companion.
     ItemImpact = 1026,
-    /// tag 1043: TAG_CONCEALED_ITEM / TAG_FIELD_UPKEEP.
+    /// tag 1029: unnamed stacking/trigger family compared directly by gameplay rules.
+    TouchPrimary = 1029,
+    /// tag 1030: unnamed stacking/trigger family compared directly by gameplay rules.
+    Strength = 1030,
+    /// tag 1032: unnamed stacking/trigger family compared directly by gameplay rules.
+    ToHitBonus = 1032,
+    /// tag 1033: unnamed stacking/trigger family compared directly by gameplay rules.
+    DamageBonus = 1033,
+    /// tag 1034: unnamed stacking/trigger family compared directly by gameplay rules.
+    ArmourOrPower = 1034,
+    /// tag 1035: unnamed stacking/trigger family compared directly by gameplay rules.
+    TouchSecondary = 1035,
+    /// tag 1038: unnamed stacking/trigger family compared directly by gameplay rules.
+    TouchResistance = 1038,
+    /// tag 1040: unnamed stacking/trigger family compared directly by gameplay rules.
+    Seeing = 1040,
+    /// tag 1041: unnamed stacking/trigger family compared directly by gameplay rules.
+    TargetToHitModifier = 1041,
+    /// tag 1042: unnamed stacking/trigger family compared directly by gameplay rules.
+    EffectProtection = 1042,
+    /// tag 1043: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: active cell value, concealed item, door guard.
     FieldUpkeep = 1043,
-    /// tag 1044: TAG_ACTION_PHASE.
+    /// tag 1044: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: wandering.
     ActionPhase = 1044,
-    /// tag 1047: TAG_TAUGHT_SPELL.
+    /// tag 1047: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: demon control, fireball, fire bolt, lightning bolt, line of cold, line of fire, throw item, tunnelling.
     TaughtSpell = 1047,
-    /// tag 1052: TAG_ITEM_SHATTER.
+    /// tag 1048: unnamed stacking/trigger family compared directly by gameplay rules.
+    Pace = 1048,
+    /// tag 1049: unnamed stacking/trigger family compared directly by gameplay rules.
+    ItemRelease = 1049,
+    /// tag 1051: unnamed stacking/trigger family compared directly by gameplay rules.
+    Intelligence = 1051,
+    /// tag 1052: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: blind monster, charisma, clumsiness, confusion, constitution, cure blindness, cure poison, detect item, detect monster, dexterity, hallucination, intelligence, irrationality, knowledge, paralyze, poison, resist cold, resist fear, resist heat, resist lightning, resist sleep, see in dark, slowness, speed, strength, stupidity, succuming, ugliness, weakness, wisdom.
     ItemShatter = 1052,
-    /// tag 1118: TAG_MAP_FIELD.
+    /// tag 1054: unnamed stacking/trigger family compared directly by gameplay rules.
+    Dexterity = 1054,
+    /// tag 1118: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: acid cloud, cold ball, fireball, smoke cloud, teleportation, teleport group, trap door, water pool, active cell value, cell value, hazard.
     MapField = 1118,
-    /// tag 1119: TAG_POST_TRIGGER.
+    /// tag 1119: unnamed stacking/trigger family compared directly by gameplay rules.
     /// Catalog contexts: concussion, trap door, hazard.
     PostTrigger = 1119,
+    /// tag 1120: unnamed stacking/trigger family compared directly by gameplay rules.
+    Wisdom = 1120,
+    /// tag 1121: unnamed stacking/trigger family compared directly by gameplay rules.
+    Constitution = 1121,
+    /// tag 1122: unnamed stacking/trigger family compared directly by gameplay rules.
+    Charisma = 1122,
+    /// tag 1124: unnamed stacking/trigger family compared directly by gameplay rules.
+    SpellLibrary = 1124,
 }
 
 impl EffectTagId {

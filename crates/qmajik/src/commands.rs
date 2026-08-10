@@ -6,6 +6,7 @@
 //! the recovered C are expressed as [`ItemKindCapabilities`] values.
 
 use crate::actorsys::destroy_actor;
+use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::cellrm::{detach_object_chain, place_on_map, CellGameServices};
 use crate::menuall::{
     add_text_list_entry, clear_screen_entries, clone_object_record, draw_actor_inventory,
@@ -13,82 +14,23 @@ use crate::menuall::{
     select_menu_list_record, unlink_actor_node, MenuGameServices, MenuState, MenuTarget,
 };
 use crate::model::{
-    ActionDefinitionId, Actor, ActorModes, ActorStateFlags, Direction, EffectFlags, EffectRecord,
-    EventCallback, EventRecord, GameInt, GameState, GameWord, Id, Item, ItemFlags,
-    ItemKindCapabilities, Position,
+    action_definition_from_record_kind, ActionDefinitionId, Actor, ActorAttribute, ActorModes,
+    ActorStateFlags, Direction, EffectFlags, EffectRecord, EventCallback, EventRecord, GameInt,
+    GameState, GameWord, HumanVariant, Id, Item, ItemCategoryFlags, ItemDescriptorFlags, ItemFlags,
+    ItemKindCapabilities, Position, TerrainGlyph,
 };
 use crate::navall::{direction_from_delta, direction_from_roll};
-use crate::platform::{KeyCode, SoundEffect};
+use crate::platform::{GameKey, KeyCode, SoundEffect};
 use crate::poolmem::{allocate_pool_record, free_record_chain, release_item_chain, PoolState};
+use crate::runtime::dispatch::DefinitionHandler;
 use crate::worldsys::{attach_generation_record, format_item_display_name, WorldGameServices};
 
 const MAP_LAST_ROW: i16 = 99;
 const MAP_LAST_COLUMN: i16 = 49;
 const PERCENT_ROLL_FACES: GameInt = 100;
-const MASTER_VARIANT_MARK: GameWord = 32_768;
-const MASTER_VARIANT_INDEX_MASK: GameWord = 32_767;
-
-const EFFECT_QUANTITY: GameWord = 10;
-const EFFECT_JUMP_MOVEMENT: GameWord = 11;
-const EFFECT_FLIGHT_TARGET: GameWord = 63;
-const EFFECT_CLOUD: GameWord = 70;
-const EFFECT_REMOVED_ON_HIT: GameWord = 26;
-const EFFECT_STUNNED: GameWord = 74;
-const EFFECT_PARALYZED: GameWord = 75;
-const EFFECT_OPEN_CONTAINER: GameWord = 83;
-const EFFECT_CLOSED_CONTAINER: GameWord = 84;
-const EFFECT_CONCEALED_ITEM: GameWord = 85;
-const EFFECT_HAZARD: GameWord = 86;
-const EFFECT_LOCK: GameWord = 87;
-const EFFECT_HUNGER: GameWord = 89;
-const EFFECT_CONFUSION: GameWord = 137;
-const EFFECT_BROKEN_SHIELD: GameWord = 142;
-const EFFECT_DOOR_GUARD: GameWord = 145;
-const EFFECT_TIRED: GameWord = 151;
-const EFFECT_SILENCING_FIELD: GameWord = 152;
-const EFFECT_MAP_FIELD: GameWord = 1_065;
-const EFFECT_BLOCKS_CELL: GameWord = 1_116;
-
-const TAG_ON_OPERATE: GameWord = 1_005;
-const TAG_FASTENED_ITEM: GameWord = 1_003;
-const TAG_ON_PICK_UP: GameWord = 1_004;
-const TAG_ENTITY_ARRIVAL: GameWord = 1_008;
-const TAG_BEFORE_PICK_UP: GameWord = 1_021;
-const TAG_ITEM_IMPACT: GameWord = 1_026;
-const TAG_ITEM_RELEASE: GameWord = 1_049;
-const TAG_ITEM_SHATTER: GameWord = 1_052;
-const TAG_ITEM_USE: GameWord = 1_023;
-const TAG_POST_TRIGGER: GameWord = 1_119;
-const TAG_SPELL_LIBRARY: GameWord = 1_124;
-const TAG_CONCEALED_ITEM: GameWord = 1_043;
-const TAG_MAP_FIELD: GameWord = 1_118;
-const TAG_DEXTERITY: GameWord = 1_054;
-const TAG_INTELLIGENCE: GameWord = 1_051;
-const TAG_STRENGTH: GameWord = 1_030;
-const TAG_ARMOUR_OR_POWER: GameWord = 1_034;
-
-const STAT_STRENGTH: usize = 0;
-const STAT_DEXTERITY: usize = 1;
-const STAT_INTELLIGENCE: usize = 3;
-
-const KEY_ESCAPE: KeyCode = 27;
-const KEY_HOME: KeyCode = 327;
-const KEY_UP: KeyCode = 328;
-const KEY_PAGE_UP: KeyCode = 329;
-const KEY_LEFT: KeyCode = 331;
-const KEY_RIGHT: KeyCode = 333;
-const KEY_END: KeyCode = 335;
-const KEY_DOWN: KeyCode = 336;
-const KEY_PAGE_DOWN: KeyCode = 337;
-
-const ITEM_CATEGORY_EDIBLE: GameWord = 16_384;
-const ITEM_CATEGORY_TWO_HANDED: GameWord = 2_048;
 
 const SPELL_LEVEL_INPUT_BYTES: usize = 16;
-const LOCK_PICKER_VARIANTS: [u8; 4] = [5, 11, 13, 19];
-const CLOSED_DOOR_OPERATE_HANDLER: GameInt = 121;
 const CLOSED_DOOR_GUARD_MAGNITUDE: GameInt = 206;
-const BASH_RECOIL_ACTION: GameWord = 31;
 const PHYSICAL_MISHAP_ROLL_FACES: GameInt = 20;
 const BASH_ACTOR_RECOIL_LIMIT: GameInt = 3;
 const BASH_OBJECT_RECOIL_LIMIT: GameInt = 2;
@@ -99,8 +41,6 @@ const KICK_MOVEMENT_BALANCE_LIMIT: GameInt = 3;
 const KICK_SELF_DAMAGE_LIMIT: GameInt = 4;
 const EXAMINE_CONFUSION_DELAY_ROLL: GameInt = 15;
 const HUNGER_THRESHOLD: GameInt = 100;
-const FLOOR_GLYPHS: [u8; 5] = [242, 243, 244, 245, 250];
-const WALL_GLYPH: u8 = 219;
 const JUMP_SOUND_LIMIT: GameInt = 11;
 const JUMP_TIRING_LIMIT: GameInt = 3;
 const JUMP_MINOR_FUMBLE_LIMIT: GameInt = 51;
@@ -190,7 +130,7 @@ fn item_has_capability(game: &GameState, item: Id<Item>, capability: ItemKindCap
 }
 
 fn action_id(effect: &EffectRecord) -> Option<ActionDefinitionId> {
-    (effect.kind & MASTER_VARIANT_MARK != 0).then_some(effect.kind & MASTER_VARIANT_INDEX_MASK)
+    action_definition_from_record_kind(effect.kind)
 }
 
 fn stepped_position(position: Position, direction: Direction) -> Option<Position> {
@@ -275,7 +215,10 @@ fn visible_logical_items(game: &GameState, mut cursor: Option<Id<Item>>) -> Vec<
     while let Some(item) = cursor {
         if game
             .effects
-            .find_by_kind(game.items.get(item).effects, EFFECT_CONCEALED_ITEM)
+            .find_by_kind(
+                game.items.get(item).effects,
+                EffectKindId::ConcealedItem.id(),
+            )
             .is_none()
             && !game.items.get(item).flags.contains(ItemFlags::IN_PILE)
         {
@@ -365,7 +308,7 @@ pub fn list_spellbook_pages(
     while let Some(page) = cursor {
         if game
             .effects
-            .find_by_tag(game.items.get(page).effects, TAG_SPELL_LIBRARY)
+            .find_by_tag(game.items.get(page).effects, EffectTagId::SpellLibrary.id())
             .is_some()
         {
             add_text_list_entry(&mut state.menu, game, MenuTarget::Item(page), None);
@@ -399,7 +342,6 @@ pub fn cast_spell(
 ) -> bool {
     const LIGHT_ROLL_FACES: GameInt = 100;
     const LEVELS_PER_SPELL_LEVEL: u8 = 3;
-    const HEADACHE_ACTION: ActionDefinitionId = 115;
     const MAXIMUM_CAST_LEVEL: GameInt = 30;
 
     let actor_snapshot = game.actors.get(actor).clone();
@@ -445,7 +387,7 @@ pub fn cast_spell(
     }
     if game
         .effects
-        .find_by_kind(actor_snapshot.effects, EFFECT_CONFUSION)
+        .find_by_kind(actor_snapshot.effects, EffectKindId::Confusion.id())
         .is_some()
     {
         services.write_message_line("too confused to cast!");
@@ -504,15 +446,11 @@ pub fn cast_spell(
                 > actor_snapshot.level / LEVELS_PER_SPELL_LEVEL + 1
             {
                 services.write_message_line("the effort causes a headache");
-                services.create_actor_attachment(
-                    game,
-                    actor,
-                    MASTER_VARIANT_MARK | HEADACHE_ACTION,
-                );
+                services.create_actor_attachment(game, actor, ActionId::Stupidity.record_kind());
                 game.actors.get_mut(actor).stored_moves =
                     game.actors.get(actor).stored_moves.wrapping_add(u16::from(
                         game.type_catalog
-                            .required_action(HEADACHE_ACTION)
+                            .required_action(ActionId::Stupidity.id())
                             .action_cost,
                     ));
                 return true;
@@ -587,7 +525,7 @@ pub fn cast_spell(
         .effects
         .find_by_kind(
             game.map.cell(actor_snapshot.position).effects,
-            EFFECT_SILENCING_FIELD,
+            EffectKindId::SilencingField.id(),
         )
         .is_some()
     {
@@ -701,16 +639,16 @@ pub fn choose_actor_direction(
     services.write_message_line("which direction?");
     loop {
         let key = services.read_key_code();
-        let direction = match key {
-            KEY_END => Some(Direction::SouthWest),
-            KEY_DOWN => Some(Direction::South),
-            KEY_PAGE_DOWN => Some(Direction::SouthEast),
-            KEY_LEFT => Some(Direction::West),
-            KEY_RIGHT => Some(Direction::East),
-            KEY_HOME => Some(Direction::NorthWest),
-            KEY_UP => Some(Direction::North),
-            KEY_PAGE_UP => Some(Direction::NorthEast),
-            KEY_ESCAPE => return None,
+        let direction = match GameKey::from_code(key) {
+            Some(GameKey::End) => Some(Direction::SouthWest),
+            Some(GameKey::Down) => Some(Direction::South),
+            Some(GameKey::PageDown) => Some(Direction::SouthEast),
+            Some(GameKey::Left) => Some(Direction::West),
+            Some(GameKey::Right) => Some(Direction::East),
+            Some(GameKey::Home) => Some(Direction::NorthWest),
+            Some(GameKey::Up) => Some(Direction::North),
+            Some(GameKey::PageUp) => Some(Direction::NorthEast),
+            Some(GameKey::Escape) => return None,
             _ => None,
         };
         if direction.is_some() {
@@ -759,18 +697,18 @@ pub fn operate_adjacent_object(
         let effects = game.items.get(item).effects;
         if game
             .effects
-            .find_by_kind(effects, EFFECT_CONCEALED_ITEM)
+            .find_by_kind(effects, EffectKindId::ConcealedItem.id())
             .is_none()
         {
             let (verb, is_open) = if game
                 .effects
-                .find_by_kind(effects, EFFECT_OPEN_CONTAINER)
+                .find_by_kind(effects, EffectKindId::Container.id())
                 .is_some()
             {
                 ("close ", true)
             } else if game
                 .effects
-                .find_by_kind(effects, EFFECT_CLOSED_CONTAINER)
+                .find_by_kind(effects, EffectKindId::ClosedContainer.id())
                 .is_some()
             {
                 ("open the", false)
@@ -840,21 +778,21 @@ pub fn search_surroundings(
         let dexterity = services.total_actor_effect(
             game,
             actor,
-            TAG_DEXTERITY,
-            GameInt::from(actor_record.stats.base_stats[STAT_DEXTERITY]),
+            EffectTagId::Dexterity.id(),
+            GameInt::from(actor_record.stats.base_stats[ActorAttribute::Dexterity.index()]),
         );
         let intelligence = services.total_actor_effect(
             game,
             actor,
-            TAG_INTELLIGENCE,
-            GameInt::from(actor_record.stats.base_stats[STAT_INTELLIGENCE]),
+            EffectTagId::Intelligence.id(),
+            GameInt::from(actor_record.stats.base_stats[ActorAttribute::Intelligence.index()]),
         );
         if services.random_below(PERCENT_ROLL_FACES) < dexterity + intelligence {
             loop {
-                if let Some(hidden) = game
-                    .effects
-                    .find_by_kind(game.items.get(item).effects, EFFECT_CONCEALED_ITEM)
-                {
+                if let Some(hidden) = game.effects.find_by_kind(
+                    game.items.get(item).effects,
+                    EffectKindId::ConcealedItem.id(),
+                ) {
                     game.effects.get_mut(hidden).kind = 0;
                     game.effects.get_mut(hidden).tag = 0;
                     services.write_message_line("you discover something hidden");
@@ -898,10 +836,10 @@ pub fn open_locked_object(
     object: Id<Item>,
 ) -> bool {
     services.play_sound_effect(SoundEffect::BurstDescending);
-    let Some(closed) = game
-        .effects
-        .find_by_kind(game.items.get(object).effects, EFFECT_CLOSED_CONTAINER)
-    else {
+    let Some(closed) = game.effects.find_by_kind(
+        game.items.get(object).effects,
+        EffectKindId::ClosedContainer.id(),
+    ) else {
         services.write_message_line("od1");
         let pace = services.pace_after_effects(game, actor);
         game.actors.get_mut(actor).stored_moves =
@@ -910,7 +848,10 @@ pub fn open_locked_object(
     };
     if game
         .effects
-        .find_by_kind(game.items.get(object).effects, EFFECT_CONCEALED_ITEM)
+        .find_by_kind(
+            game.items.get(object).effects,
+            EffectKindId::ConcealedItem.id(),
+        )
         .is_some()
     {
         services.write_message_line("operate what?");
@@ -922,7 +863,7 @@ pub fn open_locked_object(
     services.run_effect_tag(
         game,
         game.items.get(object).effects,
-        TAG_POST_TRIGGER,
+        EffectTagId::PostTrigger.id(),
         actor,
     );
     if game
@@ -936,7 +877,7 @@ pub fn open_locked_object(
 
     if let Some(lock) = game
         .effects
-        .find_by_kind(game.items.get(object).effects, EFFECT_LOCK)
+        .find_by_kind(game.items.get(object).effects, EffectKindId::Lock.id())
     {
         services.write_message_line("it is locked");
         let tool = if let Some(key) = held_tool(game, actor, 0) {
@@ -954,7 +895,15 @@ pub fn open_locked_object(
                 game.actors.get(actor).stored_moves.wrapping_add(pace);
             return true;
         };
-        let is_lock_picker = LOCK_PICKER_VARIANTS.contains(&game.actors.get(actor).variant.0);
+        let is_lock_picker = matches!(
+            HumanVariant::from_index(game.actors.get(actor).variant.0),
+            Some(
+                HumanVariant::Assassin
+                    | HumanVariant::Thief
+                    | HumanVariant::Ninja
+                    | HumanVariant::MasterThief
+            )
+        );
         if !is_key && !is_lock_picker {
             services.write_message_line("not being a Thief, you have no luck");
             let pace = services.pace_after_effects(game, actor);
@@ -965,8 +914,10 @@ pub fn open_locked_object(
         let dexterity = services.total_actor_effect(
             game,
             actor,
-            TAG_DEXTERITY,
-            GameInt::from(game.actors.get(actor).stats.base_stats[STAT_DEXTERITY]),
+            EffectTagId::Dexterity.id(),
+            GameInt::from(
+                game.actors.get(actor).stats.base_stats[ActorAttribute::Dexterity.index()],
+            ),
         );
         if dexterity + game.items.get(tool).level > services.random_below(PERCENT_ROLL_FACES) {
             services.play_sound_effect(SoundEffect::PulsesRandom);
@@ -992,14 +943,14 @@ pub fn open_locked_object(
         game,
         object,
         EffectRecord {
-            kind: EFFECT_OPEN_CONTAINER,
+            kind: EffectKindId::Container.id(),
             magnitude: 1,
             ..EffectRecord::default()
         },
     );
     if let Some(guard) = game
         .effects
-        .find_by_kind(game.items.get(object).effects, EFFECT_DOOR_GUARD)
+        .find_by_kind(game.items.get(object).effects, EffectKindId::DoorGuard.id())
     {
         detach_item_effect(state, game, object, guard);
     }
@@ -1029,7 +980,7 @@ pub fn close_special_object(
     services.play_sound_effect(SoundEffect::BurstDescending);
     let Some(open) = game
         .effects
-        .find_by_kind(game.items.get(object).effects, EFFECT_OPEN_CONTAINER)
+        .find_by_kind(game.items.get(object).effects, EffectKindId::Container.id())
     else {
         services.write_message_line("cd1");
         let pace = services.pace_after_effects(game, actor);
@@ -1043,7 +994,7 @@ pub fn close_special_object(
         game,
         object,
         EffectRecord {
-            kind: EFFECT_CLOSED_CONTAINER,
+            kind: EffectKindId::ClosedContainer.id(),
             magnitude: 1,
             ..EffectRecord::default()
         },
@@ -1058,10 +1009,10 @@ pub fn close_special_object(
             game,
             closed,
             EffectRecord {
-                kind: EFFECT_CLOSED_CONTAINER,
+                kind: EffectKindId::ClosedContainer.id(),
                 magnitude: 1,
-                tag: TAG_ON_OPERATE,
-                handler: CLOSED_DOOR_OPERATE_HANDLER,
+                tag: EffectTagId::OnOperate.id(),
+                handler: DefinitionHandler::ShowClosedDoorMessage.id(),
                 flags: EffectFlags(EffectFlags::CHAINED),
                 ..EffectRecord::default()
             },
@@ -1071,7 +1022,7 @@ pub fn close_special_object(
             game,
             operate,
             EffectRecord {
-                kind: EFFECT_BLOCKS_CELL,
+                kind: EffectKindId::BlocksCell.id(),
                 magnitude: 1,
                 ..EffectRecord::default()
             },
@@ -1081,9 +1032,9 @@ pub fn close_special_object(
             game,
             blocker,
             EffectRecord {
-                kind: EFFECT_DOOR_GUARD,
+                kind: EffectKindId::DoorGuard.id(),
                 magnitude: CLOSED_DOOR_GUARD_MAGNITUDE,
-                tag: TAG_CONCEALED_ITEM,
+                tag: EffectTagId::FieldUpkeep.id(),
                 ..EffectRecord::default()
             },
         );
@@ -1137,14 +1088,14 @@ pub fn eat_item(
         game,
         services,
         actor,
-        ITEM_CATEGORY_EDIBLE,
+        ItemCategoryFlags::WEARABLE_OR_EDIBLE.bits(),
         0,
     ) else {
         return false;
     };
     let quantity = game
         .effects
-        .find_by_kind(game.items.get(item).effects, EFFECT_QUANTITY);
+        .find_by_kind(game.items.get(item).effects, EffectKindId::Quantity.id());
     let consume_record = quantity.is_none_or(|record| game.effects.get(record).magnitude == 1);
     if consume_record {
         let (right, left) = game
@@ -1171,8 +1122,8 @@ pub fn eat_item(
     } else if let Some(quantity) = quantity {
         game.effects.get_mut(quantity).magnitude -= 1;
     }
-    let _ = services.run_item_tag_until_handled(game, item, TAG_ITEM_USE);
-    let _ = services.run_item_tag_until_handled(game, item, TAG_ITEM_SHATTER);
+    let _ = services.run_item_tag_until_handled(game, item, EffectTagId::ItemUse.id());
+    let _ = services.run_item_tag_until_handled(game, item, EffectTagId::ItemShatter.id());
     let name = format_item_display_name(game, services, item);
     services.write_message_line(&format!("you eat the{name}"));
     if consume_record {
@@ -1203,7 +1154,7 @@ fn apply_bash_recoil(
 ) {
     let effect = allocate_pool_record(&mut state.pool, game);
     *game.effects.get_mut(effect) = EffectRecord {
-        kind: MASTER_VARIANT_MARK | BASH_RECOIL_ACTION,
+        kind: ActionId::Stun.record_kind(),
         magnitude: GameInt::from(game.actors.get(actor).level) / 3 + 1,
         ..EffectRecord::default()
     };
@@ -1250,10 +1201,10 @@ pub fn bash_direction(
                 .get(actor)
                 .equipment
                 .as_ref()
-                .and_then(|slots| slots.items[crate::model::EquipmentSlots::SHIELD_ARM])
+                .and_then(|slots| slots.items[crate::model::EquipmentSlot::ShieldArm.index()])
                 .filter(|shield| {
                     game.effects
-                        .find_by_kind(game.items.get(*shield).effects, EFFECT_BROKEN_SHIELD)
+                        .find_by_kind(game.items.get(*shield).effects, EffectKindId::Broken.id())
                         .is_none()
                 });
             if shield.is_some() {
@@ -1293,10 +1244,10 @@ pub fn bash_direction(
         .get(actor)
         .equipment
         .as_ref()
-        .and_then(|slots| slots.items[crate::model::EquipmentSlots::SHIELD_ARM])
+        .and_then(|slots| slots.items[crate::model::EquipmentSlot::ShieldArm.index()])
         .filter(|shield| {
             game.effects
-                .find_by_kind(game.items.get(*shield).effects, EFFECT_BROKEN_SHIELD)
+                .find_by_kind(game.items.get(*shield).effects, EffectKindId::Broken.id())
                 .is_none()
         });
     if shield.is_some() {
@@ -1337,7 +1288,7 @@ pub fn bash_direction(
     }
     if let Some(lock) = game
         .effects
-        .find_by_kind(game.items.get(selected).effects, EFFECT_LOCK)
+        .find_by_kind(game.items.get(selected).effects, EffectKindId::Lock.id())
     {
         if services.random_below(PHYSICAL_MISHAP_ROLL_FACES) < LOCK_BREAK_LIMIT {
             services.play_sound_effect(SoundEffect::PulsesRandom);
@@ -1345,7 +1296,7 @@ pub fn bash_direction(
             detach_item_effect(state, game, selected, lock);
         }
     }
-    services.run_item_tag_until_handled(game, selected, TAG_ON_OPERATE);
+    services.run_item_tag_until_handled(game, selected, EffectTagId::OnOperate.id());
     charge_fractional_move(game, services, actor, 3);
     true
 }
@@ -1464,7 +1415,7 @@ pub fn kick_direction(
     } else {
         if let Some(lock) = game
             .effects
-            .find_by_kind(game.items.get(item).effects, EFFECT_LOCK)
+            .find_by_kind(game.items.get(item).effects, EffectKindId::Lock.id())
         {
             if services.random_below(PHYSICAL_MISHAP_ROLL_FACES) < LOCK_BREAK_LIMIT {
                 services.play_sound_effect(SoundEffect::PulsesRandom);
@@ -1472,20 +1423,19 @@ pub fn kick_direction(
                 detach_item_effect(state, game, item, lock);
             }
         }
-        services.run_item_tag_until_handled(game, item, TAG_ON_OPERATE);
+        services.run_item_tag_until_handled(game, item, EffectTagId::OnOperate.id());
     }
     charge_fractional_move(game, services, actor, 3);
     true
 }
 
 fn examine_visible_items(game: &GameState, mut cursor: Option<Id<Item>>) -> Vec<Id<Item>> {
-    const DESCRIPTOR_EFFECTS_STOP: GameWord = 32_768;
     let mut visible = Vec::new();
     while let Some(item) = cursor {
         let record = game.items.get(item);
         let hidden = game
             .effects
-            .find_by_kind(record.effects, EFFECT_CONCEALED_ITEM)
+            .find_by_kind(record.effects, EffectKindId::ConcealedItem.id())
             .is_some();
         if !hidden {
             visible.push(item);
@@ -1494,11 +1444,13 @@ fn examine_visible_items(game: &GameState, mut cursor: Option<Id<Item>>) -> Vec<
             .item_catalog
             .kind(record.item_class, record.kind)
             .variants[usize::from(record.variant)];
-        let hides_contents = descriptor.flags & DESCRIPTOR_EFFECTS_STOP != 0
+        let hides_contents = descriptor
+            .flags
+            .contains(ItemDescriptorFlags::ANCHORS_PILE_OR_STOPS_EFFECTS)
             && (hidden
                 || game
                     .effects
-                    .find_by_kind(record.effects, EFFECT_CLOSED_CONTAINER)
+                    .find_by_kind(record.effects, EffectKindId::ClosedContainer.id())
                     .is_some());
         let mut tail = item;
         if hides_contents {
@@ -1606,7 +1558,7 @@ pub fn examine_map_cell(
             let mut conditions = Vec::new();
             if game
                 .effects
-                .find_by_kind(target_snapshot.effects, EFFECT_STUNNED)
+                .find_by_kind(target_snapshot.effects, EffectKindId::Stunned.id())
                 .is_some()
             {
                 conditions.push("stunned!");
@@ -1616,14 +1568,14 @@ pub fn examine_map_cell(
             }
             if game
                 .effects
-                .find_by_kind(target_snapshot.effects, EFFECT_PARALYZED)
+                .find_by_kind(target_snapshot.effects, EffectKindId::Paralyzed.id())
                 .is_some()
             {
                 conditions.push("paralyzed!");
             }
             if game
                 .effects
-                .find_by_kind(target_snapshot.effects, EFFECT_CONFUSION)
+                .find_by_kind(target_snapshot.effects, EffectKindId::Confusion.id())
                 .is_some()
             {
                 conditions.push("confused!");
@@ -1685,7 +1637,7 @@ pub fn examine_map_cell(
         }
         if game
             .effects
-            .find_by_kind(target_snapshot.effects, EFFECT_HUNGER)
+            .find_by_kind(target_snapshot.effects, EffectKindId::FollowerDuration.id())
             .is_some_and(|hunger| game.effects.get(hunger).magnitude < HUNGER_THRESHOLD)
         {
             services.write_message_line("it is hungry");
@@ -1722,7 +1674,7 @@ pub fn examine_map_cell(
     let cell_effects = game.map.cell(position).effects;
     if game
         .effects
-        .find_by_kind(cell_effects, EFFECT_CLOUD)
+        .find_by_kind(cell_effects, EffectKindId::GeneratedFieldUpkeep.id())
         .is_some()
     {
         services.write_message_line("you see a cloud");
@@ -1730,16 +1682,16 @@ pub fn examine_map_cell(
     }
     if game
         .effects
-        .find_by_kind(cell_effects, EFFECT_MAP_FIELD)
+        .find_by_kind(cell_effects, EffectKindId::MapField.id())
         .is_some()
     {
         services.write_message_line("you see a pool");
         return true;
     }
     let glyph = CellGameServices::map_cell_glyph(services, game, position).character;
-    if FLOOR_GLYPHS.contains(&glyph) {
+    if TerrainGlyph::is_rubble_code(glyph) {
         services.write_message_line("you see the floor");
-    } else if glyph == WALL_GLYPH {
+    } else if glyph == TerrainGlyph::Wall.code() {
         services.write_message_line("you see a forbidding stone wall");
     }
     true
@@ -1776,7 +1728,7 @@ pub fn disarm_trap(
     }
     if game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_CONFUSION)
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::Confusion.id())
         .is_some()
     {
         services.write_message_line("too confused to disarm!");
@@ -1793,10 +1745,13 @@ pub fn disarm_trap(
     let mut cursor = game.map.cell(position).floor_items;
     while let Some(item) = cursor {
         let effects = game.items.get(item).effects;
-        if game.effects.find_by_kind(effects, EFFECT_HAZARD).is_some()
+        if game
+            .effects
+            .find_by_kind(effects, EffectKindId::Hazard.id())
+            .is_some()
             && game
                 .effects
-                .find_by_kind(effects, EFFECT_CONCEALED_ITEM)
+                .find_by_kind(effects, EffectKindId::ConcealedItem.id())
                 .is_none()
         {
             candidates.push(item);
@@ -1826,15 +1781,15 @@ pub fn disarm_trap(
     let dexterity = services.total_actor_effect(
         game,
         actor,
-        TAG_DEXTERITY,
-        GameInt::from(game.actors.get(actor).stats.base_stats[STAT_DEXTERITY]),
+        EffectTagId::Dexterity.id(),
+        GameInt::from(game.actors.get(actor).stats.base_stats[ActorAttribute::Dexterity.index()]),
     );
     if services.random_below(PERCENT_ROLL_FACES) < dexterity * 2 {
         services.play_sound_effect(SoundEffect::PulsesRandom);
         services.write_message_line("you disarm it!");
         if let Some(hazard) = game
             .effects
-            .find_by_kind(game.items.get(selected).effects, EFFECT_HAZARD)
+            .find_by_kind(game.items.get(selected).effects, EffectKindId::Hazard.id())
         {
             let mut first = hazard;
             while let Some(previous) = game.effects.get(first).previous {
@@ -1867,7 +1822,12 @@ pub fn disarm_trap(
             }
         }
     } else {
-        services.run_effect_tag(game, game.items.get(selected).effects, TAG_MAP_FIELD, actor);
+        services.run_effect_tag(
+            game,
+            game.items.get(selected).effects,
+            EffectTagId::MapField.id(),
+            actor,
+        );
         if !game
             .actors
             .get(actor)
@@ -1877,7 +1837,7 @@ pub fn disarm_trap(
             services.run_effect_tag(
                 game,
                 game.items.get(selected).effects,
-                TAG_POST_TRIGGER,
+                EffectTagId::PostTrigger.id(),
                 actor,
             );
         }
@@ -1921,7 +1881,7 @@ pub fn jump_actor(
     }
     let direction = if game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_CONFUSION)
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::Confusion.id())
         .is_some()
     {
         loop {
@@ -1945,9 +1905,9 @@ pub fn jump_actor(
             game,
             actor,
             EffectRecord {
-                kind: EFFECT_TIRED,
+                kind: EffectKindId::Tired.id(),
                 magnitude: -1,
-                tag: TAG_STRENGTH,
+                tag: EffectTagId::Strength.id(),
                 ..EffectRecord::default()
             },
         );
@@ -1957,14 +1917,14 @@ pub fn jump_actor(
     let mut power = services.total_actor_effect(
         game,
         actor,
-        TAG_STRENGTH,
-        GameInt::from(actor_snapshot.stats.base_stats[STAT_STRENGTH]),
+        EffectTagId::Strength.id(),
+        GameInt::from(actor_snapshot.stats.base_stats[ActorAttribute::Strength.index()]),
     ) / 3;
     let dexterity = services.total_actor_effect(
         game,
         actor,
-        TAG_DEXTERITY,
-        GameInt::from(actor_snapshot.stats.base_stats[STAT_DEXTERITY]),
+        EffectTagId::Dexterity.id(),
+        GameInt::from(actor_snapshot.stats.base_stats[ActorAttribute::Dexterity.index()]),
     );
     if services.random_below(PERCENT_ROLL_FACES) > dexterity * 2 {
         if services.random_below(PERCENT_ROLL_FACES) < JUMP_MINOR_FUMBLE_LIMIT {
@@ -1996,7 +1956,7 @@ pub fn jump_actor(
         game,
         actor,
         EffectRecord {
-            kind: EFFECT_JUMP_MOVEMENT,
+            kind: EffectKindId::ItemFlight.id(),
             magnitude: displacement,
             flags: EffectFlags(EffectFlags::CHAINED),
             ..EffectRecord::default()
@@ -2014,7 +1974,7 @@ pub fn jump_actor(
         game,
         movement,
         EffectRecord {
-            kind: EFFECT_FLIGHT_TARGET,
+            kind: EffectKindId::FlightTarget.id(),
             magnitude: (destination_row << 8) | destination_column,
             ..EffectRecord::default()
         },
@@ -2079,7 +2039,10 @@ pub fn pick_up_item(
     let selected = if game.items.get(first).next.is_none()
         && game
             .effects
-            .find_by_kind(game.items.get(first).effects, EFFECT_CONCEALED_ITEM)
+            .find_by_kind(
+                game.items.get(first).effects,
+                EffectKindId::ConcealedItem.id(),
+            )
             .is_none()
     {
         Some(first)
@@ -2094,7 +2057,7 @@ pub fn pick_up_item(
         services.write_message_line("It's too big!");
         return false;
     }
-    let _ = services.run_item_tag_until_handled(game, selected, TAG_BEFORE_PICK_UP);
+    let _ = services.run_item_tag_until_handled(game, selected, EffectTagId::BeforePickUp.id());
     services.play_sound_effect(SoundEffect::BurstDescending);
     detach_object_chain(game, services, selected);
     if game.items.get(selected).flags.contains(ItemFlags::IN_PILE) {
@@ -2110,8 +2073,7 @@ pub fn pick_up_item(
         .kind(item_snapshot.item_class, item_snapshot.kind)
         .variants[usize::from(item_snapshot.variant)]
     .categories
-        & ITEM_CATEGORY_TWO_HANDED
-        != 0;
+    .contains(ItemCategoryFlags::TWO_HANDED);
     let (right, left) = game
         .actors
         .get(actor)
@@ -2152,7 +2114,7 @@ pub fn pick_up_item(
     game.items.get_mut(selected).row = position.row;
     game.items.get_mut(selected).column = position.column;
     if put_in_pack {
-        CellGameServices::run_item_tag(services, game, selected, TAG_ENTITY_ARRIVAL);
+        CellGameServices::run_item_tag(services, game, selected, EffectTagId::EntityArrival.id());
         if !insert_inventory_chain(&mut state.pool, game, services, actor, selected) {
             let name = format_item_display_name(game, services, selected);
             services.write_message_line(&format!("you put the{name} in your pack"));
@@ -2160,8 +2122,8 @@ pub fn pick_up_item(
     } else {
         let name = format_item_display_name(game, services, selected);
         services.write_message_line(&format!("you pick up a{name}"));
-        CellGameServices::run_item_tag(services, game, selected, TAG_ENTITY_ARRIVAL);
-        services.walk_mutating_item_effects(game, selected, TAG_ON_PICK_UP);
+        CellGameServices::run_item_tag(services, game, selected, EffectTagId::EntityArrival.id());
+        services.walk_mutating_item_effects(game, selected, EffectTagId::OnPickUp.id());
     }
     let pace = services.pace_after_effects(game, actor);
     game.actors.get_mut(actor).stored_moves =
@@ -2230,7 +2192,9 @@ pub fn throw_actor_item(
     };
     let fastened_hand = (equipment.right_hand() == Some(item))
         || (equipment.left_hand() == Some(item) && equipment.right_hand() != Some(item));
-    if fastened_hand && services.run_item_tag_until_handled(game, item, TAG_FASTENED_ITEM) {
+    if fastened_hand
+        && services.run_item_tag_until_handled(game, item, EffectTagId::FastenedItem.id())
+    {
         let pace = services.pace_after_effects(game, actor);
         game.actors.get_mut(actor).stored_moves =
             game.actors.get(actor).stored_moves.wrapping_add(pace);
@@ -2238,7 +2202,7 @@ pub fn throw_actor_item(
     }
     let quantity = game
         .effects
-        .find_by_kind(game.items.get(item).effects, EFFECT_QUANTITY);
+        .find_by_kind(game.items.get(item).effects, EffectKindId::Quantity.id());
     let projectile = if quantity.is_none_or(|quantity| game.effects.get(quantity).magnitude == 1) {
         if equipment.right_hand() != Some(item) && equipment.left_hand() != Some(item) {
             let _ = unlink_actor_node(game, services, actor, item);
@@ -2258,10 +2222,10 @@ pub fn throw_actor_item(
         let quantity = quantity.unwrap();
         game.effects.get_mut(quantity).magnitude -= 1;
         let projectile = clone_object_record(&mut state.pool, game, item);
-        if let Some(copy_quantity) = game
-            .effects
-            .find_by_kind(game.items.get(projectile).effects, EFFECT_QUANTITY)
-        {
+        if let Some(copy_quantity) = game.effects.find_by_kind(
+            game.items.get(projectile).effects,
+            EffectKindId::Quantity.id(),
+        ) {
             detach_item_effect(state, game, projectile, copy_quantity);
         }
         projectile
@@ -2310,7 +2274,6 @@ pub fn resolve_item_impact(
     actor: Id<Actor>,
     item: Id<Item>,
 ) -> bool {
-    const DESCRIPTOR_HAS_DAMAGE_DICE: GameWord = 256;
     if let Some(focus) = game.focus_actor {
         let focus_has_leader = game.actors.get(focus).leader.is_some();
         if (game.hero != Some(actor) && (game.hero == Some(focus) || focus_has_leader))
@@ -2352,7 +2315,7 @@ pub fn resolve_item_impact(
     }
     if let Some(effect) = game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_REMOVED_ON_HIT)
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::Wandering.id())
     {
         detach_actor_effect_record(state, game, actor, effect);
     }
@@ -2362,7 +2325,10 @@ pub fn resolve_item_impact(
         .kind(item_snapshot.item_class, item_snapshot.kind)
         .variants[usize::from(item_snapshot.variant)]
     .clone();
-    let mut damage = if descriptor.flags & DESCRIPTOR_HAS_DAMAGE_DICE != 0 {
+    let mut damage = if descriptor
+        .flags
+        .contains(ItemDescriptorFlags::HAS_DAMAGE_DICE)
+    {
         WorldGameServices::roll_dice_total(
             services,
             descriptor.secondary_dice.base,
@@ -2372,13 +2338,18 @@ pub fn resolve_item_impact(
     } else {
         GameInt::from(item_snapshot.appearance) / IMPACT_SIZE_DIVISOR + 1
     };
-    services.run_effect_tag(game, item_snapshot.effects, TAG_ITEM_IMPACT, actor);
+    services.run_effect_tag(
+        game,
+        item_snapshot.effects,
+        EffectTagId::ItemImpact.id(),
+        actor,
+    );
     let impact_protected = item_snapshot.flags.0 == ItemFlags::IMPACT_PROTECTED;
     let shatters = !impact_protected
         && services.random_below(PHYSICAL_MISHAP_ROLL_FACES) < IMPACT_SHATTER_LIMIT
         && game
             .effects
-            .find_by_tag(item_snapshot.effects, TAG_ITEM_SHATTER)
+            .find_by_tag(item_snapshot.effects, EffectTagId::ItemShatter.id())
             .is_some();
     if shatters {
         if let Some(hero) = game.hero {
@@ -2387,7 +2358,7 @@ pub fn resolve_item_impact(
             }
         }
         services.play_sound_effect(SoundEffect::HissHighRandom);
-        let _ = services.run_item_tag_until_handled(game, item, TAG_ITEM_SHATTER);
+        let _ = services.run_item_tag_until_handled(game, item, EffectTagId::ItemShatter.id());
         services.remove_item_record(game, item, true);
         return true;
     }
@@ -2395,7 +2366,7 @@ pub fn resolve_item_impact(
     let armour = services.total_actor_effect(
         game,
         actor,
-        TAG_ARMOUR_OR_POWER,
+        EffectTagId::ArmourOrPower.id(),
         GameInt::from(game.actors.get(actor).stats.armour_base),
     );
     damage -= damage * armour / PERCENT_ROLL_FACES;
@@ -2451,7 +2422,7 @@ pub fn apply_mode_four_action(
     services.play_sound_effect(SoundEffect::HissHighRandom);
     let target = game.items.get(position).position();
     let _ = place_on_map(game, services, Some(target), Some(owner));
-    let _ = services.run_item_tag_until_handled(game, owner, TAG_ITEM_RELEASE);
+    let _ = services.run_item_tag_until_handled(game, owner, EffectTagId::ItemRelease.id());
     false
 }
 
@@ -2476,13 +2447,13 @@ pub fn intercept_damage_with_shield(
         .get(actor)
         .equipment
         .as_ref()
-        .and_then(|slots| slots.items[crate::model::EquipmentSlots::SHIELD_ARM]);
+        .and_then(|slots| slots.items[crate::model::EquipmentSlot::ShieldArm.index()]);
     let Some(shield) = shield else {
         return amount;
     };
     if game
         .effects
-        .find_by_kind(game.items.get(shield).effects, EFFECT_BROKEN_SHIELD)
+        .find_by_kind(game.items.get(shield).effects, EffectKindId::Broken.id())
         .is_some()
     {
         return amount;
@@ -2490,8 +2461,8 @@ pub fn intercept_damage_with_shield(
     let block_skill = services.total_actor_effect(
         game,
         actor,
-        TAG_DEXTERITY,
-        GameInt::from(game.actors.get(actor).stats.base_stats[STAT_DEXTERITY]),
+        EffectTagId::Dexterity.id(),
+        GameInt::from(game.actors.get(actor).stats.base_stats[ActorAttribute::Dexterity.index()]),
     );
     if services.random_below(PERCENT_ROLL_FACES) >= block_skill * SHIELD_BLOCK_SKILL_MULTIPLIER {
         return amount;
@@ -2535,7 +2506,7 @@ pub fn intercept_damage_with_shield(
         let level = game.items.get(shield).level;
         let broken = allocate_pool_record(&mut state.pool, game);
         *game.effects.get_mut(broken) = EffectRecord {
-            kind: EFFECT_BROKEN_SHIELD,
+            kind: EffectKindId::Broken.id(),
             magnitude: level,
             ..EffectRecord::default()
         };
@@ -2549,7 +2520,6 @@ pub fn intercept_damage_with_shield(
 
 const NAMING_NAME_SLOT_COUNT: usize = 40;
 const NAMING_NAME_MAXIMUM_BYTES: usize = 39;
-const EFFECT_GIVEN_NAME: GameWord = 149;
 
 fn ensure_name_slots(game: &mut GameState) {
     game.item_catalog
@@ -2607,16 +2577,16 @@ pub fn action_n_name_monster(
     };
     let mut name_record = game
         .effects
-        .find_by_kind(game.actors.get(target).effects, EFFECT_GIVEN_NAME);
+        .find_by_kind(game.actors.get(target).effects, EffectKindId::NameSlot.id());
     if let Some(record) = name_record {
         let choice = loop {
             services.write_message_line("(c)hange name or (d)elete name, <esc> ");
             let key = read_echoed_key(services);
-            if key == KEY_ESCAPE || key == u16::from(b'c') || key == u16::from(b'd') {
+            if key == GameKey::Escape.code() || key == u16::from(b'c') || key == u16::from(b'd') {
                 break key;
             }
         };
-        if choice == KEY_ESCAPE {
+        if choice == GameKey::Escape.code() {
             return false;
         }
         if choice == u16::from(b'd') {
@@ -2639,7 +2609,7 @@ pub fn action_n_name_monster(
     } else {
         let record = allocate_pool_record(&mut state.pool, game);
         *game.effects.get_mut(record) = EffectRecord {
-            kind: EFFECT_GIVEN_NAME,
+            kind: EffectKindId::NameSlot.id(),
             magnitude: free_slot as GameInt,
             ..EffectRecord::default()
         };
@@ -2673,11 +2643,11 @@ pub fn action_n_name_item(
     let location = loop {
         services.write_message_line("name item on (f)loor or in your (e)quipment?");
         let key = services.read_key_code();
-        if key == KEY_ESCAPE || key == u16::from(b'e') || key == u16::from(b'f') {
+        if key == GameKey::Escape.code() || key == u16::from(b'e') || key == u16::from(b'f') {
             break key;
         }
     };
-    if location == KEY_ESCAPE {
+    if location == GameKey::Escape.code() {
         return false;
     }
     clear_screen_entries(&mut state.menu);
@@ -2721,18 +2691,19 @@ pub fn action_n_name_item(
         }
         return false;
     };
-    let name_record = game
-        .effects
-        .find_by_kind(game.items.get(target_item).effects, EFFECT_GIVEN_NAME);
+    let name_record = game.effects.find_by_kind(
+        game.items.get(target_item).effects,
+        EffectKindId::NameSlot.id(),
+    );
     if let Some(record) = name_record {
         let choice = loop {
             services.write_message_line("(c)hange name or (d)elete name, <esc> ");
             let key = read_echoed_key(services);
-            if key == KEY_ESCAPE || key == u16::from(b'c') || key == u16::from(b'd') {
+            if key == GameKey::Escape.code() || key == u16::from(b'c') || key == u16::from(b'd') {
                 break key;
             }
         };
-        if choice == KEY_ESCAPE {
+        if choice == GameKey::Escape.code() {
             return false;
         }
         if choice == u16::from(b'd') {
@@ -2755,7 +2726,7 @@ pub fn action_n_name_item(
     } else {
         let record = allocate_pool_record(&mut state.pool, game);
         *game.effects.get_mut(record) = EffectRecord {
-            kind: EFFECT_GIVEN_NAME,
+            kind: EffectKindId::NameSlot.id(),
             magnitude: free_slot as GameInt,
             ..EffectRecord::default()
         };
@@ -2786,11 +2757,11 @@ pub fn name_target(
         // and discarded, and the second chooses the target class.
         let _ = read_echoed_key(services);
         let key = read_echoed_key(services);
-        if key == KEY_ESCAPE || key == u16::from(b'i') || key == u16::from(b'm') {
+        if key == GameKey::Escape.code() || key == u16::from(b'i') || key == u16::from(b'm') {
             break key;
         }
     };
-    if key == KEY_ESCAPE {
+    if key == GameKey::Escape.code() {
         return false;
     }
     let named = if key == u16::from(b'm') {
@@ -2890,7 +2861,7 @@ mod tests {
             ..GameState::default()
         };
         let marker = game.effects.insert(EffectRecord {
-            tag: TAG_SPELL_LIBRARY,
+            tag: EffectTagId::SpellLibrary.id(),
             ..EffectRecord::default()
         });
         let book = game.items.insert(Item {
@@ -2924,7 +2895,7 @@ mod tests {
             ..GameState::default()
         };
         let closed = game.effects.insert(EffectRecord {
-            kind: EFFECT_CLOSED_CONTAINER,
+            kind: EffectKindId::ClosedContainer.id(),
             ..EffectRecord::default()
         });
         let container = game.items.insert(Item {

@@ -9,6 +9,7 @@ use crate::actorsys::{
     create_creature, describe_related_owner, destroy_actor, find_open_position, populate_actors,
     ActorGameServices, ActorPopulationRequest,
 };
+use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::cellrm::{
     cell_accepts_object, detach_actor_from_cell, place_cell_payload, place_on_map, CellGameServices,
 };
@@ -16,48 +17,20 @@ use crate::commands::CommandGameServices;
 use crate::itemcmd::{text_different, ItemCommandGameServices};
 use crate::menuall::{unlink_actor_node, MenuGameServices};
 use crate::model::{
-    ActionApplicability, ActionExpiry, Actor, ActorModes, ActorStateFlags, Direction, EffectFlags,
-    EffectRecord, GameInt, GameState, GameWord, Id, Item, ItemKindCapabilities, Position,
+    action_definition_from_record_kind, ActionApplicability, ActionExpiry, Actor, ActorAttribute,
+    ActorModes, ActorSpeciesKind, ActorStateFlags, CharacterClass, Direction, EffectFlags,
+    EffectRecord, GameInt, GameState, GameWord, GeneralItemKind, Id, Item, ItemCategoryFlags,
+    ItemClass, ItemKindCapabilities, Position,
 };
 use crate::navall::direction_from_delta;
 use crate::parley::{
     collect_party, detach_party_for_transit, replant_party, resolve_actor_attack,
     ParleyGameServices, ParleyState,
 };
-use crate::platform::{KeyCode, SoundEffect};
+use crate::platform::{GameKey, SoundEffect};
 use crate::poolmem::{allocate_pool_record, free_record_chain, PoolState};
+use crate::runtime::dispatch::DefinitionHandler;
 use crate::worldsys::{format_item_display_name, manufacture_item, ItemManufactureRequest};
-
-const MASTER_VARIANT_MARK: GameWord = 32_768;
-const MASTER_VARIANT_INDEX_MASK: GameWord = 32_767;
-const EFFECT_TAMED_ORDER: GameWord = 88;
-const EFFECT_FOLLOWER_DURATION: GameWord = 89;
-const EFFECT_CURSE_INVERSION: GameWord = 128;
-const EFFECT_FOLLOWER_BOND: GameWord = 129;
-const EFFECT_CONFUSION: GameWord = 137;
-const EFFECT_GROUP_TELEPORT: GameWord = 138;
-const EFFECT_SILENCING_FIELD: GameWord = 152;
-const EFFECT_CREATURE_TOUCH: GameWord = 165;
-
-const TAG_ON_PICK_UP: GameWord = 1_004;
-const TAG_TOUCH_PRIMARY: GameWord = 1_029;
-const TAG_STRENGTH: GameWord = 1_030;
-const TAG_TO_HIT_BONUS: GameWord = 1_032;
-const TAG_DAMAGE_BONUS: GameWord = 1_033;
-const TAG_TOUCH_SECONDARY: GameWord = 1_035;
-const TAG_TOUCH_RESISTANCE: GameWord = 1_038;
-const TAG_SEEING: GameWord = 1_040;
-const TAG_ACTION_PHASE: GameWord = 1_044;
-const TAG_ITEM_SHATTER: GameWord = 1_052;
-const TAG_PRE_ACTION_PHASE: GameWord = 1_022;
-const TAG_ITEM_USE: GameWord = 1_023;
-
-const KEY_ESCAPE: KeyCode = 27;
-const STAT_STRENGTH: usize = 0;
-const STAT_DEXTERITY: usize = 1;
-const STAT_CONSTITUTION: usize = 2;
-const STAT_INTELLIGENCE: usize = 3;
-const STAT_WISDOM: usize = 4;
 
 #[derive(Clone, Debug, Default)]
 /// Persistent state for effect action operations.
@@ -247,8 +220,6 @@ pub fn create_actor_touch_effect(
     const TOUCH_DURATION_PER_LEVEL: GameInt = 10;
     const TOUCH_DAMAGE_DIVISOR: GameInt = 3;
     const TOUCH_BASE_DAMAGE: GameInt = 1;
-    const TOUCH_EXPIRY_HANDLER: GameInt = 142;
-    const TOUCH_SECONDARY_HANDLER: GameInt = 131;
 
     let level = game.effects.get(source).magnitude;
     let primary = prepend_actor_effect(
@@ -256,10 +227,10 @@ pub fn create_actor_touch_effect(
         game,
         actor,
         EffectRecord {
-            kind: EFFECT_CREATURE_TOUCH,
+            kind: EffectKindId::CreatureTouch.id(),
             magnitude: level,
-            tag: TAG_TOUCH_PRIMARY,
-            handler: TOUCH_EXPIRY_HANDLER,
+            tag: EffectTagId::TouchPrimary.id(),
+            handler: DefinitionHandler::DetachAndFreeEffect.id(),
             flags: EffectFlags(EffectFlags::CHAINED),
             ..EffectRecord::default()
         },
@@ -269,10 +240,10 @@ pub fn create_actor_touch_effect(
         game,
         primary,
         EffectRecord {
-            kind: EFFECT_CREATURE_TOUCH,
+            kind: EffectKindId::CreatureTouch.id(),
             magnitude: TOUCH_SECONDARY_MAGNITUDE,
-            tag: TAG_TOUCH_SECONDARY,
-            handler: TOUCH_SECONDARY_HANDLER,
+            tag: EffectTagId::TouchSecondary.id(),
+            handler: DefinitionHandler::TotalEffectAccumulatorPrimary.id(),
             ..EffectRecord::default()
         },
     );
@@ -281,16 +252,16 @@ pub fn create_actor_touch_effect(
         actor,
         primary,
         level * TOUCH_DURATION_PER_LEVEL,
-        TOUCH_EXPIRY_HANDLER,
+        DefinitionHandler::DetachAndFreeEffect.id(),
     );
     insert_effect_after(
         state,
         game,
         primary,
         EffectRecord {
-            kind: EFFECT_CREATURE_TOUCH,
+            kind: EffectKindId::CreatureTouch.id(),
             magnitude: TOUCH_RESISTANCE_MAGNITUDE,
-            tag: TAG_TOUCH_RESISTANCE,
+            tag: EffectTagId::TouchResistance.id(),
             flags: EffectFlags(EffectFlags::CHAINED),
             ..EffectRecord::default()
         },
@@ -300,9 +271,9 @@ pub fn create_actor_touch_effect(
         game,
         primary,
         EffectRecord {
-            kind: EFFECT_CREATURE_TOUCH,
+            kind: EffectKindId::CreatureTouch.id(),
             magnitude: level,
-            tag: TAG_TO_HIT_BONUS,
+            tag: EffectTagId::ToHitBonus.id(),
             flags: EffectFlags(EffectFlags::CHAINED),
             ..EffectRecord::default()
         },
@@ -312,9 +283,9 @@ pub fn create_actor_touch_effect(
         game,
         primary,
         EffectRecord {
-            kind: EFFECT_CREATURE_TOUCH,
+            kind: EffectKindId::CreatureTouch.id(),
             magnitude: level / TOUCH_DAMAGE_DIVISOR + TOUCH_BASE_DAMAGE,
-            tag: TAG_DAMAGE_BONUS,
+            tag: EffectTagId::DamageBonus.id(),
             ..EffectRecord::default()
         },
     );
@@ -338,7 +309,7 @@ pub fn remove_item_curse(
     let mut remaining = game.effects.get(source).magnitude;
     let mut curse = game
         .effects
-        .find_by_kind(game.items.get(item).effects, EFFECT_CURSE_INVERSION);
+        .find_by_kind(game.items.get(item).effects, EffectKindId::ActorCurse.id());
     while let Some(record) = curse {
         if remaining <= 0 {
             break;
@@ -348,7 +319,7 @@ pub fn remove_item_curse(
             detach_item_effect(state, game, item, record);
             curse = game
                 .effects
-                .find_by_kind(game.items.get(item).effects, EFFECT_CURSE_INVERSION);
+                .find_by_kind(game.items.get(item).effects, EffectKindId::ActorCurse.id());
         } else {
             break;
         }
@@ -375,7 +346,6 @@ pub fn create_curse_effects(
     owner: Id<Item>,
     source: Id<EffectRecord>,
 ) -> bool {
-    const CURSE_MARK_HANDLER: GameInt = 125;
     const CURSE_STRENGTH_DIVISOR: GameInt = 5;
     const CURSE_SEEING_MULTIPLIER: GameInt = 5;
     const CURSE_PENALTY_BASE: GameInt = 1;
@@ -385,10 +355,10 @@ pub fn create_curse_effects(
         game,
         owner,
         EffectRecord {
-            kind: EFFECT_CURSE_INVERSION,
+            kind: EffectKindId::ActorCurse.id(),
             magnitude,
-            tag: TAG_ON_PICK_UP,
-            handler: CURSE_MARK_HANDLER,
+            tag: EffectTagId::OnPickUp.id(),
+            handler: DefinitionHandler::ShowCursedItemMessage.id(),
             flags: EffectFlags(EffectFlags::CHAINED),
             ..EffectRecord::default()
         },
@@ -398,9 +368,9 @@ pub fn create_curse_effects(
         game,
         mark,
         EffectRecord {
-            kind: EFFECT_CURSE_INVERSION,
+            kind: EffectKindId::ActorCurse.id(),
             magnitude: -magnitude / CURSE_STRENGTH_DIVISOR - CURSE_PENALTY_BASE,
-            tag: TAG_STRENGTH,
+            tag: EffectTagId::Strength.id(),
             flags: EffectFlags(EffectFlags::CHAINED),
             ..EffectRecord::default()
         },
@@ -410,10 +380,10 @@ pub fn create_curse_effects(
         game,
         strength,
         EffectRecord {
-            kind: EFFECT_CURSE_INVERSION,
+            kind: EffectKindId::ActorCurse.id(),
             magnitude: magnitude * -CURSE_SEEING_MULTIPLIER / CURSE_STRENGTH_DIVISOR
                 - CURSE_PENALTY_BASE,
-            tag: TAG_SEEING,
+            tag: EffectTagId::Seeing.id(),
             ..EffectRecord::default()
         },
     );
@@ -466,9 +436,6 @@ pub fn tame_monster(
     const POSITIVE_LEVEL_DELAY_BASE: GameInt = 30;
     const NEGATIVE_LEVEL_DELAY_SCALE: GameInt = 30;
     const EVENT_DELAY_BASE: GameInt = 1;
-    const FOLLOWER_DURATION_HANDLER: GameInt = 118;
-    const FOLLOWER_POSITION_HANDLER: GameInt = 148;
-    const RELEASE_BOUND_ACTOR_HANDLER: GameInt = 147;
 
     let Some(monster) = monster else {
         services.write_message_line("no monster");
@@ -511,10 +478,10 @@ pub fn tame_monster(
         game,
         monster,
         EffectRecord {
-            kind: EFFECT_TAMED_ORDER,
+            kind: EffectKindId::FollowerPosition.id(),
             magnitude: distance,
-            tag: TAG_ACTION_PHASE,
-            handler: FOLLOWER_POSITION_HANDLER,
+            tag: EffectTagId::ActionPhase.id(),
+            handler: DefinitionHandler::TamedFollowerTurn.id(),
             ..EffectRecord::default()
         },
     );
@@ -523,10 +490,10 @@ pub fn tame_monster(
         game,
         order,
         EffectRecord {
-            kind: EFFECT_FOLLOWER_DURATION,
+            kind: EffectKindId::FollowerDuration.id(),
             magnitude: FOLLOWER_DURATION,
-            tag: TAG_PRE_ACTION_PHASE,
-            handler: FOLLOWER_DURATION_HANDLER,
+            tag: EffectTagId::PreActionPhase.id(),
+            handler: DefinitionHandler::HungerProgressionTurn.id(),
             ..EffectRecord::default()
         },
     );
@@ -542,7 +509,7 @@ pub fn tame_monster(
         monster,
         order,
         delay + EVENT_DELAY_BASE,
-        RELEASE_BOUND_ACTOR_HANDLER,
+        DefinitionHandler::ReleaseBoundActor.id(),
     );
     let record = game.actors.get_mut(monster);
     record.quarry = None;
@@ -567,7 +534,8 @@ pub fn apply_effect_if_type_matches(
     actor: Id<Actor>,
     effect: Id<EffectRecord>,
 ) -> bool {
-    let id = game.effects.get(effect).kind & MASTER_VARIANT_INDEX_MASK;
+    let id = action_definition_from_record_kind(game.effects.get(effect).kind)
+        .expect("definition-driven effects store an action identity");
     let Some(definition) = game.type_catalog.action(id) else {
         return true;
     };
@@ -624,9 +592,9 @@ pub fn release_bound_actor(
     }
     services.write_message_line("it is freed");
     for kind in [
-        EFFECT_TAMED_ORDER,
-        EFFECT_FOLLOWER_DURATION,
-        EFFECT_FOLLOWER_BOND,
+        EffectKindId::FollowerPosition.id(),
+        EffectKindId::FollowerDuration.id(),
+        EffectKindId::FollowerBond.id(),
     ] {
         if let Some(effect) = game
             .effects
@@ -666,7 +634,7 @@ pub fn tamed_follower_turn(
     const MINIMUM_TARGETING_INTELLIGENCE: u8 = 10;
     let confused = game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_CONFUSION)
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::Confusion.id())
         .is_some();
     if confused && !services.choose_random_action(game, actor, order) {
         ActorGameServices::update_actor_rest(services, game, actor);
@@ -709,7 +677,7 @@ pub fn tamed_follower_turn(
         };
         let hero_position = game.actors.get(hero).position;
         if !CellGameServices::actor_is_visible_from(services, game, hero_position, actor)
-            || game.actors.get(actor).stats.base_stats[STAT_INTELLIGENCE]
+            || game.actors.get(actor).stats.base_stats[ActorAttribute::Intelligence.index()]
                 < MINIMUM_TARGETING_INTELLIGENCE
         {
             return true;
@@ -766,10 +734,9 @@ pub fn npc_seek_wander_tick(
 ) -> bool {
     const MAXIMUM_DISTANCE_SQUARED: i32 = 225;
     const QUARRY_STANDOFF: GameInt = 2;
-    const FOLLOWER_POSITION_HANDLER: GameInt = 148;
     if game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_CONFUSION)
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::Confusion.id())
         .is_some()
     {
         return services.choose_random_action(game, actor, record);
@@ -794,7 +761,7 @@ pub fn npc_seek_wander_tick(
     }
     if game.actors.get(actor).quarry.is_some() {
         let effect = game.effects.get_mut(record);
-        effect.handler = FOLLOWER_POSITION_HANDLER;
+        effect.handler = DefinitionHandler::TamedFollowerTurn.id();
         effect.magnitude = QUARRY_STANDOFF;
         game.actors.get_mut(actor).stored_moves =
             game.actors.get(actor).stored_moves.wrapping_add(1);
@@ -880,7 +847,7 @@ pub fn teleport_actor(
     services: &mut impl EffectActionGameServices,
     actor: Id<Actor>,
 ) -> bool {
-    const SCROLL_MODE: GameInt = 4;
+    const SCROLL_MARGIN: GameInt = 4;
     let Some(focus) = game.focus_actor else {
         return false;
     };
@@ -905,7 +872,7 @@ pub fn teleport_actor(
     place_cell_payload(game, services, Some(destination), actor);
     if game.hero == Some(actor) {
         if !CellGameServices::position_is_in_view(services, game, game.actors.get(actor).position) {
-            services.adjust_scrolling_view(game, actor, SCROLL_MODE);
+            services.adjust_scrolling_view(game, actor, SCROLL_MARGIN);
         }
         MenuGameServices::refresh_actor_view_edges(services, game, actor);
     }
@@ -983,10 +950,6 @@ pub fn change_focus_glyph_a(
     change_focus_glyph(state, game, services, b'a', " turns into a wolf!")
 }
 
-fn class_in(character_class: u8, classes: &[u8]) -> bool {
-    classes.contains(&character_class)
-}
-
 fn lose_stat_pair(game: &mut GameState, actor: Id<Actor>, stat: usize) {
     let stats = &mut game.actors.get_mut(actor).stats;
     stats.working_stats[stat] = stats.working_stats[stat].wrapping_sub(1);
@@ -1018,10 +981,37 @@ pub fn drain_experience_level(
     const COMMON_LIMIT: GameInt = 6;
     const UNCOMMON_LIMIT: GameInt = 3;
     const STAT_DIVISOR: GameInt = 3;
-    const CASTER_CLASSES: [u8; 5] = [12, 14, 15, 6, 20];
-    const STRENGTH_CLASSES: [u8; 8] = [1, 21, 4, 5, 3, 13, 15, 6];
-    const INTELLIGENCE_CLASSES: [u8; 6] = [2, 7, 8, 9, 3, 21];
-    const DEXTERITY_CLASSES: [u8; 4] = [6, 11, 5, 13];
+    const CASTER_CLASSES: [CharacterClass; 5] = [
+        CharacterClass::Priest,
+        CharacterClass::Druid,
+        CharacterClass::Paladin,
+        CharacterClass::Monk,
+        CharacterClass::Bishop,
+    ];
+    const STRENGTH_CLASSES: [CharacterClass; 8] = [
+        CharacterClass::Fighter,
+        CharacterClass::Samurai,
+        CharacterClass::Knight,
+        CharacterClass::Assassin,
+        CharacterClass::Ranger,
+        CharacterClass::Ninja,
+        CharacterClass::Paladin,
+        CharacterClass::Monk,
+    ];
+    const INTELLIGENCE_CLASSES: [CharacterClass; 6] = [
+        CharacterClass::Mage,
+        CharacterClass::Illusionist,
+        CharacterClass::Necromancer,
+        CharacterClass::Alchemist,
+        CharacterClass::Ranger,
+        CharacterClass::Samurai,
+    ];
+    const DEXTERITY_CLASSES: [CharacterClass; 4] = [
+        CharacterClass::Monk,
+        CharacterClass::Thief,
+        CharacterClass::Assassin,
+        CharacterClass::Ninja,
+    ];
 
     services.play_sound_effect(SoundEffect::HissContinuous);
     let Some(attacker) = game.focus_actor else {
@@ -1074,12 +1064,14 @@ pub fn drain_experience_level(
         if game.hero != Some(victim) {
             continue;
         }
+        let player_class = CharacterClass::from_index(character_class)
+            .expect("the hero has a playable character class");
         services.write_message_line("You lose an experience level!");
         services.write_message_line("you lose some mana!");
-        let mana_stat = if class_in(character_class, &CASTER_CLASSES) {
-            STAT_WISDOM
+        let mana_stat = if CASTER_CLASSES.contains(&player_class) {
+            ActorAttribute::Wisdom.index()
         } else {
-            STAT_INTELLIGENCE
+            ActorAttribute::Intelligence.index()
         };
         let mana_roll = GameInt::from(game.actors.get(victim).stats.working_stats[mana_stat]);
         let mana_loss = services.random_below(mana_roll) / STAT_DIVISOR + BASE_LOSS;
@@ -1091,23 +1083,35 @@ pub fn drain_experience_level(
             .wrapping_sub(mana_loss as u8);
 
         for (classes, stat, message) in [
-            (&STRENGTH_CLASSES[..], STAT_STRENGTH, "you feel weaker!"),
+            (
+                &STRENGTH_CLASSES[..],
+                ActorAttribute::Strength.index(),
+                "you feel weaker!",
+            ),
             (
                 &INTELLIGENCE_CLASSES[..],
-                STAT_INTELLIGENCE,
+                ActorAttribute::Intelligence.index(),
                 "you feel stupider!",
             ),
-            (&CASTER_CLASSES[..], STAT_WISDOM, "you feel foolish!"),
-            (&DEXTERITY_CLASSES[..], STAT_DEXTERITY, "you feel clumsier!"),
+            (
+                &CASTER_CLASSES[..],
+                ActorAttribute::Wisdom.index(),
+                "you feel foolish!",
+            ),
+            (
+                &DEXTERITY_CLASSES[..],
+                ActorAttribute::Dexterity.index(),
+                "you feel clumsier!",
+            ),
         ] {
-            if class_in(character_class, classes) && services.random_below(STAT_ROLL) < COMMON_LIMIT
-            {
+            if classes.contains(&player_class) && services.random_below(STAT_ROLL) < COMMON_LIMIT {
                 services.write_message_line(message);
                 lose_stat_pair(game, victim, stat);
             }
         }
-        let constitution =
-            GameInt::from(game.actors.get(victim).stats.working_stats[STAT_CONSTITUTION]);
+        let constitution = GameInt::from(
+            game.actors.get(victim).stats.working_stats[ActorAttribute::Constitution.index()],
+        );
         let hit_point_loss = services.random_below(constitution) / STAT_DIVISOR;
         game.actors.get_mut(victim).stats.maximum_hit_points = game
             .actors
@@ -1115,14 +1119,14 @@ pub fn drain_experience_level(
             .stats
             .maximum_hit_points
             .wrapping_sub(hit_point_loss);
-        let constitution_limit = if class_in(character_class, &STRENGTH_CLASSES) {
+        let constitution_limit = if STRENGTH_CLASSES.contains(&player_class) {
             COMMON_LIMIT
         } else {
             UNCOMMON_LIMIT
         };
         if services.random_below(STAT_ROLL) < constitution_limit {
             services.write_message_line("you feel feeble");
-            lose_stat_pair(game, victim, STAT_CONSTITUTION);
+            lose_stat_pair(game, victim, ActorAttribute::Constitution.index());
         }
         ActorGameServices::draw_level(services, game, victim);
         ActorGameServices::refresh_creature_panel(services, game, victim);
@@ -1191,25 +1195,22 @@ pub fn drain_aura_bearer(
     actor: Id<Actor>,
     effect: Id<EffectRecord>,
 ) -> bool {
-    const HOLY_AURA_SELECTOR: GameWord = 62;
-    const HOLY_AURA_EFFECT: GameWord = 125;
-    const UNHOLY_AURA_EFFECT: GameWord = 164;
     const DRAIN_DIVISOR: GameInt = 6;
     const DRAIN_BONUS: GameInt = 1;
-    let aura = if game.effects.get(effect).kind == HOLY_AURA_SELECTOR {
-        HOLY_AURA_EFFECT
+    let aura = if game.effects.get(effect).kind == EffectKindId::PoisonItemCompanion.id() {
+        EffectKindId::HolyAura
     } else {
-        UNHOLY_AURA_EFFECT
+        EffectKindId::UnholyAura
     };
     if game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, aura)
+        .find_by_kind(game.actors.get(actor).effects, aura.id())
         .is_none()
     {
         return false;
     }
     if game.focus_actor == game.hero {
-        let quality = if aura == HOLY_AURA_EFFECT {
+        let quality = if aura == EffectKindId::HolyAura {
             "holyness"
         } else {
             "unholyness"
@@ -1241,7 +1242,6 @@ pub fn spawn_timed_context_effect(
     services: &mut impl EffectActionGameServices,
     _item: Id<Item>,
 ) -> bool {
-    const TIMED_KIND: usize = 7;
     const LEVEL_ROLL: GameInt = 10;
     const LEVEL_BASE: GameInt = 20;
     let level = services.random_below(LEVEL_ROLL) + LEVEL_BASE;
@@ -1249,7 +1249,7 @@ pub fn spawn_timed_context_effect(
         &mut state.pool,
         game,
         services,
-        Some(TIMED_KIND),
+        Some(ActorSpeciesKind::Demon as usize),
         None,
         None,
         level,
@@ -1298,32 +1298,30 @@ pub fn apply_conditional_damage(
     actor: Id<Actor>,
     effect: Id<EffectRecord>,
 ) -> bool {
-    const HIGH_TEMPERAMENT_EFFECT: GameWord = MASTER_VARIANT_MARK | 135;
-    const LOW_TEMPERAMENT_EFFECT: GameWord = MASTER_VARIANT_MARK | 136;
-    const KIND_VULNERABILITY_EFFECT: GameWord = MASTER_VARIANT_MARK | 137;
     const HIGH_TEMPERAMENT_MINIMUM: u8 = 6;
     const LOW_TEMPERAMENT_MAXIMUM: u8 = 2;
-    const VULNERABLE_KIND: u8 = 11;
     const RETREAT_HEALTH_DIVISOR: GameInt = 3;
     const DAMAGE_BASE: GameInt = 5;
     let source = game.effects.get(effect).clone();
     let actor_record = game.actors.get(actor);
     match source.kind {
-        HIGH_TEMPERAMENT_EFFECT
-            if actor_record.disposition.temperament() < HIGH_TEMPERAMENT_MINIMUM =>
+        kind if kind == ActionId::SlayEvil.record_kind()
+            && actor_record.disposition.temperament() < HIGH_TEMPERAMENT_MINIMUM =>
         {
             return false;
         }
-        LOW_TEMPERAMENT_EFFECT
-            if actor_record.disposition.temperament() > LOW_TEMPERAMENT_MAXIMUM =>
+        kind if kind == ActionId::SlayGood.record_kind()
+            && actor_record.disposition.temperament() > LOW_TEMPERAMENT_MAXIMUM =>
         {
             return false;
         }
-        KIND_VULNERABILITY_EFFECT if actor_record.kind_index != VULNERABLE_KIND => {
+        kind if kind == ActionId::SlayDragon.record_kind()
+            && actor_record.kind_index != ActorSpeciesKind::Dragon as u8 =>
+        {
             return false;
         }
-        KIND_VULNERABILITY_EFFECT
-            if actor_record.stats.hit_points
+        kind if kind == ActionId::SlayDragon.record_kind()
+            && actor_record.stats.hit_points
                 < actor_record.stats.maximum_hit_points / RETREAT_HEALTH_DIVISOR =>
         {
             services.write_message_line("it quits fighting you");
@@ -1401,8 +1399,6 @@ pub fn mix_carried_potions(
     const TIME_MULTIPLIER: u16 = 3;
     const LEVEL_DIVISOR: GameInt = 3;
     const EXPLOSION_FACES: GameInt = 6;
-    const RESULT_ITEM_CLASS: u8 = 1;
-    const RESULT_KIND: usize = 14;
     const RESULT_LEVEL_BONUS: GameInt = 1;
     if game.hero != Some(actor) {
         return false;
@@ -1427,15 +1423,15 @@ pub fn mix_carried_potions(
     };
     let Some(first_potency) = game
         .effects
-        .find_by_tag(game.items.get(first).effects, TAG_ITEM_SHATTER)
+        .find_by_tag(game.items.get(first).effects, EffectTagId::ItemShatter.id())
     else {
         services.write_message_line("you must have two potions!");
         return false;
     };
-    let Some(second_potency) = game
-        .effects
-        .find_by_tag(game.items.get(second).effects, TAG_ITEM_SHATTER)
-    else {
+    let Some(second_potency) = game.effects.find_by_tag(
+        game.items.get(second).effects,
+        EffectTagId::ItemShatter.id(),
+    ) else {
         services.write_message_line("you must have two potions!");
         return false;
     };
@@ -1479,8 +1475,8 @@ pub fn mix_carried_potions(
             game,
             services,
             ItemManufactureRequest {
-                item_class: RESULT_ITEM_CLASS,
-                kind: Some(RESULT_KIND),
+                item_class: ItemClass::GeneralItems as u8,
+                kind: Some(GeneralItemKind::Potion as usize),
                 variant: None,
                 level: level + RESULT_LEVEL_BONUS,
                 enchantment: None,
@@ -1514,11 +1510,21 @@ pub fn activate_special_object(
 ) -> bool {
     const MINIMUM_LEVEL: GameInt = 5;
     const SELECTION_ROLL: GameInt = 10;
-    const ATTACHMENT_VARIANT: GameWord = 50;
-    const FIXED_EFFECT: GameWord = MASTER_VARIANT_MARK | 156;
-    const RANDOM_EFFECT_FIRST: GameWord = MASTER_VARIANT_MARK | 104;
-    const RANDOM_EFFECT_COUNT: GameInt = 13;
-    const FINAL_EFFECT: GameWord = MASTER_VARIANT_MARK | 65;
+    const RANDOM_SPECIAL_ACTIONS: [ActionId; 13] = [
+        ActionId::Speed,
+        ActionId::Strength,
+        ActionId::Dexterity,
+        ActionId::Intelligence,
+        ActionId::Wisdom,
+        ActionId::Constitution,
+        ActionId::Charisma,
+        ActionId::Slowness,
+        ActionId::Weakness,
+        ActionId::Clumsiness,
+        ActionId::Stupidity,
+        ActionId::Irrationality,
+        ActionId::Succuming,
+    ];
     let position = game.actors.get(actor).position;
     let mut cursor = game.map.cell(position).floor_items;
     let mut special = None;
@@ -1549,7 +1555,7 @@ pub fn activate_special_object(
         ..EffectRecord::default()
     };
     match services.random_below(SELECTION_ROLL) {
-        1 => services.create_actor_attachment(game, actor, ATTACHMENT_VARIANT),
+        1 => services.create_actor_attachment(game, actor, ActionId::Unholy.id()),
         2 => {
             let poison = game.effects.get(generated).clone();
             crate::worldsys::WorldGameServices::apply_poison(services, game, actor, poison);
@@ -1557,9 +1563,11 @@ pub fn activate_special_object(
         3 => services.cure_poison(game, actor, generated),
         selection @ 4..=7 => {
             game.effects.get_mut(generated).kind = match selection {
-                4 => FIXED_EFFECT,
-                5 | 6 => RANDOM_EFFECT_FIRST + services.random_below(RANDOM_EFFECT_COUNT) as u16,
-                _ => FINAL_EFFECT,
+                4 => ActionId::Hallucination.record_kind(),
+                5 | 6 => RANDOM_SPECIAL_ACTIONS
+                    [(services.random_below(RANDOM_SPECIAL_ACTIONS.len() as GameInt) - 1) as usize]
+                    .record_kind(),
+                _ => ActionId::Invisibility.record_kind(),
             };
             game.map.cell_mut(position).screen.display_dirty = true;
             services.execute_cell_position_callbacks(game, position, generated);
@@ -1588,12 +1596,15 @@ pub fn teleport_group_action(
     services: &mut impl EffectActionGameServices,
     actor: Id<Actor>,
 ) -> bool {
-    const SCROLL_MODE: GameInt = 4;
+    const SCROLL_MARGIN: GameInt = 4;
     let hero = game.hero.expect("group teleport requires the hero");
     let mut destination = Position::default();
     if game
         .effects
-        .find_by_kind(game.actors.get(hero).effects, EFFECT_GROUP_TELEPORT)
+        .find_by_kind(
+            game.actors.get(hero).effects,
+            EffectKindId::GroupTeleport.id(),
+        )
         .is_some()
     {
         services.write_message_line("teleport group to where?");
@@ -1626,7 +1637,7 @@ pub fn teleport_group_action(
         GameInt::from(destination.column),
     );
     if !CellGameServices::position_is_in_view(services, game, game.actors.get(hero).position) {
-        services.adjust_scrolling_view(game, hero, SCROLL_MODE);
+        services.adjust_scrolling_view(game, hero, SCROLL_MARGIN);
     }
     MenuGameServices::refresh_actor_view_edges(services, game, hero);
     let cost = pace(game, services, actor);
@@ -1653,10 +1664,10 @@ fn retask_follower_order(
     handler: GameInt,
     magnitude: GameInt,
 ) {
-    if let Some(order) = game
-        .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_TAMED_ORDER)
-    {
+    if let Some(order) = game.effects.find_by_kind(
+        game.actors.get(actor).effects,
+        EffectKindId::FollowerPosition.id(),
+    ) {
         let record = game.effects.get_mut(order);
         record.handler = handler;
         record.magnitude = magnitude;
@@ -1685,18 +1696,15 @@ pub fn yell_at_tamed_monster(
     services: &mut impl EffectActionGameServices,
     actor: Id<Actor>,
 ) -> bool {
-    const ATTACK_OR_FOLLOW_HANDLER: GameInt = 148;
-    const MOVE_TO_POSITION_HANDLER: GameInt = 149;
     const DEFAULT_STANDOFF: GameInt = 2;
     const ADJACENT_DISTANCE: i16 = 1;
     const STANDOFF_MINIMUM: GameInt = 2;
     const STANDOFF_MAXIMUM: GameInt = 10;
     const TARGET_COLUMN_SHIFT: u32 = 8;
-    const MONSTER_EATS_CATEGORY: GameWord = 16_384;
 
     if game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_CONFUSION)
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::Confusion.id())
         .is_some()
     {
         services.write_message_line("you are too confused!");
@@ -1713,7 +1721,10 @@ pub fn yell_at_tamed_monster(
         .into_iter()
         .any(|position| {
             game.effects
-                .find_by_kind(game.map.cell(position).effects, EFFECT_SILENCING_FIELD)
+                .find_by_kind(
+                    game.map.cell(position).effects,
+                    EffectKindId::SilencingField.id(),
+                )
                 .is_some()
         });
     if silenced {
@@ -1755,7 +1766,10 @@ pub fn yell_at_tamed_monster(
     }
     if game
         .effects
-        .find_by_kind(game.actors.get(tamed_monster).effects, EFFECT_CONFUSION)
+        .find_by_kind(
+            game.actors.get(tamed_monster).effects,
+            EffectKindId::Confusion.id(),
+        )
         .is_some()
     {
         services.write_message_line("he's too confused");
@@ -1777,7 +1791,12 @@ pub fn yell_at_tamed_monster(
         for follower in game.creature_ids() {
             if game.actors.get(follower).leader == game.hero && Some(follower) != target {
                 game.actors.get_mut(follower).quarry = target;
-                retask_follower_order(game, follower, ATTACK_OR_FOLLOW_HANDLER, DEFAULT_STANDOFF);
+                retask_follower_order(
+                    game,
+                    follower,
+                    DefinitionHandler::TamedFollowerTurn.id(),
+                    DEFAULT_STANDOFF,
+                );
             }
         }
         if !confirmed_clear {
@@ -1821,7 +1840,7 @@ pub fn yell_at_tamed_monster(
                     retask_follower_order(
                         game,
                         tamed_monster,
-                        ATTACK_OR_FOLLOW_HANDLER,
+                        DefinitionHandler::TamedFollowerTurn.id(),
                         DEFAULT_STANDOFF,
                     );
                     redraw_current_game_screen(game, services);
@@ -1836,7 +1855,7 @@ pub fn yell_at_tamed_monster(
                         .item_catalog
                         .kind(record.item_class, record.kind)
                         .variants[usize::from(record.variant)];
-                    if descriptor.categories & MONSTER_EATS_CATEGORY != 0 {
+                    if descriptor.categories & ItemCategoryFlags::WEARABLE_OR_EDIBLE.bits() != 0 {
                         unlink_actor_node(game, services, destination, item);
                         let position = game.actors.get(tamed_monster).position;
                         game.items.get_mut(item).row = position.row;
@@ -1845,7 +1864,7 @@ pub fn yell_at_tamed_monster(
                             services,
                             game,
                             item,
-                            TAG_ITEM_USE,
+                            EffectTagId::ItemUse.id(),
                         );
                         let name = format_item_display_name(game, services, item);
                         services.write_message_line(&format!("it eats the{name}"));
@@ -1860,7 +1879,7 @@ pub fn yell_at_tamed_monster(
                     retask_follower_order(
                         game,
                         tamed_monster,
-                        ATTACK_OR_FOLLOW_HANDLER,
+                        DefinitionHandler::TamedFollowerTurn.id(),
                         DEFAULT_STANDOFF,
                     );
                     game.actors.get_mut(actor).stored_moves =
@@ -1871,12 +1890,12 @@ pub fn yell_at_tamed_monster(
             charge_yell_action(game, services, actor);
             services.write_message_line("More (y/n/<esc>)?");
             let key = services.read_key_code();
-            if key == KEY_ESCAPE {
+            if key == GameKey::Escape.code() {
                 redraw_current_game_screen(game, services);
                 retask_follower_order(
                     game,
                     tamed_monster,
-                    ATTACK_OR_FOLLOW_HANDLER,
+                    DefinitionHandler::TamedFollowerTurn.id(),
                     DEFAULT_STANDOFF,
                 );
                 game.actors.get_mut(actor).stored_moves =
@@ -1889,10 +1908,10 @@ pub fn yell_at_tamed_monster(
         }
     }
 
-    let Some(standing_order) = game
-        .effects
-        .find_by_kind(game.actors.get(tamed_monster).effects, EFFECT_TAMED_ORDER)
-    else {
+    let Some(standing_order) = game.effects.find_by_kind(
+        game.actors.get(tamed_monster).effects,
+        EffectKindId::FollowerPosition.id(),
+    ) else {
         return false;
     };
     if target_actor == Some(tamed_monster) {
@@ -1917,7 +1936,7 @@ pub fn yell_at_tamed_monster(
                     return true;
                 }
             },
-            _ if key == KEY_ESCAPE => {
+            _ if key == GameKey::Escape.code() => {
                 game.actors.get_mut(actor).stored_moves =
                     game.actors.get(actor).stored_moves.wrapping_add(1);
                 services.write_message_line("aborted");
@@ -1928,7 +1947,8 @@ pub fn yell_at_tamed_monster(
                 game.actors.get_mut(tamed_monster).quarry = None;
                 charge_yell_action(game, services, actor);
                 services.write_message_line("monster moves to follow");
-                game.effects.get_mut(standing_order).handler = ATTACK_OR_FOLLOW_HANDLER;
+                game.effects.get_mut(standing_order).handler =
+                    DefinitionHandler::TamedFollowerTurn.id();
                 services.write_message_line("enter standoff distance  < 10 steps ");
                 let distance = MenuGameServices::read_text_input(services, 80)
                     .trim()
@@ -1942,7 +1962,7 @@ pub fn yell_at_tamed_monster(
     } else if let Some(target) = target_actor {
         services.write_message_line("it moves to attack");
         let order = game.effects.get_mut(standing_order);
-        order.handler = ATTACK_OR_FOLLOW_HANDLER;
+        order.handler = DefinitionHandler::TamedFollowerTurn.id();
         order.magnitude = DEFAULT_STANDOFF;
         let follower_position = game.actors.get(tamed_monster).position;
         if !CellGameServices::actor_is_visible_from(services, game, follower_position, target) {
@@ -1954,7 +1974,7 @@ pub fn yell_at_tamed_monster(
         let packed = (GameWord::from(target_position.column) << TARGET_COLUMN_SHIFT)
             | GameWord::from(target_position.row);
         let order = game.effects.get_mut(standing_order);
-        order.handler = MOVE_TO_POSITION_HANDLER;
+        order.handler = DefinitionHandler::NpcSeekWanderTick.id();
         order.magnitude = packed as GameInt;
     }
     charge_yell_action(game, services, actor);

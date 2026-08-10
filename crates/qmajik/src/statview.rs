@@ -7,114 +7,254 @@
 //! service boundary.
 
 use crate::actorsys::{apply_all_related_records, create_creature, ActorGameServices};
+use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::model::{
-    Actor, ActorModes, ActorStateFlags, CharacterClass, EffectRecord, GameInt, GameState, GameWord,
-    Id, Item, ItemFlags,
+    Actor, ActorAttribute, ActorModes, ActorSpeciesKind, ActorStateFlags, CatalogEffect,
+    CharacterClass, EffectRecord, GameInt, GameState, GameWord, GeneralItemKind, Id, Item,
+    ItemCategoryFlags, ItemClass, ItemFlags,
 };
 use crate::parley::ParleyState;
-use crate::platform::SoundEffect;
+use crate::platform::{GameKey, SoundEffect};
 use crate::poolmem::{free_record_chain, PoolState};
 use crate::rumors::RUMORS;
 use crate::worldsys::{format_item_display_name, manufacture_item, ItemManufactureRequest};
 
-const STATUS_PANEL_HIT_POINTS_LINE: u8 = 2;
-const STATUS_PANEL_EXPERIENCE_LINE: u8 = 3;
-const STATUS_PANEL_LEVEL_LINE: u8 = 4;
-const STATUS_PANEL_ARMOR_LINE: u8 = 5;
-const STATUS_PANEL_MANA_LINE: u8 = 6;
-const STATUS_PANEL_TIME_LINE: u8 = 7;
+/// Fixed row identities in the compact in-game status sidebar.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+enum StatusPanelLine {
+    /// Current and maximum hit points.
+    HitPoints = 2,
+    /// Accumulated experience points.
+    Experience = 3,
+    /// Current experience level.
+    Level = 4,
+    /// Effective armour class.
+    Armour = 5,
+    /// Current and maximum mana.
+    Mana = 6,
+    /// In-world calendar time.
+    Time = 7,
+}
 
-const KEY_BACKSPACE: u8 = 8;
-const KEY_RETURN: u8 = 13;
-const KEY_ESCAPE: u8 = 27;
-const DECIMAL_RADIX: u16 = 10;
-const HEXADECIMAL_RADIX: u16 = 16;
+impl StatusPanelLine {
+    /// Return the recovered sidebar row number expected by the renderer.
+    const fn row(self) -> u8 {
+        self as u8
+    }
+}
+
+/// Bases accepted by the recovered numeric input parser.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u16)]
+enum InputRadix {
+    /// Ordinary unprefixed decimal input.
+    Decimal = 10,
+    /// Input following the recovered lowercase `0x` prefix.
+    Hexadecimal = 16,
+}
 const RUMOR_INTELLIGENCE_MINIMUM: u8 = 14;
 const RUMOR_FAILURE_ROLL: GameInt = 20;
 const RUMOR_FAILURE_LIMIT: GameInt = 10;
 const RUMOR_ROTATION: i16 = 13;
 const RUMOR_CHARACTER_BAND: i16 = 58;
 
-const TAG_STRENGTH: GameWord = 1_030;
-const TAG_TO_HIT_BONUS: GameWord = 1_032;
-const TAG_DAMAGE_BONUS: GameWord = 1_033;
-const TAG_ARMOUR_OR_POWER: GameWord = 1_034;
-const TAG_SEEING: GameWord = 1_040;
-const TAG_DEXTERITY: GameWord = 1_054;
-const TAG_INTELLIGENCE: GameWord = 1_051;
-const TAG_CONSTITUTION: GameWord = 1_121;
-const TAG_CHARISMA: GameWord = 1_122;
-const TAG_WISDOM: GameWord = 1_120;
-const TAG_FASTENED_ITEM: GameWord = 1_003;
-const TAG_ON_PICK_UP: GameWord = 1_004;
-const TAG_ENTITY_ARRIVAL: GameWord = 1_008;
+/// Rows shown in the monster/hero statistics panel.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum StatusStatistic {
+    /// Strength attribute.
+    Strength,
+    /// Dexterity attribute.
+    Dexterity,
+    /// Constitution attribute.
+    Constitution,
+    /// Intelligence attribute.
+    Intelligence,
+    /// Wisdom attribute.
+    Wisdom,
+    /// Charisma attribute.
+    Charisma,
+    /// Physical accuracy.
+    ToHit,
+    /// Base physical damage.
+    Damage,
+    /// Current and maximum hit points.
+    HitPoints,
+    /// Current and maximum mana.
+    Mana,
+    /// Current and base scheduling pace.
+    Speed,
+    /// Effective and base perception.
+    Seeing,
+}
 
-const EFFECT_QUANTITY: GameWord = 10;
-const EFFECT_TRUE_SIGHT: GameWord = 57;
-const EFFECT_HUNGER: GameWord = 89;
-const EFFECT_MONSTER_KNOWLEDGE: GameWord = 168;
-const EFFECT_CREATURE_DISGUISE: GameWord = 1_085;
-const MASTER_VARIANT_MARK: GameWord = 0x8000;
+impl StatusStatistic {
+    /// Every row in display order.
+    const ALL: [Self; 12] = [
+        Self::Strength,
+        Self::Dexterity,
+        Self::Constitution,
+        Self::Intelligence,
+        Self::Wisdom,
+        Self::Charisma,
+        Self::ToHit,
+        Self::Damage,
+        Self::HitPoints,
+        Self::Mana,
+        Self::Speed,
+        Self::Seeing,
+    ];
 
-const STAT_NAMES: [&str; 12] = [
-    "strength",
-    "dexterity",
-    "constitution",
-    "intelligence",
-    "wisdom",
-    "charisma",
-    "to hit",
-    "to damage",
-    "hit points",
-    "mana",
-    "speed",
-    "seeing",
-];
-const ATTRIBUTE_TAGS: [GameWord; 8] = [
-    TAG_STRENGTH,
-    TAG_DEXTERITY,
-    TAG_CONSTITUTION,
-    TAG_INTELLIGENCE,
-    TAG_WISDOM,
-    TAG_CHARISMA,
-    TAG_TO_HIT_BONUS,
-    TAG_DAMAGE_BONUS,
-];
-const CONDITION_EFFECT_KINDS: [GameWord; 30] = [
-    0,
-    48,
-    56,
-    74,
-    75,
-    76,
-    0,
-    0,
-    137,
-    127,
-    128,
-    0,
-    134,
-    0,
-    135,
-    143,
-    0,
-    0,
-    151,
-    MASTER_VARIANT_MARK | 20,
-    9,
-    29,
-    42,
-    50,
-    65,
-    80,
-    94,
-    126,
-    93,
-    168,
-];
-const CONDITION_DESCRIPTOR_INDICES: [usize; 30] = [
-    138, 11, 71, 31, 70, 29, 65, 66, 139, 6, 7, 130, 131, 85, 132, 24, 87, 156, 113, 20, 99, 23,
-    102, 30, 100, 101, 127, 128, 162, 170,
+    /// Player-facing row label.
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Strength => "strength",
+            Self::Dexterity => "dexterity",
+            Self::Constitution => "constitution",
+            Self::Intelligence => "intelligence",
+            Self::Wisdom => "wisdom",
+            Self::Charisma => "charisma",
+            Self::ToHit => "to hit",
+            Self::Damage => "to damage",
+            Self::HitPoints => "hit points",
+            Self::Mana => "mana",
+            Self::Speed => "speed",
+            Self::Seeing => "seeing",
+        }
+    }
+
+    /// Base-attribute key for the first six rows.
+    const fn attribute(self) -> Option<ActorAttribute> {
+        match self {
+            Self::Strength => Some(ActorAttribute::Strength),
+            Self::Dexterity => Some(ActorAttribute::Dexterity),
+            Self::Constitution => Some(ActorAttribute::Constitution),
+            Self::Intelligence => Some(ActorAttribute::Intelligence),
+            Self::Wisdom => Some(ActorAttribute::Wisdom),
+            Self::Charisma => Some(ActorAttribute::Charisma),
+            _ => None,
+        }
+    }
+
+    /// Effect-total family applied to an attribute or derived combat row.
+    const fn effect_tag(self) -> Option<EffectTagId> {
+        match self {
+            Self::Strength => Some(EffectTagId::Strength),
+            Self::Dexterity => Some(EffectTagId::Dexterity),
+            Self::Constitution => Some(EffectTagId::Constitution),
+            Self::Intelligence => Some(EffectTagId::Intelligence),
+            Self::Wisdom => Some(EffectTagId::Wisdom),
+            Self::Charisma => Some(EffectTagId::Charisma),
+            Self::ToHit => Some(EffectTagId::ToHitBonus),
+            Self::Damage => Some(EffectTagId::DamageBonus),
+            Self::Seeing => Some(EffectTagId::Seeing),
+            Self::HitPoints | Self::Mana | Self::Speed => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+/// One effect-backed condition and the action text used to describe it.
+struct EffectCondition {
+    /// Live effect identity whose nonzero magnitude makes the condition active.
+    kind: CatalogEffect,
+    /// Action definition that owns the player-facing condition phrase.
+    descriptor: ActionId,
+}
+
+const EFFECT_CONDITIONS: [EffectCondition; 23] = [
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::CharmMonster.id()),
+        descriptor: ActionId::CharmMonster,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::Fear.id()),
+        descriptor: ActionId::Fear,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::Stunned.id()),
+        descriptor: ActionId::Stun,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::Paralyzed.id()),
+        descriptor: ActionId::ParalyzeArea,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::Poison.id()),
+        descriptor: ActionId::Poison,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::Confusion.id()),
+        descriptor: ActionId::Confusion,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::ActorBlessing.id()),
+        descriptor: ActionId::Bless,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::ActorCurse.id()),
+        descriptor: ActionId::Curse,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::StatDrain.id()),
+        descriptor: ActionId::StoneTouch,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::WallPassage.id()),
+        descriptor: ActionId::WalkThroughWalls,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::AirborneHitPenalty.id()),
+        descriptor: ActionId::Displacement,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::Tired.id()),
+        descriptor: ActionId::Weakness,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Action(ActionId::Freeze.id()),
+        descriptor: ActionId::Freeze,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::FireResistance.id()),
+        descriptor: ActionId::ResistHeat,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::GripResistance.id()),
+        descriptor: ActionId::Protection,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::FearResistance.id()),
+        descriptor: ActionId::ResistFear,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::PoisonResistance.id()),
+        descriptor: ActionId::ResistPoison,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::ColdResistance.id()),
+        descriptor: ActionId::ResistCold,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::HeroFirstPower.id()),
+        descriptor: ActionId::ResistLightning,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::ParalysisRecovery.id()),
+        descriptor: ActionId::ResistParalyze,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::Revival.id()),
+        descriptor: ActionId::ResistStun,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::WaterBreathing.id()),
+        descriptor: ActionId::BreatheWater,
+    },
+    EffectCondition {
+        kind: CatalogEffect::Kind(EffectKindId::Knowledge.id()),
+        descriptor: ActionId::Knowledge,
+    },
 ];
 
 #[derive(Clone, Copy)]
@@ -133,78 +273,93 @@ struct FlagCondition {
     source: ActorFlagSource,
     /// Single semantic actor flag to test.
     mask: u8,
-    /// Index into the recovered status descriptor string catalog.
-    descriptor_index: usize,
+    /// Action definition that supplies the condition phrase.
+    descriptor: ActionId,
 }
 
 const FLAG_CONDITIONS: [FlagCondition; 7] = [
     FlagCondition {
         source: ActorFlagSource::State,
         mask: ActorStateFlags::SEES_THROUGH_WALLS,
-        descriptor_index: 130,
+        descriptor: ActionId::SeeThroughWalls,
     },
     FlagCondition {
         source: ActorFlagSource::State,
         mask: ActorStateFlags::CONFUSED,
-        descriptor_index: 156,
+        descriptor: ActionId::Hallucination,
     },
     FlagCondition {
         source: ActorFlagSource::State,
         mask: ActorStateFlags::HIDDEN,
-        descriptor_index: 65,
+        descriptor: ActionId::Invisibility,
     },
     FlagCondition {
         source: ActorFlagSource::State,
         mask: ActorStateFlags::SEES_HIDDEN,
-        descriptor_index: 66,
+        descriptor: ActionId::SeeInvisible,
     },
     FlagCondition {
         source: ActorFlagSource::Mode,
         mask: ActorModes::FLYING,
-        descriptor_index: 85,
+        descriptor: ActionId::Fly,
     },
     FlagCondition {
         source: ActorFlagSource::Mode,
         mask: ActorModes::LEVITATED,
-        descriptor_index: 87,
+        descriptor: ActionId::Levitate,
     },
     FlagCondition {
         source: ActorFlagSource::Mode,
         mask: ActorModes::CANNOT_SEE,
-        descriptor_index: 138,
+        descriptor: ActionId::BlindMonster,
     },
 ];
 
 const CONDITION_TEXT_COLUMNS: usize = 35;
 const FULLNESS_HUNGRY_BELOW: GameInt = 100;
-const DISGUISED_KIND_SEVEN: u8 = 7;
-const DISGUISED_KIND_EIGHT: u8 = 8;
-const KIND_SEVEN_RESTORED_GLYPH: u8 = 168;
-const KIND_EIGHT_RESTORED_GLYPH: u8 = 235;
+
+/// Species-specific CP437 glyph restored when true sight removes a disguise.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+enum StatusRevealGlyph {
+    /// Demon reveal glyph.
+    Demon = 168,
+    /// Devil reveal glyph.
+    Devil = 235,
+}
 
 // Exact shareware draw table. Rogue has a catalog entry but is deliberately
 // absent; Bishop is the dual-tradition class in its place.
-const HERO_VARIANTS: [usize; 16] = [
-    CharacterClass::Fighter as usize,
-    CharacterClass::Thief as usize,
-    CharacterClass::Priest as usize,
-    CharacterClass::Mage as usize,
-    CharacterClass::Samurai as usize,
-    CharacterClass::Ranger as usize,
-    CharacterClass::Paladin as usize,
-    CharacterClass::Knight as usize,
-    CharacterClass::Ninja as usize,
-    CharacterClass::Assassin as usize,
-    CharacterClass::Bishop as usize,
-    CharacterClass::Druid as usize,
-    CharacterClass::Monk as usize,
-    CharacterClass::Illusionist as usize,
-    CharacterClass::Necromancer as usize,
-    CharacterClass::Alchemist as usize,
+const HERO_VARIANTS: [CharacterClass; 16] = [
+    CharacterClass::Fighter,
+    CharacterClass::Thief,
+    CharacterClass::Priest,
+    CharacterClass::Mage,
+    CharacterClass::Samurai,
+    CharacterClass::Ranger,
+    CharacterClass::Paladin,
+    CharacterClass::Knight,
+    CharacterClass::Ninja,
+    CharacterClass::Assassin,
+    CharacterClass::Bishop,
+    CharacterClass::Druid,
+    CharacterClass::Monk,
+    CharacterClass::Illusionist,
+    CharacterClass::Necromancer,
+    CharacterClass::Alchemist,
 ];
-const STARTING_ITEM_KINDS: [usize; 10] = [7, 8, 9, 10, 14, 16, 22, 24, 29, 30];
-const TITLE_START_KEY: u8 = b's';
-const HERO_KIND: usize = 0;
+const STARTING_ITEM_KINDS: [GeneralItemKind; 10] = [
+    GeneralItemKind::Rod,
+    GeneralItemKind::Wand,
+    GeneralItemKind::Staff,
+    GeneralItemKind::Scroll,
+    GeneralItemKind::Potion,
+    GeneralItemKind::Food,
+    GeneralItemKind::Orb,
+    GeneralItemKind::Pill,
+    GeneralItemKind::Fungus,
+    GeneralItemKind::Plant,
+];
 const HERO_FORM: usize = 0;
 const HERO_START_LEVEL: GameInt = 20;
 const HERO_START_MOVES: u16 = 10;
@@ -213,14 +368,9 @@ const HERO_EXPERIENCE_LEVEL_BASE: u8 = 2;
 const HERO_EXPERIENCE_STEP: u32 = 524_288;
 const START_ITEM_LEVEL_BASE: GameInt = 31;
 const START_ITEM_LEVEL_ROLL: GameInt = 8;
-const START_FIXED_ITEM_CLASS: u8 = 2;
-const START_SECOND_ITEM_CLASS: u8 = 3;
-const START_COMMON_ITEM_CLASS: u8 = 1;
 const START_SECOND_ITEM_COUNT: usize = 4;
 const START_COMMON_ITEM_COUNT: usize = 5;
 const START_RANDOM_KIND_COUNT: GameInt = 7;
-
-const TWO_HANDED_CATEGORY: GameWord = 0x0800;
 
 const NEW_GAME_MENU_LINES: [&str; 3] = ["QUICK MAJIK", "(s)tart the game", "<ESC> out of game"];
 const FAREWELL_LINES: [&str; 6] = [
@@ -418,7 +568,7 @@ pub fn draw_hit_points(
 ) {
     services.render_status_panel_line(
         game,
-        STATUS_PANEL_HIT_POINTS_LINE,
+        StatusPanelLine::HitPoints.row(),
         &format!("HPS:{}", game.actors.get(actor).stats.hit_points),
     );
 }
@@ -437,7 +587,7 @@ pub fn draw_experience(
 ) {
     services.render_status_panel_line(
         game,
-        STATUS_PANEL_EXPERIENCE_LINE,
+        StatusPanelLine::Experience.row(),
         &format!("EPS:{}", game.actors.get(actor).stats.experience),
     );
 }
@@ -449,7 +599,7 @@ pub fn draw_experience(
 pub fn draw_level(game: &GameState, services: &mut impl StatViewGameServices, actor: Id<Actor>) {
     services.render_status_panel_line(
         game,
-        STATUS_PANEL_LEVEL_LINE,
+        StatusPanelLine::Level.row(),
         &format!("LEV:{}", game.actors.get(actor).level),
     );
 }
@@ -464,8 +614,9 @@ pub fn draw_armor_class(
     actor: Id<Actor>,
 ) {
     let armour_base = GameInt::from(game.actors.get(actor).stats.armour_base);
-    let armour = services.total_actor_effect(game, actor, TAG_ARMOUR_OR_POWER, armour_base);
-    services.render_status_panel_line(game, STATUS_PANEL_ARMOR_LINE, &format!("AC:{armour}"));
+    let armour =
+        services.total_actor_effect(game, actor, EffectTagId::ArmourOrPower.id(), armour_base);
+    services.render_status_panel_line(game, StatusPanelLine::Armour.row(), &format!("AC:{armour}"));
 }
 
 /// Draw the actor's current spendable spell mana.
@@ -475,7 +626,7 @@ pub fn draw_armor_class(
 pub fn draw_mana(game: &GameState, services: &mut impl StatViewGameServices, actor: Id<Actor>) {
     services.render_status_panel_line(
         game,
-        STATUS_PANEL_MANA_LINE,
+        StatusPanelLine::Mana.row(),
         &format!("MANA:{}", game.actors.get(actor).stats.mana),
     );
 }
@@ -487,7 +638,7 @@ pub fn draw_mana(game: &GameState, services: &mut impl StatViewGameServices, act
 pub fn draw_time(game: &GameState, services: &mut impl StatViewGameServices) {
     services.render_status_panel_line(
         game,
-        STATUS_PANEL_TIME_LINE,
+        StatusPanelLine::Time.row(),
         &format!("TIME:{}", game.game_clock),
     );
 }
@@ -503,8 +654,8 @@ pub fn read_text_input(services: &mut impl StatViewGameServices) -> String {
     loop {
         let key = services.read_key_code();
         match key {
-            key if key == u16::from(KEY_RETURN) || key == u16::from(KEY_ESCAPE) => break,
-            key if key == u16::from(KEY_BACKSPACE) => {
+            key if key == GameKey::Enter.code() || key == GameKey::Escape.code() => break,
+            key if key == GameKey::Backspace.code() => {
                 if text.pop().is_some() {
                     services.erase_input_glyph();
                 }
@@ -524,7 +675,7 @@ pub fn read_text_input(services: &mut impl StatViewGameServices) -> String {
 // @c-function read_and_echo_key
 pub fn read_and_echo_key(services: &mut impl StatViewGameServices) -> u8 {
     let key = services.read_key_code() as u8;
-    if key != KEY_ESCAPE {
+    if key != GameKey::Escape.code() as u8 {
         services.echo_input_glyph(key);
     }
     key
@@ -536,9 +687,9 @@ pub fn read_and_echo_key(services: &mut impl StatViewGameServices) -> u8 {
 // @c-function parse_number
 pub fn parse_number(text: &[u8]) -> u16 {
     let (base, digits) = if text.starts_with(b"0x") {
-        (HEXADECIMAL_RADIX, &text[2..])
+        (InputRadix::Hexadecimal, &text[2..])
     } else {
-        (DECIMAL_RADIX, text)
+        (InputRadix::Decimal, text)
     };
     let mut parsed = 0_u16;
     for &character in digits {
@@ -552,7 +703,7 @@ pub fn parse_number(text: &[u8]) -> u16 {
                 return 0;
             }
         };
-        parsed = parsed.wrapping_mul(base).wrapping_add(digit);
+        parsed = parsed.wrapping_mul(base as u16).wrapping_add(digit);
     }
     parsed
 }
@@ -620,9 +771,9 @@ fn append_condition(lines: &mut Vec<String>, current: &mut String, detail: &str)
     }
 }
 
-fn condition_text(game: &GameState, descriptor_index: usize) -> &str {
+fn condition_text(game: &GameState, descriptor: ActionId) -> &str {
     game.type_catalog
-        .required_action(descriptor_index as u16)
+        .required_action(descriptor.id())
         .condition_text
 }
 
@@ -632,64 +783,81 @@ fn build_stat_rows(
     subject: Id<Actor>,
 ) -> Vec<StatusStatRow> {
     let actor = game.actors.get(subject).clone();
-    let mut rows = Vec::with_capacity(STAT_NAMES.len());
-    for stat_index in 0..actor.stats.working_stats.len() {
+    let mut rows = Vec::with_capacity(StatusStatistic::ALL.len());
+    for statistic in StatusStatistic::ALL {
+        let (current, maximum) = if let Some(attribute) = statistic.attribute() {
+            let index = attribute.index();
+            (
+                services.total_actor_effect(
+                    game,
+                    subject,
+                    statistic
+                        .effect_tag()
+                        .expect("attribute rows always have an effect tag")
+                        .id(),
+                    GameInt::from(actor.stats.base_stats[index]),
+                ),
+                GameInt::from(actor.stats.working_stats[index]),
+            )
+        } else {
+            match statistic {
+                StatusStatistic::ToHit => (
+                    services.total_actor_effect(
+                        game,
+                        subject,
+                        EffectTagId::ToHitBonus.id(),
+                        GameInt::from(actor.stats.to_hit),
+                    ),
+                    GameInt::from(actor.stats.to_hit),
+                ),
+                StatusStatistic::Damage => (
+                    services.total_actor_effect(
+                        game,
+                        subject,
+                        EffectTagId::DamageBonus.id(),
+                        GameInt::from(actor.stats.damage),
+                    ),
+                    GameInt::from(actor.stats.damage),
+                ),
+                StatusStatistic::HitPoints => {
+                    (actor.stats.hit_points, actor.stats.maximum_hit_points)
+                }
+                StatusStatistic::Mana => (
+                    GameInt::from(actor.stats.mana),
+                    GameInt::from(actor.stats.maximum_mana),
+                ),
+                StatusStatistic::Speed => (
+                    services.pace_after_effects(game, subject) as GameInt,
+                    GameInt::from(actor.stats.working_pace),
+                ),
+                StatusStatistic::Seeing => (
+                    services.total_actor_effect(
+                        game,
+                        subject,
+                        statistic
+                            .effect_tag()
+                            .expect("seeing row always has an effect tag")
+                            .id(),
+                        GameInt::from(actor.stats.stealth),
+                    ),
+                    GameInt::from(actor.stats.stealth),
+                ),
+                StatusStatistic::Strength
+                | StatusStatistic::Dexterity
+                | StatusStatistic::Constitution
+                | StatusStatistic::Intelligence
+                | StatusStatistic::Wisdom
+                | StatusStatistic::Charisma => {
+                    unreachable!("attribute rows are handled before derived statistics")
+                }
+            }
+        };
         rows.push(StatusStatRow {
-            name: STAT_NAMES[stat_index],
-            current: services.total_actor_effect(
-                game,
-                subject,
-                ATTRIBUTE_TAGS[stat_index],
-                GameInt::from(actor.stats.base_stats[stat_index]),
-            ),
-            maximum: GameInt::from(actor.stats.working_stats[stat_index]),
+            name: statistic.name(),
+            current,
+            maximum,
         });
     }
-    rows.push(StatusStatRow {
-        name: STAT_NAMES[6],
-        current: services.total_actor_effect(
-            game,
-            subject,
-            ATTRIBUTE_TAGS[6],
-            GameInt::from(actor.stats.to_hit),
-        ),
-        maximum: GameInt::from(actor.stats.to_hit),
-    });
-    rows.push(StatusStatRow {
-        name: STAT_NAMES[7],
-        current: services.total_actor_effect(
-            game,
-            subject,
-            ATTRIBUTE_TAGS[7],
-            GameInt::from(actor.stats.damage),
-        ),
-        maximum: GameInt::from(actor.stats.damage),
-    });
-    rows.push(StatusStatRow {
-        name: STAT_NAMES[8],
-        current: actor.stats.hit_points,
-        maximum: actor.stats.maximum_hit_points,
-    });
-    rows.push(StatusStatRow {
-        name: STAT_NAMES[9],
-        current: GameInt::from(actor.stats.mana),
-        maximum: GameInt::from(actor.stats.maximum_mana),
-    });
-    rows.push(StatusStatRow {
-        name: STAT_NAMES[10],
-        current: services.pace_after_effects(game, subject) as GameInt,
-        maximum: GameInt::from(actor.stats.working_pace),
-    });
-    rows.push(StatusStatRow {
-        name: STAT_NAMES[11],
-        current: services.total_actor_effect(
-            game,
-            subject,
-            TAG_SEEING,
-            GameInt::from(actor.stats.stealth),
-        ),
-        maximum: GameInt::from(actor.stats.stealth),
-    });
     rows
 }
 
@@ -712,20 +880,14 @@ fn build_condition_lines(game: &GameState, subject: Id<Actor>, species_known: bo
             append_condition(
                 &mut lines,
                 &mut current,
-                condition_text(game, condition.descriptor_index),
+                condition_text(game, condition.descriptor),
             );
             wrote_condition = true;
         }
     }
 
-    for (kind, descriptor_index) in CONDITION_EFFECT_KINDS
-        .into_iter()
-        .zip(CONDITION_DESCRIPTOR_INDICES)
-    {
-        if kind == 0 {
-            continue;
-        }
-        let Some(effect) = actor_effect(game, subject, kind) else {
+    for condition in EFFECT_CONDITIONS {
+        let Some(effect) = actor_effect(game, subject, condition.kind.record_kind()) else {
             continue;
         };
         if game.effects.get(effect).magnitude == 0 {
@@ -734,12 +896,12 @@ fn build_condition_lines(game: &GameState, subject: Id<Actor>, species_known: bo
         append_condition(
             &mut lines,
             &mut current,
-            condition_text(game, descriptor_index),
+            condition_text(game, condition.descriptor),
         );
         wrote_condition = true;
     }
 
-    if let Some(hunger) = actor_effect(game, subject, EFFECT_HUNGER) {
+    if let Some(hunger) = actor_effect(game, subject, EffectKindId::FollowerDuration.id()) {
         if game.effects.get(hunger).magnitude < FULLNESS_HUNGRY_BELOW {
             if current.len() + "hungry".len() > CONDITION_TEXT_COLUMNS {
                 lines.push(current);
@@ -784,15 +946,15 @@ pub fn draw_monster_status_screen(
         .expect("draw_monster_status_screen requires the shared hero");
 
     let mut species_known = true;
-    if let Some(disguise) = actor_effect(game, subject, EFFECT_CREATURE_DISGUISE) {
-        if actor_effect(game, hero, EFFECT_TRUE_SIGHT).is_some() {
+    if let Some(disguise) = actor_effect(game, subject, EffectKindId::CreatureDisguise.id()) {
+        if actor_effect(game, hero, EffectKindId::TrueSight.id()).is_some() {
             detach_and_free_actor_effect(pool, game, subject, disguise);
             match game.actors.get(subject).kind_index {
-                DISGUISED_KIND_SEVEN => {
-                    game.actors.get_mut(subject).glyph = KIND_SEVEN_RESTORED_GLYPH;
+                kind if kind == ActorSpeciesKind::Demon as u8 => {
+                    game.actors.get_mut(subject).glyph = StatusRevealGlyph::Demon as u8;
                 }
-                DISGUISED_KIND_EIGHT => {
-                    game.actors.get_mut(subject).glyph = KIND_EIGHT_RESTORED_GLYPH;
+                kind if kind == ActorSpeciesKind::Devil as u8 => {
+                    game.actors.get_mut(subject).glyph = StatusRevealGlyph::Devil as u8;
                 }
                 _ => {}
             }
@@ -864,7 +1026,7 @@ pub fn show_monster_status(
     let target_record = game.actors.get(target);
     let knowledge = target == hero
         || target_record.leader == Some(hero)
-        || actor_effect(game, hero, EFFECT_MONSTER_KNOWLEDGE).is_some();
+        || actor_effect(game, hero, EffectKindId::Knowledge.id()).is_some();
     if !knowledge {
         services.write_message_line("you don't have the Knowledge yet!");
         return;
@@ -923,8 +1085,8 @@ pub fn setup_new_game(
     loop {
         services.write_message_line("Choose one > ");
         match read_and_echo_key(services) {
-            KEY_ESCAPE => draw_six_line_panel(services),
-            TITLE_START_KEY => break,
+            key if key == GameKey::Escape.code() as u8 => draw_six_line_panel(services),
+            key if key == GameKey::Start.code() as u8 => break,
             _ => {}
         }
     }
@@ -935,8 +1097,8 @@ pub fn setup_new_game(
         pool,
         game,
         services,
-        Some(HERO_KIND),
-        Some(variant),
+        Some(ActorSpeciesKind::Human as usize),
+        Some(variant as usize),
         Some(HERO_FORM),
         HERO_START_LEVEL,
     )
@@ -961,9 +1123,9 @@ pub fn setup_new_game(
         actor.stats.experience = experience;
     }
 
-    create_starting_item(pool, game, services, hero, START_FIXED_ITEM_CLASS, None);
+    create_starting_item(pool, game, services, hero, ItemClass::Weapons as u8, None);
     for _ in 0..START_SECOND_ITEM_COUNT {
-        create_starting_item(pool, game, services, hero, START_SECOND_ITEM_CLASS, None);
+        create_starting_item(pool, game, services, hero, ItemClass::Armour as u8, None);
     }
     for _ in 0..START_COMMON_ITEM_COUNT {
         let kind = (services.random_below(START_RANDOM_KIND_COUNT) - 1) as usize;
@@ -972,7 +1134,7 @@ pub fn setup_new_game(
             game,
             services,
             hero,
-            START_COMMON_ITEM_CLASS,
+            ItemClass::GeneralItems as u8,
             Some(kind),
         );
     }
@@ -984,8 +1146,8 @@ pub fn setup_new_game(
             game,
             services,
             hero,
-            START_COMMON_ITEM_CLASS,
-            Some(kind),
+            ItemClass::GeneralItems as u8,
+            Some(kind as usize),
         );
     }
 
@@ -1111,7 +1273,7 @@ fn equipment_hands(game: &GameState, actor: Id<Actor>) -> HandItems {
     HandItems {
         right: equipment.right_hand(),
         left: equipment.left_hand(),
-        shield: equipment.items[crate::model::EquipmentSlots::SHIELD_ARM],
+        shield: equipment.items[crate::model::EquipmentSlot::ShieldArm.index()],
     }
 }
 
@@ -1202,7 +1364,7 @@ fn return_held_item_to_pack(
     actor: Id<Actor>,
     item: Id<Item>,
 ) -> bool {
-    if services.run_item_tag_until_handled(game, item, TAG_FASTENED_ITEM) {
+    if services.run_item_tag_until_handled(game, item, EffectTagId::FastenedItem.id()) {
         return false;
     }
     let _ = services.insert_inventory_chain(pool, game, actor, item);
@@ -1262,7 +1424,7 @@ pub fn get_item_from_pack(
     };
 
     let mut amount = 1;
-    let mut quantity_effect = item_effect(game, selected, EFFECT_QUANTITY);
+    let mut quantity_effect = item_effect(game, selected, EffectKindId::Quantity.id());
     if let Some(effect) = quantity_effect {
         let available = game.effects.get(effect).magnitude;
         if available > 1 {
@@ -1304,9 +1466,10 @@ pub fn get_item_from_pack(
             let actor_position = game.actors.get(actor).position;
             game.items.get_mut(copy).row = actor_position.row;
             game.items.get_mut(copy).column = actor_position.column;
-            let _ = services.run_item_tag_until_handled(game, copy, TAG_ENTITY_ARRIVAL);
+            let _ =
+                services.run_item_tag_until_handled(game, copy, EffectTagId::EntityArrival.id());
             game.effects.get_mut(effect).magnitude -= amount;
-            quantity_effect = item_effect(game, copy, EFFECT_QUANTITY);
+            quantity_effect = item_effect(game, copy, EffectKindId::Quantity.id());
             if let Some(copy_quantity) = quantity_effect {
                 if amount > 1 {
                     game.effects.get_mut(copy_quantity).magnitude = amount;
@@ -1322,7 +1485,7 @@ pub fn get_item_from_pack(
         services.report_cell_group_failure("gt1");
     }
 
-    if categories & TWO_HANDED_CATEGORY != 0 {
+    if categories & ItemCategoryFlags::TWO_HANDED.bits() != 0 {
         if hand_state.is_invalid_shared_relation() {
             services.report_cell_group_failure("gt2");
         }
@@ -1437,7 +1600,7 @@ pub fn get_item_from_pack(
             let shared = hands
                 .left
                 .expect("the hand-state mask says both hands share an item");
-            if services.run_item_tag_until_handled(game, shared, TAG_FASTENED_ITEM) {
+            if services.run_item_tag_until_handled(game, shared, EffectTagId::FastenedItem.id()) {
                 restore_item_to_pack(pool, game, services, actor, selected);
                 return finish_pack_action(game, services, actor);
             }
@@ -1454,7 +1617,7 @@ pub fn get_item_from_pack(
     let actor_position = game.actors.get(actor).position;
     game.items.get_mut(selected).row = actor_position.row;
     game.items.get_mut(selected).column = actor_position.column;
-    services.walk_mutating_item_effects(game, selected, TAG_ON_PICK_UP);
+    services.walk_mutating_item_effects(game, selected, EffectTagId::OnPickUp.id());
     finish_pack_action(game, services, actor)
 }
 
@@ -1500,7 +1663,7 @@ mod tests {
             ..Actor::default()
         });
         let hunger = game.effects.insert(EffectRecord {
-            kind: EFFECT_HUNGER,
+            kind: EffectKindId::FollowerDuration.id(),
             magnitude: 99,
             ..EffectRecord::default()
         });

@@ -5,13 +5,14 @@
 //! implemented by other C units are explicit in [`DeityGameServices`]; the SDL
 //! concerns among them use the narrower platform traits.
 
+use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::model::{
-    Actor, ActorModes, ActorStateFlags, Deity, EffectRecord, EventCallback, EventRecord, GameInt,
+    action_definition_from_record_kind, Actor, ActorAdjective, ActorAttribute, ActorModes,
+    ActorSpeciesKind, ActorStateFlags, Deity, EffectRecord, EventCallback, EventRecord, GameInt,
     GameState, Id, Item, Position,
 };
 use crate::platform::{KeyInput, MessageSink, RandomSource, SoundEffect, SoundSink};
 
-const DEITY_COUNT: GameInt = 9;
 const INITIAL_DEITY_FAVOR: GameInt = 50;
 const MAXIMUM_DEITY_FAVOR: GameInt = 100;
 const DEITY_MOOD_FAVOR_BAND: GameInt = 20;
@@ -46,11 +47,6 @@ const REPOPULATION_TARGET: usize = 30;
 const REPOPULATION_ROLL_FACES: GameInt = 50;
 const REPOPULATION_ROLL_UNDER: GameInt = 26;
 const FAVOR_AFTER_EVENT: GameInt = 50;
-const BLINDNESS_EFFECT: u16 = 48;
-const MASTER_VARIANT_MARK: u16 = 32_768;
-const BLESSING_VARIANT: u16 = 76;
-const STRIKE_VARIANT: u16 = 28;
-
 const PRAYER_DEFAULT_FAVOR_INCREMENT: GameInt = 1;
 const PRAYER_EFFECT_VALUE: GameInt = 500;
 const PRAYER_LOW_VALUE_THRESHOLD: GameInt = 40;
@@ -60,8 +56,6 @@ const PRAYER_FAVOR_ROLL_LIMIT: GameInt = 18;
 const PRAYER_MOVE_COST: u16 = 3;
 const PRIEST_FAVOR_LEVEL_DIVISOR: GameInt = 10;
 const PRIEST_FAVOR_BASE: GameInt = 1;
-const CURSE_INVERSION_EFFECT: u16 = 128;
-const FASTENED_ITEM_TAG: u16 = 1_003;
 
 const DEITY_PRAYER_ROLL: GameInt = 20;
 const DEITY_PRAYER_SKIP_LIMIT: GameInt = 13;
@@ -77,22 +71,23 @@ const CALENDAR_NEW_MOON_DAY: GameInt = 31;
 const CALENDAR_FULL_MOON_DAY: GameInt = 15;
 const CALENDAR_DAY_LIMIT: GameInt = 30;
 const CALENDAR_MONTH_LIMIT: GameInt = 12;
-const CALENDAR_WINTER_MONTH: GameInt = 0;
-const CALENDAR_SPRING_MONTH: GameInt = 3;
-const CALENDAR_SUMMER_MONTH: GameInt = 6;
-const CALENDAR_AUTUMN_MONTH: GameInt = 9;
 const CALENDAR_DISPLAY_BASE: GameInt = 1;
+
+/// Month identities that announce a seasonal transition.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(i16)]
+enum SeasonStart {
+    Winter = 0,
+    Spring = 3,
+    Summer = 6,
+    Autumn = 9,
+}
 
 const TRANSFORMATION_MINIMUM_DUNGEON_LEVEL: GameInt = 10;
 const TRANSFORMATION_ROLL_FACES: GameInt = 100;
-const TRANSFORMATION_MARKER_EFFECT: u16 = 28;
-const TRANSFORMATION_MARKER_MAGNITUDE: GameInt = 27;
-const TRANSFORMATION_SPEED_EFFECT: u16 = 156;
-const TRANSFORMATION_SPEED_MAGNITUDE: GameInt = 1;
+const SILVER_VULNERABILITY_MAGNITUDE: GameInt = 1;
 const TRANSFORMATION_GLYPH: u8 = b'a';
 const TRANSFORMATION_PACE_DIVISOR: u8 = 3;
-const STRENGTH_BASE_STAT_INDEX: usize = 0;
-const SLEEP_TRANSITION_ACTOR_KIND: u8 = 5;
 
 const DEITY_MOODS: [&str; 6] = [
     " angry",
@@ -107,7 +102,7 @@ const DEITY_MOODS: [&str; 6] = [
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DeityState {
     /// Current favour score for each deity in [`Deity`] discriminant order.
-    pub favor: [GameInt; 9],
+    pub favor: [GameInt; Deity::ALL.len()],
     /// Deity whose periodic world event currently owns the calendar tick.
     pub controlling: Deity,
 }
@@ -115,7 +110,7 @@ pub struct DeityState {
 impl Default for DeityState {
     fn default() -> Self {
         Self {
-            favor: [INITIAL_DEITY_FAVOR; 9],
+            favor: [INITIAL_DEITY_FAVOR; Deity::ALL.len()],
             controlling: Deity::Gaia,
         }
     }
@@ -304,7 +299,7 @@ pub fn deity_favor_tick(
             services.write_message_line("a voice booms:");
             services.write_message_line("YOU HAVE OFFENDED ME FOR THE LAST TIME!!!!");
             loop {
-                let deity = Deity::from_roll(services.random_below(DEITY_COUNT));
+                let deity = Deity::from_roll(services.random_below(Deity::ALL.len() as GameInt));
                 if deity != controlling {
                     game.actors.get_mut(hero).disposition.set_deity(deity);
                     break;
@@ -335,9 +330,10 @@ pub fn deity_favor_tick(
                     .modes
                     .remove(ActorModes::CANNOT_SEE);
             }
-            let effect = game
-                .effects
-                .find_by_kind(game.actors.get(hero).effects, BLINDNESS_EFFECT);
+            let effect = game.effects.find_by_kind(
+                game.actors.get(hero).effects,
+                EffectKindId::CharmMonster.id(),
+            );
             if let Some(effect) = effect {
                 detach_actor_effect(game, hero, effect);
             }
@@ -352,7 +348,7 @@ pub fn deity_favor_tick(
                 game,
                 actor.position,
                 make_effect(
-                    MASTER_VARIANT_MARK | BLESSING_VARIANT,
+                    ActionId::SeeInDark.record_kind(),
                     GameInt::from(actor.level),
                 ),
             );
@@ -394,7 +390,7 @@ pub fn deity_favor_tick(
             services.resolve_strike_damage(
                 game,
                 hero,
-                make_effect(MASTER_VARIANT_MARK | STRIKE_VARIANT, level),
+                make_effect(ActionId::LightningBolt.record_kind(), level),
             );
             deities.set_favor(controlling, FAVOR_AFTER_EVENT);
         }
@@ -425,7 +421,7 @@ pub fn deity_favor_tick(
         }
     }
 
-    deities.controlling = Deity::from_roll(services.random_below(DEITY_COUNT));
+    deities.controlling = Deity::from_roll(services.random_below(Deity::ALL.len() as GameInt));
 
     if game.dungeon_level > REPOPULATION_LEVEL_OVER {
         let creature_count = game.creature_ids().len();
@@ -505,7 +501,7 @@ pub fn pray_or_sacrifice(
                 .effects
                 .find_by_kind(
                     game.items.get(selected_item).effects,
-                    CURSE_INVERSION_EFFECT,
+                    EffectKindId::ActorCurse.id(),
                 )
                 .is_some()
             {
@@ -514,7 +510,7 @@ pub fn pray_or_sacrifice(
                 return true;
             } else {
                 if right_hand == Some(selected_item) {
-                    services.run_item_tag(game, right_hand, FASTENED_ITEM_TAG);
+                    services.run_item_tag(game, right_hand, EffectTagId::FastenedItem.id());
                     let equipment = game
                         .actors
                         .get_mut(actor)
@@ -539,7 +535,7 @@ pub fn pray_or_sacrifice(
                         .equipment
                         .as_ref()
                         .and_then(|slots| slots.right_hand());
-                    services.run_item_tag(game, current_right, FASTENED_ITEM_TAG);
+                    services.run_item_tag(game, current_right, EffectTagId::FastenedItem.id());
                     game.actors
                         .get_mut(actor)
                         .equipment
@@ -556,7 +552,7 @@ pub fn pray_or_sacrifice(
             let mut effect = item.effects;
             while let Some(effect_id) = effect {
                 let record = game.effects.get(effect_id);
-                if record.kind & MASTER_VARIANT_MARK != 0 {
+                if action_definition_from_record_kind(record.kind).is_some() {
                     item_value = item_value.wrapping_add(PRAYER_EFFECT_VALUE);
                 }
                 effect = record.next;
@@ -701,10 +697,18 @@ pub fn advance_calendar_clock(game: &mut GameState, services: &mut impl DeityGam
         game.calendar.year = game.calendar.year.wrapping_add(1);
     }
     match game.calendar.month {
-        CALENDAR_WINTER_MONTH => services.write_message_line("it is Winter. Happy New Year!"),
-        CALENDAR_SPRING_MONTH => services.write_message_line("it is Spring"),
-        CALENDAR_SUMMER_MONTH => services.write_message_line("it is Summer"),
-        CALENDAR_AUTUMN_MONTH => services.write_message_line("it is Autumn"),
+        month if month == SeasonStart::Winter as GameInt => {
+            services.write_message_line("it is Winter. Happy New Year!")
+        }
+        month if month == SeasonStart::Spring as GameInt => {
+            services.write_message_line("it is Spring")
+        }
+        month if month == SeasonStart::Summer as GameInt => {
+            services.write_message_line("it is Summer")
+        }
+        month if month == SeasonStart::Autumn as GameInt => {
+            services.write_message_line("it is Autumn")
+        }
         _ => {}
     }
 }
@@ -726,12 +730,20 @@ pub fn transform_random_actors(game: &mut GameState, services: &mut impl DeityGa
         let actor = game.actors.get(actor_id);
         let marker = game
             .effects
-            .find_by_kind(actor.effects, TRANSFORMATION_MARKER_EFFECT);
+            .find_by_kind(actor.effects, EffectKindId::Adjective.id());
         let already_transformed = marker.is_some_and(|record| {
-            game.effects.get(record).magnitude == TRANSFORMATION_MARKER_MAGNITUDE
+            game.effects.get(record).magnitude == ActorAdjective::Were as GameInt
         });
         if already_transformed
-            || !matches!(actor.kind_index, 0 | 2 | 13 | 14)
+            || !matches!(
+                ActorSpeciesKind::from_index(actor.kind_index),
+                Some(
+                    ActorSpeciesKind::Human
+                        | ActorSpeciesKind::Animal
+                        | ActorSpeciesKind::Orc
+                        | ActorSpeciesKind::Goblin
+                )
+            )
             || actor_id == hero
             || services.random_below(TRANSFORMATION_ROLL_FACES) > game.dungeon_level
         {
@@ -748,8 +760,8 @@ pub fn transform_random_actors(game: &mut GameState, services: &mut impl DeityGa
             actor.glyph = TRANSFORMATION_GLYPH;
             actor.stats.pace = actor.stats.pace / TRANSFORMATION_PACE_DIVISOR + 1;
             actor.stats.damage = actor.stats.damage.wrapping_mul(2);
-            actor.stats.base_stats[STRENGTH_BASE_STAT_INDEX] =
-                actor.stats.base_stats[STRENGTH_BASE_STAT_INDEX].wrapping_mul(2);
+            actor.stats.base_stats[ActorAttribute::Strength.index()] =
+                actor.stats.base_stats[ActorAttribute::Strength.index()].wrapping_mul(2);
             actor.stats.to_hit = actor.stats.to_hit.wrapping_mul(2);
             actor.quarry = Some(hero);
             actor
@@ -760,14 +772,17 @@ pub fn transform_random_actors(game: &mut GameState, services: &mut impl DeityGa
             game,
             actor_id,
             make_effect(
-                TRANSFORMATION_MARKER_EFFECT,
-                TRANSFORMATION_MARKER_MAGNITUDE,
+                EffectKindId::Adjective.id(),
+                ActorAdjective::Were as GameInt,
             ),
         );
         prepend_actor_effect(
             game,
             actor_id,
-            make_effect(TRANSFORMATION_SPEED_EFFECT, TRANSFORMATION_SPEED_MAGNITUDE),
+            make_effect(
+                EffectKindId::SilverVulnerability.id(),
+                SILVER_VULNERABILITY_MAGNITUDE,
+            ),
         );
     }
 }
@@ -781,7 +796,7 @@ pub fn wake_matching_actors(game: &mut GameState, services: &mut impl DeityGameS
     let hero = game.hero.expect("wake pass requires the hero");
     for actor_id in game.creature_ids() {
         let actor = game.actors.get(actor_id);
-        if actor.kind_index != SLEEP_TRANSITION_ACTOR_KIND
+        if actor.kind_index != ActorSpeciesKind::Vampire as u8
             || actor_id == hero
             || !actor.state_flags.contains(ActorStateFlags::ASLEEP)
         {
@@ -807,7 +822,7 @@ pub fn put_matching_actors_to_sleep(game: &mut GameState, services: &mut impl De
     let hero = game.hero.expect("sleep pass requires the hero");
     for actor_id in game.creature_ids() {
         let actor = game.actors.get(actor_id);
-        if actor.kind_index != SLEEP_TRANSITION_ACTOR_KIND || actor_id == hero {
+        if actor.kind_index != ActorSpeciesKind::Vampire as u8 || actor_id == hero {
             continue;
         }
         if services.actor_is_visible(game, actor_id) {
@@ -1028,7 +1043,7 @@ mod tests {
         let (mut game, hero) = game_with_hero();
         let sleeper = game.actors.insert(Actor {
             name: "owl".to_owned(),
-            kind_index: SLEEP_TRANSITION_ACTOR_KIND,
+            kind_index: ActorSpeciesKind::Vampire as u8,
             state_flags: ActorStateFlags(ActorStateFlags::ASLEEP),
             ..Actor::default()
         });
@@ -1088,8 +1103,11 @@ mod tests {
         assert!(actor.state_flags.contains(ActorStateFlags::HUNTING));
         let speed = actor.effects.expect("speed effect");
         let marker = game.effects.get(speed).next.expect("marker effect");
-        assert_eq!(game.effects.get(speed).kind, TRANSFORMATION_SPEED_EFFECT);
-        assert_eq!(game.effects.get(marker).kind, TRANSFORMATION_MARKER_EFFECT);
+        assert_eq!(
+            game.effects.get(speed).kind,
+            EffectKindId::SilverVulnerability.id()
+        );
+        assert_eq!(game.effects.get(marker).kind, EffectKindId::Adjective.id());
         assert_eq!(
             services.messages,
             ["the wolf gets hairier, faster and stronger!"]
@@ -1178,7 +1196,7 @@ mod tests {
         let (mut game, hero) = game_with_hero();
         let creature = game.actors.insert(Actor {
             name: "owl".to_owned(),
-            kind_index: SLEEP_TRANSITION_ACTOR_KIND,
+            kind_index: ActorSpeciesKind::Vampire as u8,
             quarry: Some(hero),
             state_flags: ActorStateFlags(ActorStateFlags::HUNTING | ActorStateFlags::CASTING),
             equipment: Some(EquipmentSlots::default()),

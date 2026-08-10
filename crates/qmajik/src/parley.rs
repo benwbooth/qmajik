@@ -6,12 +6,14 @@
 //! relationship; native Rust uses typed arena identities and ordinary owned
 //! buffers while preserving the recovered algorithms and ordering.
 
+use crate::catalog_symbols::{EffectKindId, EffectTagId};
 use crate::cellrm::{
     cell_accepts_object, detach_actor_from_cell, place_cell_payload, CellGameServices,
 };
 use crate::model::{
-    Actor, ActorStateFlags, Arena, EffectRecord, EventRecord, GameInt, GameState, GameWord, Id,
-    Item, ItemKindCapabilities, Position,
+    action_definition_from_record_kind, Actor, ActorAttribute, ActorStateFlags, Arena, CoinVariant,
+    EffectFlags, EffectRecord, EventRecord, GameInt, GameState, GameWord, Id, Item, ItemClass,
+    ItemDescriptorFlags, ItemKindCapabilities, Position, TreasureKind,
 };
 use crate::platform::{SoundEffect, SoundSink};
 use crate::poolmem::{
@@ -26,27 +28,6 @@ const INITIAL_SHARED_BUFFER_BYTES: usize = 32_000;
 const MINIMUM_SHARED_BUFFER_BYTES: usize = 1_000;
 const BUFFER_RETRY_DIVISOR: usize = 2;
 const BUFFER_FAILURE_CODE: &str = "gb1";
-
-const TAG_TO_HIT_BONUS: GameWord = 1_032;
-const TAG_STRENGTH: GameWord = 1_030;
-const TAG_SEEING: GameWord = 1_040;
-const TAG_TARGET_TO_HIT_MODIFIER: GameWord = 1_041;
-const TAG_DEXTERITY: GameWord = 1_054;
-const TAG_CHARISMA: GameWord = 1_122;
-const TAG_FASTENED_ITEM: GameWord = 1_003;
-
-const EFFECT_QUANTITY: GameWord = 10;
-const EFFECT_HELPLESS_SECONDARY: GameWord = 74;
-const EFFECT_HELPLESS_PRIMARY: GameWord = 75;
-const EFFECT_AIRBORNE_HIT_PENALTY: GameWord = 143;
-
-const DESCRIPTOR_HAS_DAMAGE_DICE: GameWord = 0x0100;
-const RECORD_RUN_CONTINUES: GameWord = 0x0001;
-const MASTER_VARIANT_MARK: GameWord = 0x8000;
-
-const STAT_STRENGTH: usize = 0;
-const STAT_AGILITY: usize = 1;
-const STAT_CHARISMA: usize = 5;
 
 const TO_HIT_BONUS_COMPLEMENT: GameInt = 3;
 const TO_HIT_BONUS_ROLL_FACES: GameInt = 2;
@@ -72,18 +53,18 @@ const DEFAULT_HELD_ITEM_GRADE: GameInt = 10;
 const LIGHT_ITEM_GRADE_MULTIPLIER: GameInt = 2;
 
 const NEARBY_SEARCH_RADIUS_END: GameInt = 8;
-const EQUIPMENT_SLOT_COUNT: usize = 16;
 const PROPERTY_VALUE_PER_MAGNITUDE: i32 = 500;
 const AVERAGE_CHARISMA: GameInt = 12;
 const CHARISMA_PRICE_DIVISOR: u32 = 12;
 
-const COIN_HIGHEST_DENOMINATION: GameInt = 1_000;
-const COIN_DENOMINATION_COUNT: usize = 4;
-const COIN_HIGHEST_VARIANT: usize = 3;
-const COIN_ITEM_CLASS: u8 = 7;
-const COIN_ITEM_KIND: usize = 2;
 const COIN_ITEM_LEVEL: GameInt = 1;
-const COIN_DENOMINATION_DIVISOR: GameInt = 10;
+/// Spendable coin variants paired with their exchange values, highest first.
+const COIN_DENOMINATIONS: [(CoinVariant, GameInt); 4] = [
+    (CoinVariant::Platinum, 1_000),
+    (CoinVariant::Gold, 100),
+    (CoinVariant::Silver, 10),
+    (CoinVariant::Copper, 1),
+];
 
 const MAX_PARTY_MEMBERS: usize = 24;
 const NAME_TEMPLATE_COUNT: usize = 52;
@@ -219,7 +200,7 @@ pub fn effective_seeing(
         services,
         game,
         actor,
-        TAG_SEEING,
+        EffectTagId::Seeing.id(),
         GameInt::from(game.actors.get(actor).stats.stealth),
     )
 }
@@ -238,7 +219,10 @@ pub fn run_to_hit_handlers(
     let mut adjusted_to_hit = base_to_hit;
     services.play_sound_effect(SoundEffect::HissHighRandom);
     let mut cursor = game.items.get(owner).effects;
-    while let Some(effect) = game.effects.find_by_kind(cursor, TAG_TO_HIT_BONUS) {
+    while let Some(effect) = game
+        .effects
+        .find_by_kind(cursor, EffectTagId::ToHitBonus.id())
+    {
         if game.effects.get(effect).handler != 0 {
             adjusted_to_hit =
                 services.dispatch_to_hit_handler(game, target, effect, adjusted_to_hit);
@@ -255,7 +239,10 @@ fn add_weapon_to_hit(
     chance: GameInt,
 ) -> GameInt {
     let descriptor = item_variant(game, item);
-    if descriptor.flags & DESCRIPTOR_HAS_DAMAGE_DICE == 0 {
+    if !descriptor
+        .flags
+        .contains(ItemDescriptorFlags::HAS_DAMAGE_DICE)
+    {
         return chance;
     }
     let dice = descriptor.primary_dice;
@@ -283,8 +270,8 @@ pub fn resolve_actor_attack(
 ) -> bool {
     services.play_sound_effect(SoundEffect::HissHighRandom);
 
-    let helpless = actor_effect(game, target, EFFECT_HELPLESS_PRIMARY).is_some()
-        || actor_effect(game, target, EFFECT_HELPLESS_SECONDARY).is_some();
+    let helpless = actor_effect(game, target, EffectKindId::Paralyzed.id()).is_some()
+        || actor_effect(game, target, EffectKindId::Stunned.id()).is_some();
     let chance = if helpless {
         HELPLESS_TARGET_HIT_CHANCE
     } else {
@@ -293,7 +280,7 @@ pub fn resolve_actor_attack(
             services,
             game,
             attacker,
-            TAG_TO_HIT_BONUS,
+            EffectTagId::ToHitBonus.id(),
             GameInt::from(attacker_stats.to_hit),
         );
 
@@ -312,28 +299,31 @@ pub fn resolve_actor_attack(
             }
         }
 
-        let attacker_agility =
-            GameInt::from(game.actors.get(attacker).stats.base_stats[STAT_AGILITY]);
+        let attacker_agility = GameInt::from(
+            game.actors.get(attacker).stats.base_stats[ActorAttribute::Dexterity.index()],
+        );
         chance = chance.wrapping_add(total_actor_effect(
             services,
             game,
             attacker,
-            TAG_DEXTERITY,
+            EffectTagId::Dexterity.id(),
             attacker_agility,
         ));
-        let target_agility = GameInt::from(game.actors.get(target).stats.base_stats[STAT_AGILITY]);
+        let target_agility = GameInt::from(
+            game.actors.get(target).stats.base_stats[ActorAttribute::Dexterity.index()],
+        );
         chance = chance.wrapping_sub(total_actor_effect(
             services,
             game,
             target,
-            TAG_DEXTERITY,
+            EffectTagId::Dexterity.id(),
             target_agility,
         ));
         chance = chance.wrapping_add(total_actor_effect(
             services,
             game,
             target,
-            TAG_TARGET_TO_HIT_MODIFIER,
+            EffectTagId::TargetToHitModifier.id(),
             0,
         ));
 
@@ -343,7 +333,7 @@ pub fn resolve_actor_attack(
         if !attacker_visible {
             chance = chance.wrapping_add(UNSEEN_ATTACKER_BONUS);
         }
-        if let Some(effect) = actor_effect(game, target, EFFECT_AIRBORNE_HIT_PENALTY) {
+        if let Some(effect) = actor_effect(game, target, EffectKindId::AirborneHitPenalty.id()) {
             chance = chance.wrapping_sub(game.effects.get(effect).magnitude);
         }
         if game
@@ -416,8 +406,9 @@ pub fn attack_speed_tier(
     services: &mut impl ParleyGameServices,
     actor: Id<Actor>,
 ) -> GameInt {
-    let agility = GameInt::from(game.actors.get(actor).stats.base_stats[STAT_AGILITY]);
-    let score = total_actor_effect(services, game, actor, TAG_DEXTERITY, agility);
+    let agility =
+        GameInt::from(game.actors.get(actor).stats.base_stats[ActorAttribute::Dexterity.index()]);
+    let score = total_actor_effect(services, game, actor, EffectTagId::Dexterity.id(), agility);
     let mut tier = if score < SPEED_TIER_TWO_THRESHOLD {
         SPEED_TIER_MINIMUM
     } else if score < SPEED_TIER_THREE_THRESHOLD {
@@ -449,8 +440,9 @@ pub fn attack_speed_tier(
         }
     }
 
-    let strength = GameInt::from(game.actors.get(actor).stats.base_stats[STAT_STRENGTH]);
-    let divisor = total_actor_effect(services, game, actor, TAG_STRENGTH, strength);
+    let strength =
+        GameInt::from(game.actors.get(actor).stats.base_stats[ActorAttribute::Strength.index()]);
+    let divisor = total_actor_effect(services, game, actor, EffectTagId::Strength.id(), strength);
     if held_grade * LIGHT_ITEM_GRADE_MULTIPLIER / divisor == 0 {
         tier += 1;
     }
@@ -542,7 +534,7 @@ pub fn gather_square_records(
         .equipment
         .as_ref()
         .map(|equipment| equipment.items)
-        .unwrap_or([None; EQUIPMENT_SLOT_COUNT]);
+        .unwrap_or_default();
     for head in equipped_chains {
         for item in item_chain_ids(game, head) {
             while let Some(holder) = take_holder_of_item(game, item) {
@@ -579,7 +571,10 @@ pub fn appraise_item(
     let mut appraised_value = (i32::from(descriptor.base_value)) as u32;
 
     if kind.capabilities.contains(ItemKindCapabilities::COIN) {
-        if let Some(quantity) = game.effects.find_by_kind(item.effects, EFFECT_QUANTITY) {
+        if let Some(quantity) = game
+            .effects
+            .find_by_kind(item.effects, EffectKindId::Quantity.id())
+        {
             appraised_value = appraised_value
                 .wrapping_mul(i32::from(game.effects.get(quantity).magnitude) as u32);
         }
@@ -589,7 +584,7 @@ pub fn appraise_item(
     let mut cursor = item.effects;
     while let Some(effect) = cursor {
         let record = game.effects.get(effect);
-        if record.kind & MASTER_VARIANT_MARK != 0 {
+        if action_definition_from_record_kind(record.kind).is_some() {
             let property_value =
                 i32::from(record.magnitude).wrapping_mul(PROPERTY_VALUE_PER_MAGNITUDE) as u32;
             appraised_value = appraised_value.wrapping_add(property_value);
@@ -597,7 +592,7 @@ pub fn appraise_item(
         cursor = Some(effect);
         while let Some(current) = cursor {
             let record = game.effects.get(current);
-            if !record.flags.contains(RECORD_RUN_CONTINUES) {
+            if !record.flags.contains(EffectFlags::CHAINED) {
                 break;
             }
             cursor = record.next;
@@ -605,9 +600,11 @@ pub fn appraise_item(
         cursor = cursor.and_then(|current| game.effects.get(current).next);
     }
 
-    let charisma = GameInt::from(game.actors.get(actor).stats.base_stats[STAT_CHARISMA]);
-    let adjustment = total_actor_effect(services, game, actor, TAG_CHARISMA, charisma)
-        .wrapping_sub(AVERAGE_CHARISMA);
+    let charisma =
+        GameInt::from(game.actors.get(actor).stats.base_stats[ActorAttribute::Charisma.index()]);
+    let adjustment =
+        total_actor_effect(services, game, actor, EffectTagId::Charisma.id(), charisma)
+            .wrapping_sub(AVERAGE_CHARISMA);
     if adjustment > 0 {
         let signed_multiplier = adjustment.wrapping_sub(AVERAGE_CHARISMA);
         appraised_value = appraised_value.wrapping_add(
@@ -630,18 +627,16 @@ pub fn give_parley_change(
     actor: Id<Actor>,
     mut amount: GameInt,
 ) {
-    let mut denomination = COIN_HIGHEST_DENOMINATION;
-    let mut denomination_variant = COIN_HIGHEST_VARIANT;
-    for _ in 0..COIN_DENOMINATION_COUNT {
+    for (denomination_variant, denomination) in COIN_DENOMINATIONS {
         let count = amount / denomination;
         if count != 0 {
             let item = manufacture_item(
                 game,
                 services,
                 ItemManufactureRequest {
-                    item_class: COIN_ITEM_CLASS,
-                    kind: Some(COIN_ITEM_KIND),
-                    variant: Some(denomination_variant),
+                    item_class: ItemClass::Treasure as u8,
+                    kind: Some(TreasureKind::Coins as usize),
+                    variant: Some(denomination_variant as usize),
                     level: COIN_ITEM_LEVEL,
                     enchantment: None,
                     property_group: None,
@@ -650,15 +645,13 @@ pub fn give_parley_change(
             .expect("the coin definition must manufacture every denomination");
             if let Some(quantity) = game
                 .effects
-                .find_by_kind(game.items.get(item).effects, EFFECT_QUANTITY)
+                .find_by_kind(game.items.get(item).effects, EffectKindId::Quantity.id())
             {
                 game.effects.get_mut(quantity).magnitude = count;
             }
             let _ = services.insert_inventory_chain(pool, game, actor, item);
         }
         amount = amount.wrapping_sub(count.wrapping_mul(denomination));
-        denomination /= COIN_DENOMINATION_DIVISOR;
-        denomination_variant = denomination_variant.wrapping_sub(1);
     }
 }
 
@@ -862,7 +855,7 @@ pub fn exchange_object(
     let mut amount = 1;
     if let Some(quantity) = game
         .effects
-        .find_by_kind(game.items.get(item).effects, EFFECT_QUANTITY)
+        .find_by_kind(game.items.get(item).effects, EffectKindId::Quantity.id())
     {
         let maximum = game.effects.get(quantity).magnitude;
         if maximum > 1 {
@@ -885,13 +878,13 @@ pub fn exchange_object(
         .map(|equipment| (equipment.right_hand(), equipment.left_hand()))
         .unwrap_or((None, None));
     if right_hand == Some(item)
-        && services.item_effects_handle(game, item, TAG_FASTENED_ITEM, source)
+        && services.item_effects_handle(game, item, EffectTagId::FastenedItem.id(), source)
     {
         return None;
     }
     if left_hand == Some(item)
         && right_hand != Some(item)
-        && services.item_effects_handle(game, item, TAG_FASTENED_ITEM, source)
+        && services.item_effects_handle(game, item, EffectTagId::FastenedItem.id(), source)
     {
         return None;
     }
@@ -901,12 +894,12 @@ pub fn exchange_object(
         let copy = clone_item_record(pool, game, item);
         let original_quantity = game
             .effects
-            .find_by_kind(game.items.get(item).effects, EFFECT_QUANTITY)
+            .find_by_kind(game.items.get(item).effects, EffectKindId::Quantity.id())
             .expect("a split stack retains its quantity effect");
         game.effects.get_mut(original_quantity).magnitude = remainder;
         let copy_quantity = game
             .effects
-            .find_by_kind(game.items.get(copy).effects, EFFECT_QUANTITY)
+            .find_by_kind(game.items.get(copy).effects, EffectKindId::Quantity.id())
             .expect("a cloned stack retains its quantity effect");
         game.effects.get_mut(copy_quantity).magnitude = amount;
         item = copy;
@@ -1243,7 +1236,7 @@ mod tests {
             ..Actor::default()
         });
         let helpless = game.effects.insert(EffectRecord {
-            kind: EFFECT_HELPLESS_PRIMARY,
+            kind: EffectKindId::Paralyzed.id(),
             ..EffectRecord::default()
         });
         let target = game.actors.insert(Actor {
@@ -1318,7 +1311,7 @@ mod tests {
             ..Actor::default()
         });
         let property = game.effects.insert(EffectRecord {
-            kind: MASTER_VARIANT_MARK | 7,
+            kind: crate::model::action_record_kind(7),
             magnitude: 2,
             ..EffectRecord::default()
         });
@@ -1331,7 +1324,7 @@ mod tests {
 
         game.item_catalog = game_with_item_kind(ItemKindCapabilities::COIN, 10).item_catalog;
         let quantity = game.effects.insert(EffectRecord {
-            kind: EFFECT_QUANTITY,
+            kind: EffectKindId::Quantity.id(),
             magnitude: 23,
             ..EffectRecord::default()
         });
@@ -1404,13 +1397,13 @@ mod tests {
         let mut game = GameState::default();
         let target = game.actors.insert(Actor::default());
         let second = game.effects.insert(EffectRecord {
-            kind: TAG_TO_HIT_BONUS,
+            kind: EffectTagId::ToHitBonus.id(),
             handler: 2,
             ..EffectRecord::default()
         });
         let first = game.effects.insert(EffectRecord {
             next: Some(second),
-            kind: TAG_TO_HIT_BONUS,
+            kind: EffectTagId::ToHitBonus.id(),
             handler: 1,
             ..EffectRecord::default()
         });
@@ -1428,6 +1421,6 @@ mod tests {
             9
         );
         assert_eq!(services.sounds, [SoundEffect::HissHighRandom]);
-        assert!(EffectFlags(RECORD_RUN_CONTINUES).contains(RECORD_RUN_CONTINUES));
+        assert!(EffectFlags(EffectFlags::CHAINED).contains(EffectFlags::CHAINED));
     }
 }

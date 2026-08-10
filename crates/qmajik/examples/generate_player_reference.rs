@@ -6,10 +6,10 @@
 //! second hand-edited database that could silently drift away from the game.
 
 use qmajik::catalogs::{bestiary_catalog, item_catalog, type_catalog};
-use qmajik::display::packed_glyph_kind;
+use qmajik::display::{packed_glyph_kind, DosColour, TerrainTile};
 use qmajik::model::{
     ActionDefinition, ActionDefinitionId, ActionExpiry, ActorModes, ActorTemplate, Dice, ItemClass,
-    ItemKindCapabilities, ItemVariant,
+    ItemKindCapabilities, ItemVariant, TerrainGlyph,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -21,13 +21,13 @@ const CELL_WIDTH: usize = 20;
 const CELL_HEIGHT: usize = 23;
 const PACKED_GLYPH_KINDS: usize = 70;
 const PACKED_GLYPH_PLANES: usize = 3;
-const PACKED_PLANE_COLOURS: [u8; PACKED_GLYPH_PLANES] = [15, 4, 1];
+const PACKED_PLANE_COLOURS: [u8; PACKED_GLYPH_PLANES] = [
+    DosColour::White as u8,
+    DosColour::Red as u8,
+    DosColour::Blue as u8,
+];
 const TERRAIN_PLANES: usize = 4;
 const TERRAIN_PLANE_BITS: [u8; TERRAIN_PLANES] = [1, 4, 2, 8];
-const WALL_GLYPH: u8 = 219;
-const RUBBLE_GLYPH: u8 = 250;
-const WALL_TILE_INDEX: usize = 5;
-const RUBBLE_TILE_INDEX: usize = 4;
 
 /// Canonical EGA palette used by the native backend and the DOS resources.
 const EGA_PALETTE: [&str; 16] = [
@@ -35,19 +35,21 @@ const EGA_PALETTE: [&str; 16] = [
     "#555555", "#5555FF", "#55FF55", "#55FFFF", "#FF5555", "#FF55FF", "#FFFF55", "#FFFFFF",
 ];
 
-/// Human-readable names for the ten item-class tables in `ItemCatalog`.
-const ITEM_CLASS_NAMES: [&str; 10] = [
-    "Corpses",
-    "General items",
-    "Weapons",
-    "Armour and shields",
-    "Restricted magic",
-    "Secondary weapons",
-    "Secondary armour",
-    "Treasure",
-    "Traps",
-    "Terrain and fixtures",
-];
+/// Human-readable heading for one semantic item class.
+fn item_class_name(class: ItemClass) -> &'static str {
+    match class {
+        ItemClass::Corpses => "Corpses",
+        ItemClass::GeneralItems => "General items",
+        ItemClass::Weapons => "Weapons",
+        ItemClass::Armour => "Armour and shields",
+        ItemClass::RestrictedMagic => "Restricted magic",
+        ItemClass::SecondaryWeapons => "Secondary weapons",
+        ItemClass::SecondaryArmour => "Secondary armour",
+        ItemClass::Treasure => "Treasure",
+        ItemClass::Traps => "Traps",
+        ItemClass::TerrainAndFixtures => "Terrain and fixtures",
+    }
+}
 
 #[derive(Clone, Debug)]
 struct Bitmap {
@@ -92,10 +94,10 @@ impl GameArt {
 
     /// Resolve a semantic catalog glyph exactly as `draw_game_glyph_at` does.
     fn glyph(&self, character: u8) -> &Bitmap {
-        if character == WALL_GLYPH {
-            &self.terrain[WALL_TILE_INDEX]
-        } else if character == RUBBLE_GLYPH || matches!(character, 242..=245) {
-            &self.terrain[RUBBLE_TILE_INDEX]
+        if character == TerrainGlyph::Wall.code() {
+            &self.terrain[TerrainTile::Wall as usize]
+        } else if TerrainGlyph::is_rubble_code(character) {
+            &self.terrain[TerrainTile::Rubble as usize]
         } else {
             &self.packed[packed_glyph_kind(character)]
         }
@@ -352,10 +354,7 @@ fn write_item_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
     for class in catalog.classes {
         let class_index = class.class as usize;
         let kinds = class.kinds;
-        let class_name = ITEM_CLASS_NAMES
-            .get(class_index)
-            .copied()
-            .unwrap_or("Unknown class");
+        let class_name = item_class_name(class.class);
         writeln!(markdown, "## {class_name}\n").unwrap();
         markdown.push_str("| Picture | Family | Variant | Rank | Grade | Value | Primary definition | Secondary definition | Family role | Generated possibilities |\n|---|---|---|---:|---:|---:|---:|---:|---|---|\n");
         for (kind_index, kind) in kinds.iter().enumerate() {
@@ -728,18 +727,22 @@ fn write_map_reference(root: &Path, art: &GameArt) -> io::Result<usize> {
     }
     markdown.push_str("\n## Terrain tiles\n\n| Picture | Meaning |\n|---|---|\n");
     for (index, (name, tile)) in [
-        ("floor variation 1", 0),
-        ("floor variation 2", 1),
-        ("floor variation 3", 2),
-        ("floor variation 4", 3),
-        ("rubble", RUBBLE_TILE_INDEX),
-        ("stone wall", WALL_TILE_INDEX),
+        ("floor variation 1", TerrainTile::VariationOne),
+        ("floor variation 2", TerrainTile::VariationTwo),
+        ("floor variation 3", TerrainTile::VariationThree),
+        ("floor variation 4", TerrainTile::VariationFour),
+        ("rubble", TerrainTile::Rubble),
+        ("stone wall", TerrainTile::Wall),
     ]
     .into_iter()
     .enumerate()
     {
         let asset_name = format!("terrain-{index:02}-{}.svg", slug(name));
-        write_svg(&asset_dir.join(&asset_name), &art.terrain[tile], name)?;
+        write_svg(
+            &asset_dir.join(&asset_name),
+            &art.terrain[tile as usize],
+            name,
+        )?;
         writeln!(
             markdown,
             "| <img src=\"../assets/player-guide/map/{asset_name}\" width=\"60\" height=\"69\" alt=\"{name}\"> | {name} |"

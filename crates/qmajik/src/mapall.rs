@@ -9,16 +9,18 @@
 use crate::actorsys::{
     create_chained_cell_entity, create_level_cell_entity, populate_level_actors, ActorGameServices,
 };
+use crate::catalog_symbols::{EffectKindId, EffectTagId};
 use crate::cellrm::{
     add_node_chain_to_cell, mark_square as mark_map_square, matching_cell_near_step, place_on_map,
     remove_creature_at, remove_map_cell_link, reset_square, set_square_kind,
 };
 use crate::model::{
-    Direction, EffectFlags, EffectRecord, GameInt, GameState, GameWord, ItemFlags, Position,
-    TerrainKind,
+    Direction, EffectFlags, EffectRecord, GameInt, GameState, GameWord, ItemClass, ItemFlags,
+    Position, TerrainFixtureKind, TerrainGlyph, TerrainKind,
 };
-use crate::platform::{MessageSink, RandomSource, SoundEffect};
+use crate::platform::{GameKey, MessageSink, RandomSource, SoundEffect};
 use crate::poolmem::{rebuild_related_references, PoolGameServices, PoolState};
+use crate::runtime::dispatch::DefinitionHandler;
 use crate::statall::{insert_node_after, make_record, StatState};
 use crate::worldsys::{
     drop_hoard, manufacture_item, place_door, populate_generated_items, ItemManufactureRequest,
@@ -34,19 +36,10 @@ const LAST_MAP_COLUMN: GameInt = 49;
 
 const EARLY_SCROLL_LINE: usize = 4;
 const NORMAL_SCROLL_LINE: usize = 5;
-const MESSAGE_MORE_KEY: u16 = b' ' as u16;
 
-const EFFECT_MAP_FIELD: GameWord = 1_065;
-const EFFECT_FIELD_POSITION: GameWord = 71;
-const EFFECT_FIELD_UPKEEP: GameWord = 72;
-const EFFECT_CELL_LIGHT: GameWord = 37;
-const TAG_MAP_FIELD: GameWord = 1_118;
-const TAG_FIELD_UPKEEP: GameWord = 1_043;
-const HANDLER_MAP_FIELD: GameInt = 17;
 const FIELD_UPKEEP_MAGNITUDE: GameInt = 167;
 
 const CORRIDOR_SWEEP_DIRECTIONS: [u8; 10] = [0, 2, 3, 6, 1, 5, 9, 4, 7, 8];
-const RUBBLE_GLYPHS: [u8; 5] = [250, 242, 243, 244, 245];
 
 /// Persistent data that belonged to the map translation unit in the DOS
 /// executable.  Message cursor state and record allocation are semantic
@@ -174,7 +167,7 @@ pub fn scroll_message_area(
     if scroll_early {
         loop {
             services.render_message_line(EARLY_SCROLL_LINE, "<spacebar for more>");
-            if services.read_key_code() == MESSAGE_MORE_KEY {
+            if services.read_key_code() == GameKey::Space.code() {
                 break;
             }
         }
@@ -485,7 +478,9 @@ pub fn raze_the_map(
 /// C: `mapall.c::choose_rubble_glyph`.
 // @c-function choose_rubble_glyph
 pub fn choose_rubble_glyph(game: &mut GameState, services: &mut impl RandomSource) -> u8 {
-    let glyph = RUBBLE_GLYPHS[(services.random_below(RUBBLE_GLYPHS.len() as GameInt) - 1) as usize];
+    let glyph = TerrainGlyph::RUBBLE_CHOICES
+        [(services.random_below(TerrainGlyph::RUBBLE_CHOICES.len() as GameInt) - 1) as usize]
+        .code();
     game.chosen_rubble_glyph = glyph;
     glyph
 }
@@ -1426,11 +1421,11 @@ pub fn populate_random_linked_records(
         let primary = make_record(
             &mut state.stat,
             game,
-            EFFECT_MAP_FIELD,
+            EffectKindId::MapField.id(),
             0,
             services.random_below(FIELD_STRENGTH_FACES),
-            TAG_MAP_FIELD,
-            HANDLER_MAP_FIELD,
+            EffectTagId::MapField.id(),
+            DefinitionHandler::ApplyPoolImmersion.id(),
         );
         game.effects
             .get_mut(primary)
@@ -1441,7 +1436,7 @@ pub fn populate_random_linked_records(
         let position_record = make_record(
             &mut state.stat,
             game,
-            EFFECT_FIELD_POSITION,
+            EffectKindId::FieldPosition.id(),
             0,
             packed_position,
             0,
@@ -1455,10 +1450,10 @@ pub fn populate_random_linked_records(
         let guard = make_record(
             &mut state.stat,
             game,
-            EFFECT_FIELD_UPKEEP,
+            EffectKindId::FieldUpkeep.id(),
             0,
             FIELD_UPKEEP_MAGNITUDE,
-            TAG_FIELD_UPKEEP,
+            EffectTagId::FieldUpkeep.id(),
             0,
         );
         insert_node_after(game, position_record, guard);
@@ -1479,15 +1474,13 @@ pub fn populate_random_linked_records(
 // @c-function place_ten_generated_items
 pub fn place_ten_generated_items(game: &mut GameState, services: &mut impl MapGameServices) {
     const ITEM_COUNT: usize = 10;
-    const ITEM_CLASS: u8 = 9;
-    const ITEM_KIND: usize = 7;
     for _ in 0..ITEM_COUNT {
         if let Some(item) = manufacture_item(
             game,
             services,
             ItemManufactureRequest {
-                item_class: ITEM_CLASS,
-                kind: Some(ITEM_KIND),
+                item_class: ItemClass::TerrainAndFixtures as u8,
+                kind: Some(TerrainFixtureKind::Debris as usize),
                 variant: None,
                 level: game.dungeon_level,
                 enchantment: None,
@@ -1544,11 +1537,19 @@ pub fn darken_rooms(
             let at = position(row, column);
             let light = if let Some(light) = game
                 .effects
-                .find_by_kind(game.map.cell(at).effects, EFFECT_CELL_LIGHT)
+                .find_by_kind(game.map.cell(at).effects, EffectKindId::CellLight.id())
             {
                 light
             } else {
-                let light = make_record(&mut state.stat, game, EFFECT_CELL_LIGHT, 0, 0, 0, 0);
+                let light = make_record(
+                    &mut state.stat,
+                    game,
+                    EffectKindId::CellLight.id(),
+                    0,
+                    0,
+                    0,
+                    0,
+                );
                 add_node_chain_to_cell(game, at, light);
                 light
             };
@@ -1592,16 +1593,18 @@ pub fn spawn_level_supplies(
     services: &mut impl MapGameServices,
     dungeon_level: GameInt,
 ) {
-    const ITEM_CLASS: u8 = 9;
-    const FIRST_KIND: usize = 6;
-    const SECOND_KIND: usize = 5;
-    for kind in [FIRST_KIND, FIRST_KIND, SECOND_KIND, SECOND_KIND] {
+    for kind in [
+        TerrainFixtureKind::Upstairs,
+        TerrainFixtureKind::Upstairs,
+        TerrainFixtureKind::Downstairs,
+        TerrainFixtureKind::Downstairs,
+    ] {
         let item = manufacture_item(
             game,
             services,
             ItemManufactureRequest {
-                item_class: ITEM_CLASS,
-                kind: Some(kind),
+                item_class: ItemClass::TerrainAndFixtures as u8,
+                kind: Some(kind as usize),
                 variant: None,
                 level: dungeon_level,
                 enchantment: None,
@@ -2078,7 +2081,7 @@ pub fn generate_level_map(
     let actor_population_mode;
 
     if services.random_below(LAYOUT_ROLL_FACES) < RARE_LAYOUT_LIMIT {
-        let glyph = RUBBLE_GLYPHS[0];
+        let glyph = TerrainGlyph::Rubble.code();
         game.chosen_rubble_glyph = glyph;
         raze_the_map(state, game, services);
         clear_all_cells(game);

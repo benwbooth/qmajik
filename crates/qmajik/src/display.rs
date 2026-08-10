@@ -7,24 +7,21 @@
 
 use std::fmt;
 
-use crate::model::GameState;
-use crate::platform::{KeyCode, KeyInput, MessageSink, SoundEffect};
+use crate::model::{GameState, TerrainGlyph};
+use crate::platform::{GameKey, KeyCode, KeyInput, MessageSink, SoundEffect};
 
 const GLYPH_KIND_COUNT: usize = 70;
 const GLYPH_PLANE_COUNT: usize = 3;
 const TILE_IMAGE_COUNT: usize = 6;
-const KEY_ESCAPE: KeyCode = 27;
-const KEY_UP: KeyCode = 328;
-const KEY_DOWN: KeyCode = 336;
-
-const RUBBLE_GLYPH: u8 = 250;
-const RUBBLE_VARIANTS: [u8; 4] = [242, 243, 244, 245];
-const WALL_GLYPH: u8 = 219;
 
 const DEFAULT_MESSAGE_LINE_LIMIT: u16 = 60;
 const DEFAULT_PANEL_GAP: u16 = 2;
 const DEFAULT_OPTION_DELAY: u16 = 2_000;
-const DEFAULT_GLYPH_PLANE_COLOURS: [u8; GLYPH_PLANE_COUNT] = [15, 4, 1];
+const DEFAULT_GLYPH_PLANE_COLOURS: [u8; GLYPH_PLANE_COUNT] = [
+    DosColour::White as u8,
+    DosColour::Red as u8,
+    DosColour::Blue as u8,
+];
 const CGA_COLOUR_MESSAGE_LINE_LIMIT: u16 = 35;
 const CGA_COLOUR_VIEWPORT: PixelRect = PixelRect::new(17, 10, 114, 44);
 const CGA_MONOCHROME_VIEWPORT: PixelRect = PixelRect::new(18, 10, 48, 44);
@@ -49,23 +46,19 @@ const MESSAGE_REGION_LINES: i16 = 5;
 const CALIBRATION_SPINS_PER_PASS: u32 = 50_000;
 const CALIBRATION_PASSES: u8 = 5;
 const SLOWEST_TICK_THRESHOLD: u16 = 20;
-const SLOWEST_PACE_CLASS: u16 = 20;
 const SLOW_TICK_THRESHOLD: u16 = 16;
-const SLOW_PACE_CLASS: u16 = 17;
 const MEDIUM_TICK_THRESHOLD: u16 = 12;
-const MEDIUM_PACE_CLASS: u16 = 5;
 const FAST_TICK_THRESHOLD: u16 = 7;
-const FAST_PACE_CLASS: u16 = 3;
 const FASTER_TICK_THRESHOLD: u16 = 3;
-const FASTER_PACE_CLASS: u16 = 2;
-const FASTEST_PACE_CLASS: u16 = 1;
-const CGA_COLOUR_GLYPH_PLANE_COLOURS: [u8; GLYPH_PLANE_COUNT] = [3, 2, 1];
+const CGA_COLOUR_GLYPH_PLANE_COLOURS: [u8; GLYPH_PLANE_COUNT] = [
+    DosColour::Cyan as u8,
+    DosColour::Green as u8,
+    DosColour::Blue as u8,
+];
 const SERIALIZED_WORD_BYTES: usize = 2;
 const BITS_PER_PACKED_BYTE: usize = 8;
 const PACKED_HIGH_BIT: u8 = 128;
 const PACKED_BIT_INDEX_MASK: usize = 7;
-const DEFAULT_RUBBLE_TILE_INDEX: usize = 4;
-const WALL_TILE_INDEX: usize = 5;
 const ACCENT_BORDER_INSETS: [i16; 2] = [2, 3];
 const DEEP_BORDER_INSETS: [i16; 2] = [4, 5];
 const TITLE_VIDEO_MODE_ROW: i16 = 6;
@@ -166,6 +159,74 @@ pub enum VideoClass {
     CgaColour,
 }
 
+/// Standard sixteen-colour DOS/EGA palette index.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[repr(u8)]
+pub enum DosColour {
+    /// Black.
+    #[default]
+    Black = 0,
+    /// Blue.
+    Blue = 1,
+    /// Green.
+    Green = 2,
+    /// Cyan.
+    Cyan = 3,
+    /// Red.
+    Red = 4,
+    /// Magenta.
+    Magenta = 5,
+    /// Brown/dark yellow.
+    Brown = 6,
+    /// Light gray.
+    LightGray = 7,
+    /// Dark gray.
+    DarkGray = 8,
+    /// Bright blue.
+    BrightBlue = 9,
+    /// Bright green.
+    BrightGreen = 10,
+    /// Bright cyan.
+    BrightCyan = 11,
+    /// Bright red.
+    BrightRed = 12,
+    /// Bright magenta.
+    BrightMagenta = 13,
+    /// Yellow.
+    Yellow = 14,
+    /// White.
+    White = 15,
+}
+
+/// Recovered machine-speed calibration class used by PC-speaker timing.
+///
+/// These six values are identities selected by threshold tests, not arbitrary
+/// rates. Their discriminants preserve the historical delay divisor.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[repr(u16)]
+pub enum MachinePace {
+    /// Fastest calibrated host class.
+    #[default]
+    Fastest = 1,
+    /// Second-fastest host class.
+    Faster = 2,
+    /// Fast host class.
+    Fast = 3,
+    /// Middle host class.
+    Medium = 5,
+    /// Slow host class.
+    Slow = 17,
+    /// Slowest calibrated host class.
+    Slowest = 20,
+}
+
+impl MachinePace {
+    /// Historical divisor applied to generated tone/noise sample counts.
+    const fn divisor(self) -> u16 {
+        self as u16
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 /// Physical adapter classes detected by the DOS build and emulated by SDL.
 pub enum GraphicsAdapter {
@@ -228,6 +289,24 @@ pub enum SplashPicture {
     Background,
     /// Optional first story illustration.
     IllustrationZero,
+}
+
+/// Image identities in the six-tile `VGATERR` terrain resource.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(usize)]
+pub enum TerrainTile {
+    /// First floor/rubble terrain variation.
+    VariationOne = 0,
+    /// Second floor/rubble terrain variation.
+    VariationTwo = 1,
+    /// Third floor/rubble terrain variation.
+    VariationThree = 2,
+    /// Fourth floor/rubble terrain variation.
+    VariationFour = 3,
+    /// Rubble/debris tile.
+    Rubble = 4,
+    /// Solid stone-wall tile.
+    Wall = 5,
 }
 
 const HERCULES_DRAGON_LEFT: PixelPoint = PixelPoint::new(150, 10);
@@ -402,7 +481,7 @@ pub struct DisplayState {
     /// Master switch for title and story illustrations.
     pub pictures_enabled: bool,
     /// Recovered calibration class used to scale busy-loop-era delays.
-    pub machine_pace: u16,
+    pub machine_pace: MachinePace,
     /// Palette index assigned to each of the three packed glyph planes.
     pub glyph_plane_colours: [u8; GLYPH_PLANE_COUNT],
     /// Insets used when converting map-cell positions to framebuffer pixels.
@@ -463,7 +542,7 @@ impl Default for DisplayState {
             scroll_early: false,
             sound_enabled: true,
             pictures_enabled: true,
-            machine_pace: 1,
+            machine_pace: MachinePace::Fastest,
             glyph_plane_colours: DEFAULT_GLYPH_PLANE_COLOURS,
             viewport_scale: PixelRect::default(),
             video_class: VideoClass::Planar,
@@ -499,19 +578,19 @@ impl Default for DisplayState {
     }
 }
 
-fn pace_class(calibration_ticks: u16) -> u16 {
+fn pace_class(calibration_ticks: u16) -> MachinePace {
     if calibration_ticks >= SLOWEST_TICK_THRESHOLD {
-        SLOWEST_PACE_CLASS
+        MachinePace::Slowest
     } else if calibration_ticks >= SLOW_TICK_THRESHOLD {
-        SLOW_PACE_CLASS
+        MachinePace::Slow
     } else if calibration_ticks >= MEDIUM_TICK_THRESHOLD {
-        MEDIUM_PACE_CLASS
+        MachinePace::Medium
     } else if calibration_ticks >= FAST_TICK_THRESHOLD {
-        FAST_PACE_CLASS
+        MachinePace::Fast
     } else if calibration_ticks >= FASTER_TICK_THRESHOLD {
-        FASTER_PACE_CLASS
+        MachinePace::Faster
     } else {
-        FASTEST_PACE_CLASS
+        MachinePace::Fastest
     }
 }
 
@@ -772,10 +851,13 @@ pub fn load_packed_pictures(
 }
 
 fn rubble_tile_index(chosen_rubble_glyph: u8) -> usize {
-    RUBBLE_VARIANTS
-        .iter()
-        .position(|glyph| *glyph == chosen_rubble_glyph)
-        .unwrap_or(DEFAULT_RUBBLE_TILE_INDEX)
+    match chosen_rubble_glyph {
+        glyph if glyph == TerrainGlyph::RubbleOne.code() => TerrainTile::VariationOne as usize,
+        glyph if glyph == TerrainGlyph::RubbleTwo.code() => TerrainTile::VariationTwo as usize,
+        glyph if glyph == TerrainGlyph::RubbleThree.code() => TerrainTile::VariationThree as usize,
+        glyph if glyph == TerrainGlyph::RubbleFour.code() => TerrainTile::VariationFour as usize,
+        _ => TerrainTile::Rubble as usize,
+    }
 }
 
 /// Composite the three packed bitmap planes for one DOS glyph code.
@@ -825,10 +907,10 @@ pub fn draw_game_glyph_at(
     position: PixelPoint,
     character: u8,
 ) {
-    let tile = if character == RUBBLE_GLYPH || RUBBLE_VARIANTS.contains(&character) {
+    let tile = if TerrainGlyph::is_rubble_code(character) {
         Some(rubble_tile_index(game.chosen_rubble_glyph))
-    } else if character == WALL_GLYPH {
-        Some(WALL_TILE_INDEX)
+    } else if character == TerrainGlyph::Wall.code() {
+        Some(TerrainTile::Wall as usize)
     } else {
         None
     };
@@ -1042,14 +1124,14 @@ fn choose_rate(
     let mut key = u16::from(b'y');
     loop {
         backend.write_message_line(&format!("{value_label} {rate}"));
-        if key == KEY_ESCAPE {
+        if key == GameKey::Escape.code() {
             break;
         }
         backend.write_message_line(key_help);
         key = backend.read_key_code();
-        match key {
-            KEY_UP => *rate = rate.wrapping_add(1_000),
-            KEY_DOWN => *rate = rate.wrapping_sub(1_000),
+        match GameKey::from_code(key) {
+            Some(GameKey::Up) => *rate = rate.wrapping_add(1_000),
+            Some(GameKey::Down) => *rate = rate.wrapping_sub(1_000),
             _ => {}
         }
     }
@@ -1069,7 +1151,7 @@ pub fn open_options_menu(
     backend.write_message_line("toggle message screen type? (y/n)");
     match backend.read_key_code() {
         key if key == u16::from(b'y') => state.scroll_early = !state.scroll_early,
-        KEY_ESCAPE => return,
+        key if key == GameKey::Escape.code() => return,
         _ => {}
     }
 
@@ -1082,7 +1164,7 @@ pub fn open_options_menu(
             "flashrate is",
             "upkey for slower, downkey for faster flash <esc>",
         ),
-        KEY_ESCAPE => return,
+        key if key == GameKey::Escape.code() => return,
         _ => {}
     }
 
@@ -1094,7 +1176,7 @@ pub fn open_options_menu(
             "dwellrate is",
             "upkey for longer, downkey for shorter dwell <esc>",
         ),
-        KEY_ESCAPE => return,
+        key if key == GameKey::Escape.code() => return,
         _ => {}
     }
 
@@ -1108,14 +1190,14 @@ pub fn open_options_menu(
         key if key == u16::from(b'y') => {
             game.prompt_for_spell_level = !game.prompt_for_spell_level;
         }
-        KEY_ESCAPE => return,
+        key if key == GameKey::Escape.code() => return,
         _ => {}
     }
 
     backend.write_message_line("Toggle Sound? (y/n)");
     match read_and_echo_key(backend) {
         key if key == u16::from(b'y') => state.sound_enabled = !state.sound_enabled,
-        KEY_ESCAPE => return,
+        key if key == GameKey::Escape.code() => return,
         _ => {}
     }
 
@@ -1590,7 +1672,7 @@ pub fn play_random_noise(
     width_hz: u16,
     duration: u32,
 ) {
-    let sample_count = duration / u32::from(state.machine_pace.max(1));
+    let sample_count = duration / u32::from(state.machine_pace.divisor());
     for _ in 0..sample_count {
         let frequency = random_mod(backend, width_hz)
             .wrapping_add(base_hz)
@@ -1799,13 +1881,13 @@ pub fn play_sound_effect(
         }
         SoundEffect::NoiseLong => play_burst(state, backend, LONG_NOISE),
         SoundEffect::HissTimed => {
-            for _ in 0..TIMED_HISS_SAMPLES / state.machine_pace.max(1) {
+            for _ in 0..TIMED_HISS_SAMPLES / state.machine_pace.divisor() {
                 set_random_tone(backend, WIDE_HISS_BASE, WIDE_HISS_RANGE);
                 backend.delay_ms(ONE_TICK_MS);
             }
         }
         SoundEffect::HissContinuous => {
-            for _ in 0..CONTINUOUS_HISS_SAMPLES / state.machine_pace.max(1) {
+            for _ in 0..CONTINUOUS_HISS_SAMPLES / state.machine_pace.divisor() {
                 set_random_tone(backend, WIDE_HISS_BASE, WIDE_HISS_RANGE);
             }
         }
@@ -1834,7 +1916,7 @@ pub fn play_sound_effect(
                 play_burst(state, backend, CRACKLE);
                 play_random_crackle(state, backend, LONG_CRACKLE_DURATION);
             }
-            for _ in 0..DESCENDING_HISS_SAMPLES / state.machine_pace.max(1) {
+            for _ in 0..DESCENDING_HISS_SAMPLES / state.machine_pace.divisor() {
                 set_random_tone(backend, WIDE_HISS_BASE, WIDE_HISS_RANGE);
             }
             play_burst(state, backend, DESCENDING_CRASH);
@@ -2120,12 +2202,12 @@ mod tests {
 
     #[test]
     fn calibration_ticks_map_to_the_recovered_pace_classes() {
-        assert_eq!(pace_class(25), 20);
-        assert_eq!(pace_class(16), 17);
-        assert_eq!(pace_class(12), 5);
-        assert_eq!(pace_class(7), 3);
-        assert_eq!(pace_class(3), 2);
-        assert_eq!(pace_class(2), 1);
+        assert_eq!(pace_class(25), MachinePace::Slowest);
+        assert_eq!(pace_class(16), MachinePace::Slow);
+        assert_eq!(pace_class(12), MachinePace::Medium);
+        assert_eq!(pace_class(7), MachinePace::Fast);
+        assert_eq!(pace_class(3), MachinePace::Faster);
+        assert_eq!(pace_class(2), MachinePace::Fastest);
     }
 
     #[test]
@@ -2136,12 +2218,12 @@ mod tests {
             keys: VecDeque::from([
                 u16::from(b'y'),
                 u16::from(b'y'),
-                KEY_UP,
-                KEY_DOWN,
-                KEY_ESCAPE,
+                GameKey::Up.code(),
+                GameKey::Down.code(),
+                GameKey::Escape.code(),
                 u16::from(b'y'),
-                KEY_UP,
-                KEY_ESCAPE,
+                GameKey::Up.code(),
+                GameKey::Escape.code(),
                 u16::from(b'y'),
                 u16::from(b'y'),
                 u16::from(b'y'),
@@ -2276,7 +2358,7 @@ mod tests {
     #[test]
     fn random_noise_keeps_turbo_unsigned_frequency_wrapping() {
         let state = DisplayState {
-            machine_pace: 2,
+            machine_pace: MachinePace::Faster,
             ..DisplayState::default()
         };
         let mut backend = TestBackend {

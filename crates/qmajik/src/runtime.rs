@@ -37,6 +37,7 @@ use crate::typeall::ActionTarget;
 use crate::worldsys::{self, WorldGameServices};
 
 use crate::backend::NativeBackend;
+use dispatch::DefinitionHandler;
 
 /// The one native process state. The allocator handles embedded in the
 /// translated unit states are linked to the same canonical allocator before
@@ -873,7 +874,7 @@ impl EffectActionGameServices for NativeRuntime {
                 None,
                 Some(effect),
                 delay,
-                crate::model::EventCallback::Other(callback),
+                crate::model::EventCallback::EffectHandler(callback),
                 0,
             );
         });
@@ -1252,14 +1253,17 @@ impl NavigationGameServices for NativeRuntime {
         actor: Id<Actor>,
         wearable_only: bool,
     ) -> Option<Id<Item>> {
-        const WEARABLE_CATEGORY: GameWord = 0x4000;
         self.with_command_state(|state, services| {
             menuall::select_filtered_pack_item(
                 &mut state.menu,
                 game,
                 services,
                 actor,
-                if wearable_only { WEARABLE_CATEGORY } else { 0 },
+                if wearable_only {
+                    crate::model::ItemCategoryFlags::WEARABLE_OR_EDIBLE.bits()
+                } else {
+                    0
+                },
             )
         })
     }
@@ -2121,7 +2125,9 @@ impl GameInitServices for NativeRuntime {
                     game, self, actor,
                 ))
             }
-            EventCallback::Other(150) => {
+            EventCallback::EffectHandler(handler)
+                if handler == DefinitionHandler::ClearOtherFlags.id() =>
+            {
                 let actor = record
                     .held_actor
                     .expect("release-flags event requires an actor");
@@ -2131,7 +2137,9 @@ impl GameInitServices for NativeRuntime {
                     record.integer_argument as u8,
                 ))
             }
-            EventCallback::Other(151) => {
+            EventCallback::EffectHandler(handler)
+                if handler == DefinitionHandler::DecayPositionRecord.id() =>
+            {
                 let effect = record
                     .held_effect
                     .expect("position-decay event requires an effect record");
@@ -2139,7 +2147,9 @@ impl GameInitServices for NativeRuntime {
                     crate::fightall::decay_position_record(state, game, services, effect)
                 }))
             }
-            EventCallback::Other(152) => {
+            EventCallback::EffectHandler(handler)
+                if handler == DefinitionHandler::UpdateDecayingRecord.id() =>
+            {
                 let effect = record
                     .held_effect
                     .expect("field-upkeep event requires an effect record");
@@ -2147,16 +2157,24 @@ impl GameInitServices for NativeRuntime {
                     crate::fightall::update_decaying_record(state, game, services, effect)
                 }))
             }
-            EventCallback::Other(155) => {
+            EventCallback::EffectHandler(handler)
+                if handler == DefinitionHandler::DeityFavorTick.id() =>
+            {
                 self.with_deity_state(|deities, services| {
                     crate::deitysys::deity_favor_tick(game, deities, services);
                 });
                 0
             }
-            EventCallback::Other(173) => GameInt::from(self.with_item_state(|state, services| {
-                crate::itemall::spawn_random_single_record(state, game, services)
-            })),
-            EventCallback::Other(174) => {
+            EventCallback::EffectHandler(handler)
+                if handler == DefinitionHandler::SpawnRandomSingleRecord.id() =>
+            {
+                GameInt::from(self.with_item_state(|state, services| {
+                    crate::itemall::spawn_random_single_record(state, game, services)
+                }))
+            }
+            EventCallback::EffectHandler(handler)
+                if handler == DefinitionHandler::UpdateTimedEffect.id() =>
+            {
                 let actor = record
                     .held_actor
                     .expect("timed-effect event requires an actor");
@@ -2174,7 +2192,7 @@ impl GameInitServices for NativeRuntime {
                     )
                 }))
             }
-            EventCallback::Other(handler) => {
+            EventCallback::EffectHandler(handler) => {
                 let effect = record
                     .held_effect
                     .unwrap_or_else(|| panic!("event handler {handler} requires an effect record"));

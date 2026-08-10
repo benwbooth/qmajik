@@ -4,71 +4,29 @@
 //! serialized tables, list-table indices, and raw pointers with semantic Rust
 //! records. Calls owned by other C units are explicit in [`WorldGameServices`].
 
+use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::model::{
-    Actor, ActorModes, ActorStateFlags, Arena, EffectHandler, EffectRecord, EffectTag, GameInt,
-    GameState, GameWord, Id, Item, ItemCatalog, ItemFlags, ItemKindCapabilities, ItemVariant,
-    Position, TerrainKind,
+    action_record_kind, Actor, ActorModes, ActorStateFlags, Arena, EffectHandler, EffectRecord,
+    EffectTag, GameInt, GameState, GameWord, GemVariant, GeneralItemKind, Id, Item, ItemCatalog,
+    ItemCategoryFlags, ItemClass, ItemDescriptorFlags, ItemFlags, ItemKindCapabilities,
+    ItemMaterial, ItemVariant, Position, RestrictedMagicKind, SpellTraditions, SpellbookVariant,
+    TerrainFixtureKind, TerrainGlyph, TerrainKind,
 };
 use crate::platform::{KeyInput, MessageSink, RandomSource};
 
 const RANDOM_TEXT_CHARACTER_BASE: u8 = b'@';
 const RANDOM_TEXT_CHARACTER_COUNT: GameInt = 58;
-const GEM_CHAIN_REQUIRED_VARIANT: u8 = 7;
 const GEM_CHAIN_REQUIRED_FOLLOWERS: usize = 13;
-
-const EFFECT_ENCHANTMENT: u16 = 4;
-const EFFECT_QUANTITY: u16 = 10;
-const EFFECT_ITEM_CHARGES: u16 = 12;
-const EFFECT_ADJECTIVE: u16 = 28;
-const EFFECT_SUFFIX: u16 = 45;
-const EFFECT_CLOSED_CONTAINER: u16 = 84;
-const EFFECT_CONCEALED_ITEM: u16 = 85;
-const EFFECT_CURSE_INVERSION: u16 = 128;
-const EFFECT_CONFUSION: u16 = 137;
-const EFFECT_CORPSE: u16 = 141;
-const EFFECT_BROKEN: u16 = 142;
-const EFFECT_SECOND_NAME_OVERRIDE: u16 = 148;
-const EFFECT_FIRST_NAME_OVERRIDE: u16 = 149;
-const EFFECT_POWER_BONUS: u16 = 155;
-const EFFECT_KNOWLEDGE: u16 = 168;
-const EFFECT_ARMOUR: u16 = 1_034;
-const EFFECT_TO_HIT_BONUS: u16 = 153;
-const EFFECT_DAMAGE_BONUS: u16 = 154;
-const BURNING_EFFECT: u16 = 32_768 | 18;
-const MASTER_VARIANT_MARK: u16 = 32_768;
-
-const TAG_TO_HIT_BONUS: u16 = 1_032;
-const TAG_DAMAGE_BONUS: u16 = 1_033;
-const TAG_ARMOUR_OR_POWER: u16 = 1_034;
-const TAG_CONCEALED_ITEM: u16 = 1_043;
-const TAG_SPELL_LIBRARY: u16 = 1_124;
-
-const DESCRIPTOR_HAS_ARMOUR_DICE: u16 = 512;
-const DESCRIPTOR_MAY_BE_BLESSED: u16 = 1_024;
-const DESCRIPTOR_WITHHOLDS_APPRAISAL: u16 = 1_024;
-const DESCRIPTOR_HAS_QUANTITY_DICE: u16 = 2_048;
-const DESCRIPTOR_ANCHORS_PILE: u16 = 32_768;
-const DESCRIPTOR_QUANTITY_DICE_MASK: GameWord = u8::MAX as GameWord;
 
 const ITEM_QUANTITY_LABEL_ROLL_FACES: GameInt = 60;
 const ITEM_QUANTITY_LABEL_THRESHOLD: GameInt = 21;
 const ITEM_IDENTIFY_LEVEL_ADVANTAGE: GameInt = 7;
-const ITEM_MATERIAL_TIN: GameInt = 0;
-const ITEM_MATERIAL_STEEL: GameInt = 2;
-const ITEM_MATERIAL_WOOD: GameInt = 36;
-const ITEM_MATERIAL_IRON: GameInt = 46;
-const ITEM_MATERIAL_SILVER: GameInt = 54;
-
-const DOOR_ITEM_CLASS: u8 = 9;
-const DOOR_ITEM_KIND: u8 = 4;
 const GUARANTEED_DOOR_LEVEL_LIMIT: GameInt = 40;
 const DOOR_ROLL_FACES: GameInt = 20;
 const DOOR_PLACEMENT_THRESHOLD: GameInt = 16;
 const FIXED_PROPERTY_LEVEL_LIMIT: GameInt = 6;
 const COMMON_PROPERTY_THRESHOLD: GameInt = 15;
 
-const RUBBLE_GLYPH: GameInt = 250;
-const WALL_GLYPH: GameInt = 219;
 const CONFUSION_GLYPH_FACES: GameInt = 58;
 const CONFUSION_GLYPH_BASE: GameInt = 64;
 
@@ -86,8 +44,6 @@ const FACTORY_POWER_LEVEL_DIVISOR: GameInt = 4;
 const FACTORY_BLESSED_ROLL_FACES: GameInt = 3;
 const FACTORY_BLESSED_LEVEL_DIVISOR: GameInt = 3;
 const FACTORY_TO_HIT_MULTIPLIER: GameInt = 2;
-const FACTORY_EXCLUDED_CLASS_LOW: u8 = 4;
-const FACTORY_EXCLUDED_CLASS_HIGH: u8 = 6;
 
 const STOCK_FIRST_DEPTH_BAND: GameInt = 5;
 const STOCK_SECOND_DEPTH_BAND: GameInt = 15;
@@ -113,43 +69,31 @@ const STOCK_PILE_LEVEL_DIVISOR: GameInt = 5;
 const STOCK_CONCEAL_ROLL_FACES: GameInt = 20;
 const STOCK_CONCEAL_RUBBLE_UNDER: GameInt = 11;
 const PERCENT_ROLL_FACES: GameInt = 100;
-const STOCK_PRIMARY_ITEM_CLASS: u8 = 1;
-const STOCK_SECONDARY_ITEM_CLASS: u8 = 2;
-const STOCK_TERTIARY_ITEM_CLASS: u8 = 3;
-const STOCK_EARLY_SPECIAL_ITEM_CLASS: u8 = 4;
-const STOCK_NEVER_BURY_ITEM_CLASS: u8 = 8;
 const STOCK_ALTERNATE_CLASS_ROLL_FACES: GameInt = 6;
 const STOCK_ALTERNATE_CLASS_BASE: GameInt = 2;
 const STOCK_ALTERNATE_PRIMARY_RESULT: GameInt = 3;
-const STOCK_EARLY_SPECIAL_KIND: usize = 13;
-const STOCK_EARLY_PRIMARY_KIND: usize = 18;
 
 const HOARD_COLLAPSE_OVER: GameInt = 8;
 const HOARD_COLLAPSED_COUNT: GameInt = 1;
 const HOARD_CLASS_ROLL_FACES: GameInt = 8;
-const HOARD_COMMON_CLASS_MAXIMUM: usize = 4;
-const HOARD_COIN_CLASS: usize = 7;
-
-const SPELLBOOK_DIVINE: u16 = 1;
-const SPELLBOOK_ARCANE: u16 = 2;
-const SPELLBOOK_ITEM_CLASS: u8 = 1;
-const SPELLBOOK_ITEM_KIND: usize = 11;
-const SPELLBOOK_ANCHOR_VARIANT: usize = 0;
-const SPELLBOOK_FOLLOWER_VARIANT: usize = 3;
 const SPELLBOOK_ITEM_LEVEL: GameInt = 1;
 const SPELLBOOK_TITLE_FOLLOWERS: usize = 8;
 const SPELLBOOK_MAXIMUM_LEVELS: usize = 7;
-const SPELLBOOK_DIVINE_TITLE: GameInt = 7;
-const SPELLBOOK_ARCANE_TITLE: GameInt = 8;
 const SPELLBOOK_TRADITION_SHIFT: u32 = 6;
 const SPELLBOOK_SELECTION_THRESHOLD: GameInt = 50;
 
+/// Built-in name slot used to title a generated spell library.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(i16)]
+enum SpellLibraryTitle {
+    /// ` Priest Prayerbook` from built-in name slot seven.
+    PriestPrayerbook = 7,
+    /// ` Mage Grimoire` from built-in name slot eight.
+    MageGrimoire = 8,
+}
+
 const MATERIAL_REACTION_ROLL_FACES: GameInt = 20;
 const MATERIAL_REACTION_POISON_THRESHOLD: GameInt = 3;
-const SILVER_VULNERABILITY_EFFECT: u16 = 156;
-const IRON_VULNERABILITY_EFFECT: u16 = 159;
-const WOOD_VULNERABILITY_EFFECT: u16 = 160;
-
 /// Calls made by `worldsys.c` whose implementations belong to other recovered
 /// translation units. Tests supply observable implementations; the completed
 /// game wires these methods to their same-named Rust modules.
@@ -462,10 +406,21 @@ pub fn manufacture_item(
         ..Item::default()
     });
 
-    if descriptor.flags & DESCRIPTOR_HAS_ARMOUR_DICE != 0 {
+    if descriptor
+        .flags
+        .contains(ItemDescriptorFlags::HAS_ARMOUR_DICE)
+    {
         let dice = descriptor.primary_dice;
         let armour = services.roll_dice_total(dice.base, dice.count, dice.faces);
-        attach_item_effect(game, item, EFFECT_ARMOUR, 0, armour, TAG_ARMOUR_OR_POWER, 0);
+        attach_item_effect(
+            game,
+            item,
+            EffectKindId::Armour.id(),
+            0,
+            armour,
+            EffectTagId::ArmourOrPower.id(),
+            0,
+        );
     }
 
     let chosen_enchantment = request.enchantment.or_else(|| {
@@ -498,7 +453,7 @@ pub fn manufacture_item(
             attach_item_effect(
                 game,
                 item,
-                EFFECT_ENCHANTMENT,
+                EffectKindId::Enchantment.id(),
                 0,
                 definition.magnitude,
                 0,
@@ -507,21 +462,30 @@ pub fn manufacture_item(
         }
     }
 
-    if descriptor.flags & DESCRIPTOR_HAS_QUANTITY_DICE != 0 {
-        let dice_count = GameInt::from((descriptor.flags & DESCRIPTOR_QUANTITY_DICE_MASK) as u8);
+    if descriptor
+        .flags
+        .contains(ItemDescriptorFlags::HAS_QUANTITY_DICE)
+    {
+        let dice_count = GameInt::from(descriptor.flags.quantity_dice_count());
         let quantity = services.roll_dice_total(0, dice_count, FACTORY_QUANTITY_ROLL_FACES);
-        attach_item_effect(game, item, EFFECT_QUANTITY, 0, quantity, 0, 0);
+        attach_item_effect(game, item, EffectKindId::Quantity.id(), 0, quantity, 0, 0);
     }
 
-    if descriptor.flags & DESCRIPTOR_WITHHOLDS_APPRAISAL == 0 {
+    if !descriptor
+        .flags
+        .contains(ItemDescriptorFlags::MAY_BE_BLESSED_OR_WITHHOLDS_APPRAISAL)
+    {
         game.items.get_mut(item).flags.insert(ItemFlags::APPRAISED);
     }
 
-    let receives_random_properties =
-        !(FACTORY_EXCLUDED_CLASS_LOW..=FACTORY_EXCLUDED_CLASS_HIGH).contains(&request.item_class);
+    let receives_random_properties = !(ItemClass::RestrictedMagic as u8
+        ..=ItemClass::SecondaryArmour as u8)
+        .contains(&request.item_class);
     let mut skip_properties = false;
     if receives_random_properties {
-        if descriptor.flags & DESCRIPTOR_HAS_ARMOUR_DICE != 0
+        if descriptor
+            .flags
+            .contains(ItemDescriptorFlags::HAS_ARMOUR_DICE)
             && services.random_below(FACTORY_BONUS_ROLL_FACES) < FACTORY_BONUS_ROLL_UNDER
         {
             game.items.get_mut(item).flags.insert(ItemFlags::CURSED);
@@ -533,10 +497,10 @@ pub fn manufacture_item(
             attach_item_effect(
                 game,
                 item,
-                EFFECT_POWER_BONUS,
+                EffectKindId::PowerBonus.id(),
                 0,
                 power,
-                TAG_ARMOUR_OR_POWER,
+                EffectTagId::ArmourOrPower.id(),
                 0,
             );
             skip_properties =
@@ -544,7 +508,9 @@ pub fn manufacture_item(
         }
 
         if !skip_properties
-            && descriptor.categories & DESCRIPTOR_MAY_BE_BLESSED != 0
+            && descriptor
+                .categories
+                .contains(ItemCategoryFlags::RANDOMLY_BLESSABLE)
             && services.random_below(FACTORY_BONUS_ROLL_FACES) < FACTORY_BONUS_ROLL_UNDER
         {
             game.items.get_mut(item).flags.insert(ItemFlags::BLESSED);
@@ -558,10 +524,10 @@ pub fn manufacture_item(
             attach_item_effect(
                 game,
                 item,
-                EFFECT_TO_HIT_BONUS,
+                EffectKindId::ToHitBonus.id(),
                 0,
                 to_hit,
-                TAG_TO_HIT_BONUS,
+                EffectTagId::ToHitBonus.id(),
                 0,
             );
             let damage = if item_level < FACTORY_BONUS_MINIMUM_LEVEL {
@@ -572,10 +538,10 @@ pub fn manufacture_item(
             attach_item_effect(
                 game,
                 item,
-                EFFECT_DAMAGE_BONUS,
+                EffectKindId::DamageBonus.id(),
                 0,
                 damage,
-                TAG_DAMAGE_BONUS,
+                EffectTagId::DamageBonus.id(),
                 0,
             );
             skip_properties =
@@ -605,16 +571,22 @@ pub fn manufacture_item(
     let effects = game.items.get(item).effects;
     if game
         .effects
-        .find_by_kind(effects, EFFECT_CURSE_INVERSION)
+        .find_by_kind(effects, EffectKindId::ActorCurse.id())
         .is_some()
     {
         if game.items.get(item).flags.contains(ItemFlags::CURSED) {
-            if let Some(effect) = game.effects.find_by_kind(effects, EFFECT_POWER_BONUS) {
+            if let Some(effect) = game
+                .effects
+                .find_by_kind(effects, EffectKindId::PowerBonus.id())
+            {
                 let magnitude = game.effects.get(effect).magnitude;
                 game.effects.get_mut(effect).magnitude = magnitude.wrapping_neg();
             }
         } else if game.items.get(item).flags.contains(ItemFlags::BLESSED) {
-            for kind in [EFFECT_TO_HIT_BONUS, EFFECT_DAMAGE_BONUS] {
+            for kind in [
+                EffectKindId::ToHitBonus.id(),
+                EffectKindId::DamageBonus.id(),
+            ] {
                 if let Some(effect) = game.effects.find_by_kind(effects, kind) {
                     let magnitude = game.effects.get(effect).magnitude;
                     game.effects.get_mut(effect).magnitude = magnitude.wrapping_neg();
@@ -657,7 +629,9 @@ pub fn place_door(
     let mut cursor = game.map.cell(position).floor_items;
     while let Some(item) = cursor {
         let record = game.items.get(item);
-        if record.item_class == DOOR_ITEM_CLASS && record.kind == DOOR_ITEM_KIND {
+        if record.item_class == ItemClass::TerrainAndFixtures as u8
+            && record.kind == TerrainFixtureKind::Door as u8
+        {
             return;
         }
         cursor = record.next;
@@ -676,8 +650,8 @@ pub fn place_door(
         game,
         services,
         ItemManufactureRequest {
-            item_class: DOOR_ITEM_CLASS,
-            kind: Some(usize::from(DOOR_ITEM_KIND)),
+            item_class: ItemClass::TerrainAndFixtures as u8,
+            kind: Some(TerrainFixtureKind::Door as usize),
             variant: None,
             level,
             enchantment: None,
@@ -712,9 +686,12 @@ pub fn map_cell_glyph(
     }
 
     let cell = game.map.cell(position);
-    if let Some(effect) = game.effects.find_by_tag(cell.effects, TAG_CONCEALED_ITEM) {
+    if let Some(effect) = game
+        .effects
+        .find_by_tag(cell.effects, EffectTagId::FieldUpkeep.id())
+    {
         let magnitude = game.effects.get(effect).magnitude;
-        if magnitude == RUBBLE_GLYPH {
+        if magnitude == GameInt::from(TerrainGlyph::Rubble.code()) {
             return u16::from(game.chosen_rubble_glyph);
         }
         return magnitude as u16;
@@ -736,10 +713,10 @@ pub fn map_cell_glyph(
         if glyph != 0 {
             if let Some(effect) = game
                 .effects
-                .find_by_tag(actor_record.effects, TAG_CONCEALED_ITEM)
+                .find_by_tag(actor_record.effects, EffectTagId::FieldUpkeep.id())
             {
                 let magnitude = game.effects.get(effect).magnitude;
-                glyph = if magnitude == RUBBLE_GLYPH {
+                glyph = if magnitude == GameInt::from(TerrainGlyph::Rubble.code()) {
                     u16::from(game.chosen_rubble_glyph)
                 } else {
                     magnitude as u16
@@ -755,9 +732,12 @@ pub fn map_cell_glyph(
     while let Some(item) = item_cursor {
         let record = game.items.get(item);
         if !record.flags.contains(ItemFlags::IN_PILE) {
-            if let Some(effect) = game.effects.find_by_tag(record.effects, TAG_CONCEALED_ITEM) {
+            if let Some(effect) = game
+                .effects
+                .find_by_tag(record.effects, EffectTagId::FieldUpkeep.id())
+            {
                 let magnitude = game.effects.get(effect).magnitude;
-                if magnitude != RUBBLE_GLYPH {
+                if magnitude != GameInt::from(TerrainGlyph::Rubble.code()) {
                     return magnitude as u16;
                 }
             }
@@ -765,7 +745,7 @@ pub fn map_cell_glyph(
         if !record.flags.contains(ItemFlags::IN_PILE)
             && game
                 .effects
-                .find_by_kind(record.effects, EFFECT_CONCEALED_ITEM)
+                .find_by_kind(record.effects, EffectKindId::ConcealedItem.id())
                 .is_none()
         {
             return u16::from(game.item_catalog.kind(record.item_class, record.kind).glyph);
@@ -804,14 +784,14 @@ pub fn format_item_display_name(
 
     if game
         .effects
-        .find_by_kind(item_snapshot.effects, BURNING_EFFECT)
+        .find_by_kind(item_snapshot.effects, ActionId::Burning.record_kind())
         .is_some()
     {
         display_name.push_str(" burning");
     }
     if let Some(effect) = game
         .effects
-        .find_by_kind(item_snapshot.effects, EFFECT_FIRST_NAME_OVERRIDE)
+        .find_by_kind(item_snapshot.effects, EffectKindId::NameSlot.id())
     {
         display_name.push(' ');
         display_name
@@ -821,7 +801,7 @@ pub fn format_item_display_name(
 
     if let Some(effect) = game
         .effects
-        .find_by_kind(item_snapshot.effects, EFFECT_QUANTITY)
+        .find_by_kind(item_snapshot.effects, EffectKindId::Quantity.id())
     {
         let quantity = game.effects.get(effect).magnitude;
         if quantity != 1 {
@@ -842,7 +822,7 @@ pub fn format_item_display_name(
 
     if let Some(effect) = game
         .effects
-        .find_by_kind(item_snapshot.effects, EFFECT_SECOND_NAME_OVERRIDE)
+        .find_by_kind(item_snapshot.effects, EffectKindId::SecondNameOverride.id())
     {
         display_name
             .push_str(&game.item_catalog.name_slots[game.effects.get(effect).magnitude as usize]);
@@ -850,21 +830,21 @@ pub fn format_item_display_name(
     }
     if game
         .effects
-        .find_by_kind(item_snapshot.effects, EFFECT_BROKEN)
+        .find_by_kind(item_snapshot.effects, EffectKindId::Broken.id())
         .is_some()
     {
         display_name.push_str(" broken");
     }
     if let Some(effect) = game
         .effects
-        .find_by_kind(item_snapshot.effects, EFFECT_ENCHANTMENT)
+        .find_by_kind(item_snapshot.effects, EffectKindId::Enchantment.id())
     {
-        let material = match game.effects.get(effect).magnitude {
-            ITEM_MATERIAL_SILVER => " silver",
-            ITEM_MATERIAL_IRON => " iron",
-            ITEM_MATERIAL_WOOD => " wooden",
-            ITEM_MATERIAL_TIN => " tin",
-            ITEM_MATERIAL_STEEL => " steel",
+        let material = match ItemMaterial::from_magnitude(game.effects.get(effect).magnitude) {
+            Some(ItemMaterial::Silver) => " silver",
+            Some(ItemMaterial::Iron) => " iron",
+            Some(ItemMaterial::Wood) => " wooden",
+            Some(ItemMaterial::Tin) => " tin",
+            Some(ItemMaterial::Steel) => " steel",
             _ => "",
         };
         display_name.push_str(material);
@@ -876,7 +856,7 @@ pub fn format_item_display_name(
         .expect("item naming requires a focus actor");
     let knowledge_identifies = game
         .effects
-        .find_by_kind(game.actors.get(hero).effects, EFFECT_KNOWLEDGE)
+        .find_by_kind(game.actors.get(hero).effects, EffectKindId::Knowledge.id())
         .is_some_and(|effect| game.effects.get(effect).magnitude >= item_snapshot.level);
     let level_identifies = GameInt::from(game.actors.get(focus).level)
         - ITEM_IDENTIFY_LEVEL_ADVANTAGE
@@ -889,7 +869,10 @@ pub fn format_item_display_name(
         && game.items.get(item).flags.contains(ItemFlags::APPRAISED);
     if identified_and_appraised {
         let mut cursor = item_snapshot.effects;
-        while let Some(effect) = game.effects.find_by_kind(cursor, EFFECT_ADJECTIVE) {
+        while let Some(effect) = game
+            .effects
+            .find_by_kind(cursor, EffectKindId::Adjective.id())
+        {
             display_name.push_str(
                 game.type_catalog
                     .required_action(game.effects.get(effect).tag)
@@ -900,7 +883,7 @@ pub fn format_item_display_name(
 
         if let Some(corpse) = game
             .effects
-            .find_by_kind(item_snapshot.effects, EFFECT_CORPSE)
+            .find_by_kind(item_snapshot.effects, EffectKindId::CorpseIdentity.id())
         {
             let corpse_name = services.format_corpse_name(game, item, corpse);
             display_name.push(' ');
@@ -920,13 +903,13 @@ pub fn format_item_display_name(
 
         if item_snapshot.flags.contains(ItemFlags::CURSED) {
             let total = effect_magnitude_sum(&game.effects, item_snapshot.effects, |effect| {
-                effect.kind == EFFECT_POWER_BONUS
+                effect.kind == EffectKindId::PowerBonus.id()
             });
             display_name.push_str(if total >= 0 { " +" } else { " " });
             display_name.push_str(&total.to_string());
         }
         if item_snapshot.flags.contains(ItemFlags::BLESSED) {
-            for tag in [TAG_TO_HIT_BONUS, TAG_DAMAGE_BONUS] {
+            for tag in [EffectTagId::ToHitBonus.id(), EffectTagId::DamageBonus.id()] {
                 let total = effect_magnitude_sum(&game.effects, item_snapshot.effects, |effect| {
                     effect.tag == tag
                 });
@@ -937,7 +920,10 @@ pub fn format_item_display_name(
 
         let mut suffix_cursor = item_snapshot.effects;
         let mut first_suffix = true;
-        while let Some(effect) = game.effects.find_by_kind(suffix_cursor, EFFECT_SUFFIX) {
+        while let Some(effect) = game
+            .effects
+            .find_by_kind(suffix_cursor, EffectKindId::Suffix.id())
+        {
             if first_suffix {
                 display_name.push_str(" of L");
                 display_name.push_str(&item_snapshot.level.to_string());
@@ -955,7 +941,7 @@ pub fn format_item_display_name(
 
         if let Some(effect) = game
             .effects
-            .find_by_kind(item_snapshot.effects, EFFECT_ITEM_CHARGES)
+            .find_by_kind(item_snapshot.effects, EffectKindId::ItemCharges.id())
         {
             display_name.push_str(" (");
             display_name.push_str(&game.effects.get(effect).magnitude.to_string());
@@ -981,7 +967,7 @@ pub fn format_item_display_name(
     if hero_record.state_flags.contains(ActorStateFlags::CONFUSED)
         || game
             .effects
-            .find_by_kind(hero_record.effects, EFFECT_CONFUSION)
+            .find_by_kind(hero_record.effects, EffectKindId::Confusion.id())
             .is_some()
     {
         let mut bytes = display_name.into_bytes();
@@ -1033,7 +1019,7 @@ pub fn inspect_current_cell(
         let record = game.items.get(item);
         let concealed = game
             .effects
-            .find_by_kind(record.effects, EFFECT_CONCEALED_ITEM)
+            .find_by_kind(record.effects, EffectKindId::ConcealedItem.id())
             .is_some();
         let descriptor = &game
             .item_catalog
@@ -1044,11 +1030,13 @@ pub fn inspect_current_cell(
             visible_item = item;
         }
 
-        let anchor_hides_contents = descriptor.flags & DESCRIPTOR_ANCHORS_PILE != 0
+        let anchor_hides_contents = descriptor
+            .flags
+            .contains(ItemDescriptorFlags::ANCHORS_PILE_OR_STOPS_EFFECTS)
             && (concealed
                 || game
                     .effects
-                    .find_by_kind(record.effects, EFFECT_CLOSED_CONTAINER)
+                    .find_by_kind(record.effects, EffectKindId::ClosedContainer.id())
                     .is_some());
         if anchor_hides_contents {
             cursor = advance_past_chained_items(game, cursor);
@@ -1158,17 +1146,17 @@ pub fn populate_generated_items(
 
         let mut item_class = if services.random_below(PERCENT_ROLL_FACES) < common_item_threshold {
             if services.random_below(PERCENT_ROLL_FACES) < STOCK_PRIMARY_CLASS_CHANCE {
-                STOCK_PRIMARY_ITEM_CLASS
+                ItemClass::GeneralItems as u8
             } else if services.random_below(PERCENT_ROLL_FACES) < STOCK_SECONDARY_CLASS_CHANCE {
-                STOCK_SECONDARY_ITEM_CLASS
+                ItemClass::Weapons as u8
             } else {
-                STOCK_TERTIARY_ITEM_CLASS
+                ItemClass::Armour as u8
             }
         } else {
             let choice = services.random_below(STOCK_ALTERNATE_CLASS_ROLL_FACES)
                 + STOCK_ALTERNATE_CLASS_BASE;
             if choice == STOCK_ALTERNATE_PRIMARY_RESULT {
-                STOCK_PRIMARY_ITEM_CLASS
+                ItemClass::GeneralItems as u8
             } else {
                 choice as u8
             }
@@ -1180,13 +1168,13 @@ pub fn populate_generated_items(
         if game.dungeon_level < STOCK_SPECIAL_LEVEL_LIMIT
             && services.random_below(STOCK_SPECIAL_ROLL_FACES) < STOCK_SPECIAL_ROLL_UNDER
         {
-            item_class = STOCK_EARLY_SPECIAL_ITEM_CLASS;
-            kind = STOCK_EARLY_SPECIAL_KIND;
+            item_class = ItemClass::RestrictedMagic as u8;
+            kind = RestrictedMagicKind::Cover as usize;
         } else if game.dungeon_level < STOCK_SPECIAL_LEVEL_LIMIT
             && services.random_below(STOCK_SPECIAL_ROLL_FACES) < STOCK_SPECIAL_ROLL_UNDER
         {
-            item_class = STOCK_PRIMARY_ITEM_CLASS;
-            kind = STOCK_EARLY_PRIMARY_KIND;
+            item_class = ItemClass::GeneralItems as u8;
+            kind = GeneralItemKind::Light as usize;
         }
 
         let item_level = services.random_below(STOCK_ITEM_LEVEL_ROLL_FACES)
@@ -1215,8 +1203,10 @@ pub fn populate_generated_items(
                 .kind(item_record.item_class, item_record.kind)
                 .variants[usize::from(item_record.variant)];
             if item_record.appearance < game.items.get(anchor).appearance
-                && descriptor.flags & DESCRIPTOR_ANCHORS_PILE == 0
-                && item_class != STOCK_NEVER_BURY_ITEM_CLASS
+                && !descriptor
+                    .flags
+                    .contains(ItemDescriptorFlags::ANCHORS_PILE_OR_STOPS_EFFECTS)
+                && item_class != ItemClass::Traps as u8
             {
                 pile_remaining -= 1;
                 let anchor_position =
@@ -1248,17 +1238,17 @@ pub fn populate_generated_items(
                 let concealment = if services.random_below(STOCK_CONCEAL_ROLL_FACES)
                     < STOCK_CONCEAL_RUBBLE_UNDER
                 {
-                    RUBBLE_GLYPH
+                    GameInt::from(TerrainGlyph::Rubble.code())
                 } else {
-                    WALL_GLYPH
+                    GameInt::from(TerrainGlyph::Wall.code())
                 };
                 insert_effect_after_head(
                     game,
                     item,
                     EffectRecord {
-                        kind: EFFECT_CONCEALED_ITEM,
+                        kind: EffectKindId::ConcealedItem.id(),
                         magnitude: concealment,
-                        tag: TAG_CONCEALED_ITEM,
+                        tag: EffectTagId::FieldUpkeep.id(),
                         ..EffectRecord::default()
                     },
                 );
@@ -1272,7 +1262,10 @@ pub fn populate_generated_items(
                 .item_catalog
                 .kind(item_record.item_class, item_record.kind)
                 .variants[usize::from(item_record.variant)];
-            if descriptor.flags & DESCRIPTOR_ANCHORS_PILE != 0 {
+            if descriptor
+                .flags
+                .contains(ItemDescriptorFlags::ANCHORS_PILE_OR_STOPS_EFFECTS)
+            {
                 pile_remaining = services.random_below(STOCK_PILE_ROLL_FACES)
                     + level / STOCK_PILE_LEVEL_DIVISOR
                     - 1;
@@ -1304,7 +1297,9 @@ pub fn drop_hoard(
     while placed < count {
         let item_class = loop {
             let candidate = (services.random_below(HOARD_CLASS_ROLL_FACES) - 1) as usize;
-            if candidate <= HOARD_COMMON_CLASS_MAXIMUM || candidate == HOARD_COIN_CLASS {
+            if candidate <= ItemClass::RestrictedMagic as usize
+                || candidate == ItemClass::Treasure as usize
+            {
                 break candidate;
             }
         };
@@ -1344,16 +1339,16 @@ fn append_effect_to_item(game: &mut GameState, item: Id<Item>, effect: EffectRec
 pub fn manufacture_spell_library(
     game: &mut GameState,
     services: &mut impl WorldGameServices,
-    traditions: GameWord,
+    traditions: SpellTraditions,
     requested_levels: usize,
 ) -> Option<Id<Item>> {
     let anchor = manufacture_item(
         game,
         services,
         ItemManufactureRequest {
-            item_class: SPELLBOOK_ITEM_CLASS,
-            kind: Some(SPELLBOOK_ITEM_KIND),
-            variant: Some(SPELLBOOK_ANCHOR_VARIANT),
+            item_class: ItemClass::GeneralItems as u8,
+            kind: Some(GeneralItemKind::Book as usize),
+            variant: Some(SpellbookVariant::Spellbook as usize),
             level: SPELLBOOK_ITEM_LEVEL,
             enchantment: None,
             property_group: None,
@@ -1362,16 +1357,16 @@ pub fn manufacture_spell_library(
     game.items
         .get_mut(anchor)
         .flags
-        .insert(ItemFlags::CHAINED | traditions.wrapping_shl(SPELLBOOK_TRADITION_SHIFT));
+        .insert(ItemFlags::CHAINED | traditions.bits().wrapping_shl(SPELLBOOK_TRADITION_SHIFT));
     append_effect_to_item(
         game,
         anchor,
         EffectRecord {
-            kind: EFFECT_SECOND_NAME_OVERRIDE,
-            magnitude: if traditions & SPELLBOOK_DIVINE != 0 {
-                SPELLBOOK_DIVINE_TITLE
+            kind: EffectKindId::SecondNameOverride.id(),
+            magnitude: if traditions.contains(SpellTraditions::DIVINE) {
+                SpellLibraryTitle::PriestPrayerbook as GameInt
             } else {
-                SPELLBOOK_ARCANE_TITLE
+                SpellLibraryTitle::MageGrimoire as GameInt
             },
             ..EffectRecord::default()
         },
@@ -1382,9 +1377,9 @@ pub fn manufacture_spell_library(
             game,
             services,
             ItemManufactureRequest {
-                item_class: SPELLBOOK_ITEM_CLASS,
-                kind: Some(SPELLBOOK_ITEM_KIND),
-                variant: Some(SPELLBOOK_FOLLOWER_VARIANT),
+                item_class: ItemClass::GeneralItems as u8,
+                kind: Some(GeneralItemKind::Book as usize),
+                variant: Some(SpellbookVariant::Page as usize),
                 level: SPELLBOOK_ITEM_LEVEL,
                 enchantment: None,
                 property_group: None,
@@ -1394,7 +1389,7 @@ pub fn manufacture_spell_library(
             game,
             follower,
             EffectRecord {
-                kind: EFFECT_SECOND_NAME_OVERRIDE,
+                kind: EffectKindId::SecondNameOverride.id(),
                 magnitude: title as GameInt,
                 ..EffectRecord::default()
             },
@@ -1416,11 +1411,11 @@ pub fn manufacture_spell_library(
     for level in 1..=requested_levels {
         let page_id = page.expect("spell library has one page for each requested level");
         let traditions_and_spells = [
-            (SPELLBOOK_DIVINE, game.type_catalog.divine_spells),
-            (SPELLBOOK_ARCANE, game.type_catalog.arcane_spells),
+            (SpellTraditions::DIVINE, game.type_catalog.divine_spells),
+            (SpellTraditions::ARCANE, game.type_catalog.arcane_spells),
         ];
         for (tradition, spells) in traditions_and_spells {
-            if traditions & tradition == 0 {
+            if !traditions.contains(tradition) {
                 continue;
             }
             for spell_id in spells.iter().copied() {
@@ -1436,10 +1431,10 @@ pub fn manufacture_spell_library(
                         game,
                         page_id,
                         EffectRecord {
-                            kind: spell_id | MASTER_VARIANT_MARK,
+                            kind: action_record_kind(spell_id),
                             strength: action.strength as GameInt,
                             magnitude: requested_levels as GameInt,
-                            tag: TAG_SPELL_LIBRARY,
+                            tag: EffectTagId::SpellLibrary.id(),
                             handler: action.handler,
                             ..EffectRecord::default()
                         },
@@ -1465,20 +1460,27 @@ pub fn apply_material_reaction(
     source: Id<Item>,
     amount: GameInt,
 ) -> GameInt {
-    const REACTIONS: [(u16, GameInt, &str); 3] = [
-        (SILVER_VULNERABILITY_EFFECT, ITEM_MATERIAL_SILVER, "silver"),
-        (IRON_VULNERABILITY_EFFECT, ITEM_MATERIAL_IRON, "iron"),
-        (WOOD_VULNERABILITY_EFFECT, ITEM_MATERIAL_WOOD, "wood"),
+    const REACTIONS: [(EffectKindId, ItemMaterial, &str); 3] = [
+        (
+            EffectKindId::SilverVulnerability,
+            ItemMaterial::Silver,
+            "silver",
+        ),
+        (EffectKindId::IronVulnerability, ItemMaterial::Iron, "iron"),
+        (EffectKindId::WoodVulnerability, ItemMaterial::Wood, "wood"),
     ];
     let source_material = game
         .effects
-        .find_by_kind(game.items.get(source).effects, EFFECT_ENCHANTMENT)
+        .find_by_kind(
+            game.items.get(source).effects,
+            EffectKindId::Enchantment.id(),
+        )
         .map(|effect| game.effects.get(effect).magnitude);
     let matched_material = REACTIONS.iter().find(|(vulnerability, material, _)| {
         game.effects
-            .find_by_kind(game.actors.get(actor).effects, *vulnerability)
+            .find_by_kind(game.actors.get(actor).effects, vulnerability.id())
             .is_some()
-            && source_material == Some(*material)
+            && source_material == Some(material.magnitude())
     });
     let Some((_, _, material_name)) = matched_material else {
         return amount;
@@ -1531,7 +1533,7 @@ fn is_gem_win_chain(items: &Arena<Item>, catalog: &ItemCatalog, item: Id<Item>) 
         .kind(anchor.item_class, anchor.kind)
         .capabilities
         .contains(ItemKindCapabilities::GEM_CHAIN_ANCHOR)
-        || anchor.variant != GEM_CHAIN_REQUIRED_VARIANT
+        || anchor.variant != GemVariant::Sapphire as u8
         || !anchor.flags.contains(crate::model::ItemFlags::CHAINED)
     {
         return false;
@@ -1545,7 +1547,7 @@ fn is_gem_win_chain(items: &Arena<Item>, catalog: &ItemCatalog, item: Id<Item>) 
             .kind(follower.item_class, follower.kind)
             .capabilities
             .contains(ItemKindCapabilities::GEM_CHAIN_FOLLOWER)
-            || follower.variant != GEM_CHAIN_REQUIRED_VARIANT
+            || follower.variant != GemVariant::Sapphire as u8
         {
             return false;
         }
@@ -1835,7 +1837,7 @@ mod tests {
         let anchor = items.insert(Item {
             item_class: 0,
             kind: 0,
-            variant: GEM_CHAIN_REQUIRED_VARIANT,
+            variant: GemVariant::Sapphire as u8,
             flags: ItemFlags(ItemFlags::CHAINED),
             ..Item::default()
         });
@@ -1844,7 +1846,7 @@ mod tests {
             let follower = items.insert(Item {
                 item_class: 0,
                 kind: 1,
-                variant: GEM_CHAIN_REQUIRED_VARIANT,
+                variant: GemVariant::Sapphire as u8,
                 flags: ItemFlags(if index + 1 < GEM_CHAIN_REQUIRED_FOLLOWERS {
                     ItemFlags::CHAINED
                 } else {
@@ -1883,14 +1885,14 @@ mod tests {
         let anchor = items.insert(Item {
             item_class: 0,
             kind: 0,
-            variant: GEM_CHAIN_REQUIRED_VARIANT,
+            variant: GemVariant::Sapphire as u8,
             flags: ItemFlags(ItemFlags::CHAINED),
             ..Default::default()
         });
         let wrong = items.insert(Item {
             item_class: 0,
             kind: 1,
-            variant: GEM_CHAIN_REQUIRED_VARIANT,
+            variant: GemVariant::Sapphire as u8,
             ..Default::default()
         });
         items.get_mut(anchor).next = Some(wrong);
@@ -1930,7 +1932,7 @@ mod tests {
     fn item_factory_builds_quality_and_semantic_effect_chains() {
         let mut game = GameState::default();
         let enchantments = test_catalog_slice(vec![EnchantmentDefinition {
-            magnitude: 54,
+            magnitude: ItemMaterial::Silver.magnitude(),
             dice: Dice {
                 base: 1,
                 count: 1,
@@ -1938,7 +1940,7 @@ mod tests {
             },
         }]);
         let suffix_recipe = test_catalog_slice(vec![GenerationTemplate {
-            effect: CatalogEffect::Kind(EFFECT_SUFFIX),
+            effect: CatalogEffect::Kind(EffectKindId::Suffix.id()),
             magnitude: 6,
             into_tag: crate::model::CatalogRecordTag::None,
             ..GenerationTemplate::default()
@@ -1955,9 +1957,9 @@ mod tests {
                 grade: 20,
                 enchantments,
                 property_groups: test_catalog_slice(vec![test_catalog_slice(vec![suffix_recipe])]),
-                flags: crate::model::ItemDescriptorFlags(
-                    DESCRIPTOR_HAS_ARMOUR_DICE | DESCRIPTOR_HAS_QUANTITY_DICE | 2,
-                ),
+                flags: ItemDescriptorFlags::HAS_ARMOUR_DICE
+                    .union(ItemDescriptorFlags::HAS_QUANTITY_DICE)
+                    .union(ItemDescriptorFlags::quantity_dice(2)),
                 ..ItemVariant::default()
             }]),
             random_variant_limit: 1,
@@ -1983,22 +1985,22 @@ mod tests {
         assert!(record.flags.contains(ItemFlags::APPRAISED));
         assert_eq!(
             effect_magnitude_sum(&game.effects, record.effects, |effect| effect.kind
-                == EFFECT_ARMOUR),
+                == EffectKindId::Armour.id()),
             4
         );
         assert_eq!(
             effect_magnitude_sum(&game.effects, record.effects, |effect| effect.kind
-                == EFFECT_ENCHANTMENT),
+                == EffectKindId::Enchantment.id()),
             54
         );
         assert_eq!(
             effect_magnitude_sum(&game.effects, record.effects, |effect| effect.kind
-                == EFFECT_QUANTITY),
+                == EffectKindId::Quantity.id()),
             3
         );
         assert!(game
             .effects
-            .find_by_kind(record.effects, EFFECT_SUFFIX)
+            .find_by_kind(record.effects, EffectKindId::Suffix.id())
             .is_some());
     }
 
@@ -2039,8 +2041,11 @@ mod tests {
         assert_eq!(game.map.cell(position).terrain, TerrainKind::PLAIN);
         assert_eq!(services.placed.len(), 1);
         let door = services.placed[0].0;
-        assert_eq!(game.items.get(door).item_class, DOOR_ITEM_CLASS);
-        assert_eq!(game.items.get(door).kind, DOOR_ITEM_KIND);
+        assert_eq!(
+            game.items.get(door).item_class,
+            ItemClass::TerrainAndFixtures as u8
+        );
+        assert_eq!(game.items.get(door).kind, TerrainFixtureKind::Door as u8);
         assert!(game
             .effects
             .find_by_kind(game.items.get(door).effects, 70)
@@ -2052,8 +2057,8 @@ mod tests {
         let mut game = game_with_hero();
         game.chosen_rubble_glyph = b'#';
         let concealment = game.effects.insert(EffectRecord {
-            tag: TAG_CONCEALED_ITEM,
-            magnitude: RUBBLE_GLYPH,
+            tag: EffectTagId::FieldUpkeep.id(),
+            magnitude: GameInt::from(TerrainGlyph::Rubble.code()),
             ..EffectRecord::default()
         });
         game.map.cell_mut(Position::new(2, 2)).effects = Some(concealment);
@@ -2074,8 +2079,8 @@ mod tests {
             flags: ItemFlags(ItemFlags::SHOP_STOCK),
             ..Item::default()
         });
-        attach_item_effect(&mut game, item, EFFECT_QUANTITY, 0, 2, 0, 0);
-        attach_item_effect(&mut game, item, EFFECT_ENCHANTMENT, 0, 54, 0, 0);
+        attach_item_effect(&mut game, item, EffectKindId::Quantity.id(), 0, 2, 0, 0);
+        attach_item_effect(&mut game, item, EffectKindId::Enchantment.id(), 0, 54, 0, 0);
         let mut services = TestServices::with_random([1]);
         assert_eq!(
             format_item_display_name(&mut game, &mut services, item),
@@ -2119,7 +2124,15 @@ mod tests {
             ..EffectRecord::default()
         });
         game.actors.get_mut(actor).effects = Some(vulnerability);
-        attach_item_effect(&mut game, source, EFFECT_ENCHANTMENT, 0, 54, 0, 0);
+        attach_item_effect(
+            &mut game,
+            source,
+            EffectKindId::Enchantment.id(),
+            0,
+            54,
+            0,
+            0,
+        );
         let mut services = TestServices::with_random([1]);
         assert_eq!(
             apply_material_reaction(&mut game, &mut services, actor, source, 7),
@@ -2171,14 +2184,18 @@ mod tests {
         let mut random_values = vec![1; 9];
         random_values.push(51);
         let mut services = TestServices::with_random(random_values);
-        let anchor = manufacture_spell_library(&mut game, &mut services, SPELLBOOK_DIVINE, 1)
-            .expect("the spellbook variants exist");
+        let anchor =
+            manufacture_spell_library(&mut game, &mut services, SpellTraditions::DIVINE, 1)
+                .expect("the spellbook variants exist");
         let mut cursor = Some(anchor);
         let mut title_values = Vec::new();
         while let Some(item) = cursor {
             let title = game
                 .effects
-                .find_by_kind(game.items.get(item).effects, EFFECT_SECOND_NAME_OVERRIDE)
+                .find_by_kind(
+                    game.items.get(item).effects,
+                    EffectKindId::SecondNameOverride.id(),
+                )
                 .expect("every library item has a title");
             title_values.push(game.effects.get(title).magnitude);
             cursor = game.items.get(item).next;
@@ -2187,9 +2204,12 @@ mod tests {
         let first_page = game.items.get(anchor).next.expect("first page");
         let spell = game
             .effects
-            .find_by_tag(game.items.get(first_page).effects, TAG_SPELL_LIBRARY)
+            .find_by_tag(
+                game.items.get(first_page).effects,
+                EffectTagId::SpellLibrary.id(),
+            )
             .expect("the selected level-one divine spell is attached");
-        assert_eq!(game.effects.get(spell).kind, MASTER_VARIANT_MARK);
+        assert_eq!(game.effects.get(spell).kind, action_record_kind(0));
         assert_eq!(game.effects.get(spell).strength, 12);
         assert_eq!(game.effects.get(spell).handler, 34);
     }

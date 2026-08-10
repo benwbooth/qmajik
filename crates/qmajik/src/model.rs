@@ -63,6 +63,20 @@ pub type StoredMoves = u16;
 /// Signed current or maximum hit-point value.
 pub type HitPoints = i16;
 
+/// Pack an action-definition key into the recovered live-record kind word.
+pub const fn action_record_kind(action: ActionDefinitionId) -> EffectKind {
+    (1 << 15) | action
+}
+
+/// Decode a live-record kind as an action-definition key.
+pub const fn action_definition_from_record_kind(kind: EffectKind) -> Option<ActionDefinitionId> {
+    if kind & (1 << 15) != 0 {
+        Some(kind & ((1 << 15) - 1))
+    } else {
+        None
+    }
+}
+
 /// Semantic effect identity stored by immutable catalogs.
 ///
 /// The DOS data format overloaded the high bit of an effect-kind word: a
@@ -81,10 +95,9 @@ pub enum CatalogEffect {
 impl CatalogEffect {
     /// Convert the semantic identity to the packed word used by live records.
     pub const fn record_kind(self) -> EffectKind {
-        const ACTION_REFERENCE_MARK: EffectKind = 1 << 15;
         match self {
             Self::Kind(kind) => kind,
-            Self::Action(action) => ACTION_REFERENCE_MARK | action,
+            Self::Action(action) => action_record_kind(action),
         }
     }
 
@@ -366,6 +379,12 @@ pub struct EffectFlags(pub GameWord);
 impl EffectFlags {
     /// The following record belongs to the same logical effect run.
     pub const CHAINED: GameWord = 1;
+    /// Generated map field owns an auxiliary arrival-effect record.
+    pub const HAS_AUXILIARY: GameWord = 1 << 1;
+    /// A mutating item callback is currently executing this record.
+    pub const HANDLER_RUNNING: GameWord = 1 << 3;
+    /// Recovered alias: automatic expiry is suppressed for this record.
+    pub const SUPPRESSES_EVENT: GameWord = 1 << 3;
     /// Record has been returned to the recovered pool free list.
     pub const FREED: GameWord = 128;
 
@@ -382,6 +401,77 @@ impl EffectFlags {
     /// Set one or more flags without clearing existing ones.
     pub fn insert(&mut self, flags: GameWord) {
         self.0 |= flags;
+    }
+}
+
+/// Material identities stored as enchantment-effect magnitudes.
+///
+/// The enchantment table also contains non-material magic values, so parsing
+/// is deliberately fallible. Gameplay that describes materials or applies a
+/// material vulnerability should never compare the recovered magnitudes as
+/// interchangeable integers.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(i16)]
+pub enum ItemMaterial {
+    /// Soft tin construction.
+    Tin = 0,
+    /// Hardened steel construction.
+    Steel = 2,
+    /// Wooden construction.
+    Wood = 36,
+    /// Iron construction.
+    Iron = 46,
+    /// Silver construction.
+    Silver = 54,
+}
+
+impl ItemMaterial {
+    /// Decode a material-valued enchantment magnitude.
+    pub const fn from_magnitude(magnitude: GameInt) -> Option<Self> {
+        match magnitude {
+            0 => Some(Self::Tin),
+            2 => Some(Self::Steel),
+            36 => Some(Self::Wood),
+            46 => Some(Self::Iron),
+            54 => Some(Self::Silver),
+            _ => None,
+        }
+    }
+
+    /// Return the exact enchantment magnitude stored in an effect record.
+    pub const fn magnitude(self) -> GameInt {
+        self as GameInt
+    }
+}
+
+/// Arcane/divine spell traditions selected for a generated spell library.
+///
+/// A library may contain either or both traditions, so this is a typed bitset
+/// rather than an enum of mutually exclusive choices.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct SpellTraditions(pub GameWord);
+
+impl SpellTraditions {
+    /// No spell tradition selected.
+    pub const NONE: Self = Self(0);
+    /// Divine spells governed by wisdom.
+    pub const DIVINE: Self = Self(1 << 0);
+    /// Arcane spells governed by intelligence.
+    pub const ARCANE: Self = Self(1 << 1);
+
+    /// Return the recovered two-bit selection word.
+    pub const fn bits(self) -> GameWord {
+        self.0
+    }
+
+    /// Test whether at least one requested tradition is selected.
+    pub const fn contains(self, traditions: Self) -> bool {
+        self.0 & traditions.0 != 0
+    }
+
+    /// Return the union of two spell traditions.
+    pub const fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
     }
 }
 
@@ -564,6 +654,8 @@ impl ActorModes {
     pub const SHOP_RESTRICTED: u8 = 4;
     /// The same recovered bit means that player commands are unavailable.
     pub const ACTION_BLOCKED: u8 = 4;
+    /// The same template bit suppresses the ordinary random death hoard.
+    pub const WITHHOLDS_DEATH_LOOT: u8 = 4;
     /// Actor is flying above floor interactions.
     pub const FLYING: u8 = 16;
     /// Actor is levitated above the floor.
@@ -601,6 +693,115 @@ impl ActorModes {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 /// Actor template variant; for human heroes this is the character-class ID.
 pub struct ActorVariant(pub u8);
+
+/// Special values carried by an actor's adjective-effect magnitude.
+///
+/// Ordinary values index the current template's `form_names` slice. The were
+/// transformation instead selects the catalog-wide prefix and therefore has
+/// a distinct semantic identity.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(i16)]
+pub enum ActorAdjective {
+    /// Use the bestiary-wide `were` form prefix.
+    Were = 27,
+}
+
+/// Every concrete template in the human-species catalog.
+///
+/// The playable subset is also represented by [`CharacterClass`]. This wider
+/// enum is used by rules that intentionally recognize non-player human roles,
+/// such as guards, shopkeepers, and the advanced lock-picking templates.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum HumanVariant {
+    /// Ordinary non-player townsperson.
+    Townsperson = 0,
+    /// Fighter class template.
+    Fighter = 1,
+    /// Mage class template.
+    Mage = 2,
+    /// Ranger class template.
+    Ranger = 3,
+    /// Knight class template.
+    Knight = 4,
+    /// Assassin class template.
+    Assassin = 5,
+    /// Monk class template.
+    Monk = 6,
+    /// Illusionist class template.
+    Illusionist = 7,
+    /// Necromancer class template.
+    Necromancer = 8,
+    /// Alchemist class template.
+    Alchemist = 9,
+    /// Rogue class template.
+    Rogue = 10,
+    /// Thief class template.
+    Thief = 11,
+    /// Priest class template.
+    Priest = 12,
+    /// Ninja class template.
+    Ninja = 13,
+    /// Druid class template.
+    Druid = 14,
+    /// Paladin class template.
+    Paladin = 15,
+    /// City guard summoned by a shopkeeper.
+    CityGuard = 16,
+    /// Shopkeeper and level-guardian template.
+    Shopkeeper = 17,
+    /// Advanced fighter template.
+    MasterFighter = 18,
+    /// Advanced thief template.
+    MasterThief = 19,
+    /// Bishop class template.
+    Bishop = 20,
+    /// Samurai class template.
+    Samurai = 21,
+    /// Priestess non-player template.
+    Priestess = 22,
+    /// Cardinal non-player template.
+    Cardinal = 23,
+    /// Old-crone non-player template.
+    OldCrone = 24,
+    /// Witch non-player template.
+    Witch = 25,
+}
+
+impl HumanVariant {
+    /// Decode one human actor-variant byte.
+    pub const fn from_index(index: u8) -> Option<Self> {
+        match index {
+            0 => Some(Self::Townsperson),
+            1 => Some(Self::Fighter),
+            2 => Some(Self::Mage),
+            3 => Some(Self::Ranger),
+            4 => Some(Self::Knight),
+            5 => Some(Self::Assassin),
+            6 => Some(Self::Monk),
+            7 => Some(Self::Illusionist),
+            8 => Some(Self::Necromancer),
+            9 => Some(Self::Alchemist),
+            10 => Some(Self::Rogue),
+            11 => Some(Self::Thief),
+            12 => Some(Self::Priest),
+            13 => Some(Self::Ninja),
+            14 => Some(Self::Druid),
+            15 => Some(Self::Paladin),
+            16 => Some(Self::CityGuard),
+            17 => Some(Self::Shopkeeper),
+            18 => Some(Self::MasterFighter),
+            19 => Some(Self::MasterThief),
+            20 => Some(Self::Bishop),
+            21 => Some(Self::Samurai),
+            22 => Some(Self::Priestess),
+            23 => Some(Self::Cardinal),
+            24 => Some(Self::OldCrone),
+            25 => Some(Self::Witch),
+            _ => None,
+        }
+    }
+}
 
 /// Named human class variants used by hero selection and advancement tables.
 ///
@@ -650,63 +851,127 @@ pub enum CharacterClass {
     Samurai = 21,
 }
 
+impl CharacterClass {
+    /// Decode one human actor-variant byte as a playable class.
+    pub const fn from_index(index: u8) -> Option<Self> {
+        match index {
+            1 => Some(Self::Fighter),
+            2 => Some(Self::Mage),
+            3 => Some(Self::Ranger),
+            4 => Some(Self::Knight),
+            5 => Some(Self::Assassin),
+            6 => Some(Self::Monk),
+            7 => Some(Self::Illusionist),
+            8 => Some(Self::Necromancer),
+            9 => Some(Self::Alchemist),
+            10 => Some(Self::Rogue),
+            11 => Some(Self::Thief),
+            12 => Some(Self::Priest),
+            13 => Some(Self::Ninja),
+            14 => Some(Self::Druid),
+            15 => Some(Self::Paladin),
+            18 => Some(Self::MasterFighter),
+            19 => Some(Self::MasterThief),
+            20 => Some(Self::Bishop),
+            21 => Some(Self::Samurai),
+            _ => None,
+        }
+    }
+}
+
+/// Identity of one row in the recovered class-advancement table.
+///
+/// This domain is slightly wider than [`CharacterClass`]: the serialized
+/// table contains three reserved rows that still have defined experience
+/// thresholds. It is nevertheless a closed 22-row identity set, so an enum
+/// describes it more accurately than associated `ActorVariant` constants.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[repr(u8)]
+pub enum AdvancementClass {
+    /// Reserved/non-player row zero.
+    #[default]
+    ReservedZero = 0,
+    /// Fighter advancement row.
+    Fighter = 1,
+    /// Mage advancement row.
+    Mage = 2,
+    /// Ranger advancement row.
+    Ranger = 3,
+    /// Knight advancement row.
+    Knight = 4,
+    /// Assassin advancement row.
+    Assassin = 5,
+    /// Monk advancement row.
+    Monk = 6,
+    /// Illusionist advancement row.
+    Illusionist = 7,
+    /// Necromancer advancement row.
+    Necromancer = 8,
+    /// Alchemist advancement row.
+    Alchemist = 9,
+    /// Rogue advancement row.
+    Rogue = 10,
+    /// Thief advancement row.
+    Thief = 11,
+    /// Priest advancement row.
+    Priest = 12,
+    /// Ninja advancement row.
+    Ninja = 13,
+    /// Druid advancement row.
+    Druid = 14,
+    /// Paladin advancement row.
+    Paladin = 15,
+    /// Reserved/non-player row sixteen.
+    ReservedSixteen = 16,
+    /// Reserved/non-player row seventeen.
+    ReservedSeventeen = 17,
+    /// Master-fighter advancement row.
+    MasterFighter = 18,
+    /// Master-thief advancement row.
+    MasterThief = 19,
+    /// Bishop advancement row.
+    Bishop = 20,
+    /// Samurai advancement row.
+    Samurai = 21,
+}
+
+impl AdvancementClass {
+    /// Interpret an actor variant as a class-advancement row.
+    pub const fn from_actor_variant(variant: ActorVariant) -> Option<Self> {
+        match variant.0 {
+            0 => Some(Self::ReservedZero),
+            1 => Some(Self::Fighter),
+            2 => Some(Self::Mage),
+            3 => Some(Self::Ranger),
+            4 => Some(Self::Knight),
+            5 => Some(Self::Assassin),
+            6 => Some(Self::Monk),
+            7 => Some(Self::Illusionist),
+            8 => Some(Self::Necromancer),
+            9 => Some(Self::Alchemist),
+            10 => Some(Self::Rogue),
+            11 => Some(Self::Thief),
+            12 => Some(Self::Priest),
+            13 => Some(Self::Ninja),
+            14 => Some(Self::Druid),
+            15 => Some(Self::Paladin),
+            16 => Some(Self::ReservedSixteen),
+            17 => Some(Self::ReservedSeventeen),
+            18 => Some(Self::MasterFighter),
+            19 => Some(Self::MasterThief),
+            20 => Some(Self::Bishop),
+            21 => Some(Self::Samurai),
+            _ => None,
+        }
+    }
+
+    /// Recover the actor-variant byte used by mutable actor state.
+    pub const fn actor_variant(self) -> ActorVariant {
+        ActorVariant(self as u8)
+    }
+}
+
 impl ActorVariant {
-    /// Non-player/reserved class-table slot zero.
-    pub const RESERVED_ZERO: Self = Self(0);
-    /// Fighter player class.
-    pub const FIGHTER: Self = Self(CharacterClass::Fighter as u8);
-    /// Mage player class.
-    pub const MAGE: Self = Self(CharacterClass::Mage as u8);
-    /// Ranger player class.
-    pub const RANGER: Self = Self(CharacterClass::Ranger as u8);
-    /// Knight player class.
-    pub const KNIGHT: Self = Self(CharacterClass::Knight as u8);
-    /// Assassin player class.
-    pub const ASSASSIN: Self = Self(CharacterClass::Assassin as u8);
-    /// Monk player class.
-    pub const MONK: Self = Self(CharacterClass::Monk as u8);
-    /// Illusionist player class.
-    pub const ILLUSIONIST: Self = Self(CharacterClass::Illusionist as u8);
-    /// Necromancer player class.
-    pub const NECROMANCER: Self = Self(CharacterClass::Necromancer as u8);
-    /// Alchemist player class.
-    pub const ALCHEMIST: Self = Self(CharacterClass::Alchemist as u8);
-    /// Rogue player class.
-    pub const ROGUE: Self = Self(CharacterClass::Rogue as u8);
-    /// Thief player class.
-    pub const THIEF: Self = Self(CharacterClass::Thief as u8);
-    /// Priest player class.
-    pub const PRIEST: Self = Self(CharacterClass::Priest as u8);
-    /// Ninja player class.
-    pub const NINJA: Self = Self(CharacterClass::Ninja as u8);
-    /// Druid player class.
-    pub const DRUID: Self = Self(CharacterClass::Druid as u8);
-    /// Paladin player class.
-    pub const PALADIN: Self = Self(CharacterClass::Paladin as u8);
-    /// Reserved/non-player class-table slot sixteen.
-    pub const RESERVED_SIXTEEN: Self = Self(16);
-    /// Reserved/non-player class-table slot seventeen.
-    pub const RESERVED_SEVENTEEN: Self = Self(17);
-    /// Master-fighter player class.
-    pub const MASTER_FIGHTER: Self = Self(CharacterClass::MasterFighter as u8);
-    /// Master-thief player class.
-    pub const MASTER_THIEF: Self = Self(CharacterClass::MasterThief as u8);
-    /// Bishop player class.
-    pub const BISHOP: Self = Self(CharacterClass::Bishop as u8);
-    /// Samurai player class.
-    pub const SAMURAI: Self = Self(CharacterClass::Samurai as u8);
-
-    /// Variants whose level-up mana gain is governed by wisdom.
-    pub const PRIESTLY: [u8; 7] = [
-        CharacterClass::Monk as u8,
-        CharacterClass::Priest as u8,
-        CharacterClass::Druid as u8,
-        CharacterClass::Paladin as u8,
-        CharacterClass::Bishop as u8,
-        22, // Priestess actor form.
-        23, // Cardinal actor form.
-    ];
-
     /// Report whether level-up mana is derived from wisdom rather than
     /// intelligence for this actor form.
     pub const fn is_priestly(self) -> bool {
@@ -715,8 +980,8 @@ impl ActorVariant {
             || self.0 == CharacterClass::Druid as u8
             || self.0 == CharacterClass::Paladin as u8
             || self.0 == CharacterClass::Bishop as u8
-            || self.0 == 22
-            || self.0 == 23
+            || self.0 == HumanVariant::Priestess as u8
+            || self.0 == HumanVariant::Cardinal as u8
     }
 }
 
@@ -724,9 +989,9 @@ impl ActorVariant {
 /// Mutable combat, advancement, and scheduling values for one actor.
 pub struct ActorStats {
     /// Effective STR, DEX, CON, INT, WIS, and CHA after active effects.
-    pub working_stats: [u8; 6],
+    pub working_stats: [u8; ActorAttribute::ALL.len()],
     /// Persistent STR, DEX, CON, INT, WIS, and CHA before temporary effects.
-    pub base_stats: [u8; 6],
+    pub base_stats: [u8; ActorAttribute::ALL.len()],
     /// Base percentage contribution to physical accuracy.
     pub to_hit: u8,
     /// Base physical damage before weapons and target mitigation.
@@ -751,11 +1016,52 @@ pub struct ActorStats {
     pub armour_base: u8,
 }
 
+/// Semantic index into the six-element attribute arrays in [`ActorStats`].
+///
+/// The recovered game calls the second attribute both agility and dexterity;
+/// `Dexterity` is the canonical name here. Keeping the array for faithful
+/// data flow while requiring this enum at access sites prevents unrelated
+/// `usize` values from silently selecting an attribute.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[repr(u8)]
+pub enum ActorAttribute {
+    /// Physical power and carrying capacity.
+    #[default]
+    Strength = 0,
+    /// Agility, coordination, and trap avoidance.
+    Dexterity = 1,
+    /// Toughness and hit-point growth.
+    Constitution = 2,
+    /// Reasoning and arcane spell power.
+    Intelligence = 3,
+    /// Judgment and divine spell power.
+    Wisdom = 4,
+    /// Social influence and trading aptitude.
+    Charisma = 5,
+}
+
+impl ActorAttribute {
+    /// Every base attribute in its stored array order.
+    pub const ALL: [Self; 6] = [
+        Self::Strength,
+        Self::Dexterity,
+        Self::Constitution,
+        Self::Intelligence,
+        Self::Wisdom,
+        Self::Charisma,
+    ];
+
+    /// Convert the semantic attribute to its recovered array position.
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+}
+
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 /// The sixteen recovered body/hand equipment slots for one actor.
 pub struct EquipmentSlots {
     /// Item identity occupying each recovered slot, or `None` when empty.
-    pub items: [Option<Id<Item>>; 16],
+    pub items: [Option<Id<Item>>; EquipmentSlot::ALL.len()],
 }
 
 /// Semantic identity of one slot in an actor's recovered equipment layout.
@@ -801,6 +1107,26 @@ pub enum EquipmentSlot {
 }
 
 impl EquipmentSlot {
+    /// Every equipment slot in its stored array order.
+    pub const ALL: [Self; 16] = [
+        Self::RightHand,
+        Self::LeftHand,
+        Self::ShieldArm,
+        Self::Belt,
+        Self::Head,
+        Self::Neck,
+        Self::Hands,
+        Self::Feet,
+        Self::RightWrist,
+        Self::LeftWrist,
+        Self::RightRingFinger,
+        Self::RightIndexFinger,
+        Self::LeftRingFinger,
+        Self::LeftIndexFinger,
+        Self::Armour,
+        Self::Cloak,
+    ];
+
     /// Convert the semantic slot to the live equipment-array index.
     pub const fn index(self) -> usize {
         self as usize
@@ -808,31 +1134,24 @@ impl EquipmentSlot {
 }
 
 impl EquipmentSlots {
-    /// Right-hand slot index.
-    pub const RIGHT_HAND: usize = 0;
-    /// Left-hand slot index.
-    pub const LEFT_HAND: usize = 1;
-    /// Dedicated shield-arm slot index.
-    pub const SHIELD_ARM: usize = 2;
-
     /// Return the item held in the right hand.
     pub fn right_hand(&self) -> Option<Id<Item>> {
-        self.items[Self::RIGHT_HAND]
+        self.items[EquipmentSlot::RightHand.index()]
     }
 
     /// Return the item held in the left hand.
     pub fn left_hand(&self) -> Option<Id<Item>> {
-        self.items[Self::LEFT_HAND]
+        self.items[EquipmentSlot::LeftHand.index()]
     }
 
     /// Replace the right-hand item identity.
     pub fn set_right_hand(&mut self, item: Option<Id<Item>>) {
-        self.items[Self::RIGHT_HAND] = item;
+        self.items[EquipmentSlot::RightHand.index()] = item;
     }
 
     /// Replace the left-hand item identity.
     pub fn set_left_hand(&mut self, item: Option<Id<Item>>) {
-        self.items[Self::LEFT_HAND] = item;
+        self.items[EquipmentSlot::LeftHand.index()] = item;
     }
 }
 
@@ -1014,13 +1333,16 @@ pub enum EventCallback {
     LevelDeep,
     /// Finish a previously scheduled spell cast.
     SpellCompletion,
-    /// Preserve a less common recovered numeric callback selector.
-    Other(GameInt),
+    /// Invoke one entry from the recovered effect/definition handler table.
+    ///
+    /// The runtime validates this open serialized selector against its closed
+    /// [`crate::runtime::dispatch::DefinitionHandler`] enum before dispatch.
+    EffectHandler(EffectHandler),
 }
 
 impl Default for EventCallback {
     fn default() -> Self {
-        Self::Other(0)
+        Self::EffectHandler(0)
     }
 }
 
@@ -1274,6 +1596,19 @@ pub enum ActorTemperament {
 }
 
 impl ActorTemperament {
+    /// Every temperament in its recovered table order.
+    pub const ALL: [Self; 9] = [
+        Self::Timid,
+        Self::ReservedOne,
+        Self::Reconsiders,
+        Self::ReservedThree,
+        Self::AlwaysHuntsThree,
+        Self::AlwaysHuntsFour,
+        Self::Wary,
+        Self::AlwaysHuntsOne,
+        Self::AlwaysHuntsTwo,
+    ];
+
     /// Convert the stored zero-based temperament value into a semantic key.
     pub const fn from_ordinal(value: u8) -> Option<Self> {
         match value {
@@ -1474,8 +1809,8 @@ pub struct ActorGrant {
 /// Base experience threshold keyed by actor/class variant.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ClassExperienceRequirement {
-    /// Actor/class variant to which this threshold applies.
-    pub variant: ActorVariant,
+    /// Closed advancement-table row to which this threshold applies.
+    pub class: AdvancementClass,
     /// Base EPS total before per-level doubling and capped increments.
     pub base: Experience,
 }
@@ -1636,6 +1971,266 @@ impl ItemClass {
     }
 }
 
+/// Kind keys within [`ItemClass::GeneralItems`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum GeneralItemKind {
+    /// Finger ring.
+    Ring = 0,
+    /// Wrist bracelet.
+    Bracelet = 1,
+    /// Neck chain or necklace.
+    Necklace = 2,
+    /// Magical or decorative amulet.
+    Amulet = 3,
+    /// Pinned brooch.
+    Brooch = 4,
+    /// Feather item family.
+    Feather = 5,
+    /// Ear-worn jewelry.
+    Earring = 6,
+    /// Magical rod.
+    Rod = 7,
+    /// Magical wand.
+    Wand = 8,
+    /// Magical staff.
+    Staff = 9,
+    /// Readable scroll.
+    Scroll = 10,
+    /// Book and spellbook family.
+    Book = 11,
+    /// Inscribed rune.
+    Rune = 12,
+    /// Inscribed tablet.
+    Tablet = 13,
+    /// Drinkable potion.
+    Potion = 14,
+    /// Bottle or flask.
+    Bottle = 15,
+    /// Edible food.
+    Food = 16,
+    /// Covering or wrapping.
+    Cover = 17,
+    /// Portable light source.
+    Light = 18,
+    /// Chest or container.
+    Chest = 19,
+    /// Fountain-like activator.
+    Fountain = 20,
+    /// Throne-like activator.
+    Throne = 21,
+    /// Magical orb.
+    Orb = 22,
+    /// Key, picklock, shovel, or other tool.
+    Tool = 23,
+    /// Swallowed pill.
+    Pill = 24,
+    /// First special-scroll family preserved from the catalog.
+    SpecialScrollOne = 25,
+    /// Second special-scroll family preserved from the catalog.
+    SpecialScrollTwo = 26,
+    /// Third special-scroll family preserved from the catalog.
+    SpecialScrollThree = 27,
+    /// Fourth special-scroll family preserved from the catalog.
+    SpecialScrollFour = 28,
+    /// Portable fungus.
+    Fungus = 29,
+    /// Portable plant.
+    Plant = 30,
+}
+
+/// Kind keys within [`ItemClass::RestrictedMagic`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum RestrictedMagicKind {
+    /// Restricted magical ring.
+    Ring = 0,
+    /// Restricted magical bracelet.
+    Bracelet = 1,
+    /// Restricted magical necklace.
+    Necklace = 2,
+    /// Restricted magical amulet.
+    Amulet = 3,
+    /// Restricted magical brooch.
+    Brooch = 4,
+    /// Restricted magical feather.
+    Feather = 5,
+    /// Restricted magical earring.
+    Earring = 6,
+    /// Restricted magical scroll.
+    Scroll = 7,
+    /// Restricted magical book.
+    Book = 8,
+    /// Restricted magical rune.
+    Rune = 9,
+    /// Restricted magical tablet.
+    Tablet = 10,
+    /// Restricted magical potion.
+    Potion = 11,
+    /// Restricted magical bottle.
+    Bottle = 12,
+    /// Restricted magical cover.
+    Cover = 13,
+    /// Restricted magical fountain.
+    Fountain = 14,
+    /// Restricted magical throne.
+    Throne = 15,
+    /// Restricted magical pill.
+    Pill = 16,
+}
+
+/// Concrete variants of the general-item spellbook kind used by libraries.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum SpellbookVariant {
+    /// Bound spellbook used as the generated library anchor.
+    Spellbook = 0,
+    /// Tome cover variant.
+    Tome = 1,
+    /// Hardback cover variant.
+    HardbackBook = 2,
+    /// Individual chained spell-level page.
+    Page = 3,
+    /// Paperback cover variant.
+    PaperbackBook = 4,
+    /// Notebook cover variant.
+    Notebook = 5,
+}
+
+/// Kind keys shared by the primary and secondary weapon classes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum WeaponKind {
+    /// Sword family.
+    Sword = 0,
+    /// Knife family.
+    Knife = 1,
+    /// Axe family.
+    Axe = 2,
+    /// Poleaxe family.
+    Poleaxe = 3,
+    /// Polearm family.
+    Polearm = 4,
+    /// Hammer family.
+    Hammer = 5,
+    /// Mace family.
+    Mace = 6,
+    /// Stave family.
+    Stave = 7,
+    /// Bow, sling, or other missile weapon.
+    Missile = 8,
+}
+
+/// Kind keys within [`ItemClass::Treasure`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum TreasureKind {
+    /// Ordinary valuable stones.
+    Stone = 0,
+    /// Gems, including the victory sapphire.
+    Gem = 1,
+    /// Coins, ingots, nuggets, and bars.
+    Coins = 2,
+}
+
+/// Concrete variants of the treasure gem kind.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum GemVariant {
+    /// Garnet gem.
+    Garnet = 0,
+    /// Crystal gem.
+    Crystal = 1,
+    /// Polished gem.
+    Polished = 2,
+    /// Faceted gem.
+    Faceted = 3,
+    /// Diamond gem.
+    Diamond = 4,
+    /// Ruby gem.
+    Ruby = 5,
+    /// Opal gem.
+    Opal = 6,
+    /// Sapphire used by the completed gem-chain victory condition.
+    Sapphire = 7,
+    /// Moonstone gem.
+    Moonstone = 8,
+    /// Bloodstone gem.
+    Bloodstone = 9,
+    /// Unique God's Jewel variant.
+    GodsJewel = 10,
+}
+
+/// Concrete variants of the treasure coin kind.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum CoinVariant {
+    /// Copper coin.
+    Copper = 0,
+    /// Silver coin.
+    Silver = 1,
+    /// Gold coin.
+    Gold = 2,
+    /// Platinum coin.
+    Platinum = 3,
+    /// Electrum coin.
+    Electrum = 4,
+    /// Mithral coin.
+    Mithral = 5,
+    /// Gold nugget.
+    GoldNugget = 6,
+    /// Silver ingot.
+    SilverIngot = 7,
+    /// Silver bar.
+    SilverBar = 8,
+    /// Gold bar.
+    GoldBar = 9,
+}
+
+/// Kind keys within [`ItemClass::Traps`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum TrapKind {
+    /// The sole trap item family.
+    Trap = 0,
+}
+
+/// Concrete variants of the trap item kind.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum TrapVariant {
+    /// Ordinary randomly manufactured trap.
+    RandomTrap = 0,
+    /// Trap record manufactured to carry a created field effect.
+    CreatedField = 1,
+}
+
+/// Kind keys within [`ItemClass::TerrainAndFixtures`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum TerrainFixtureKind {
+    /// Map fungus.
+    Fungus = 0,
+    /// Map plant.
+    Plant = 1,
+    /// Walkable floor definition.
+    Floor = 2,
+    /// Solid wall definition.
+    Wall = 3,
+    /// Openable or breakable door definition.
+    Door = 4,
+    /// Staircase leading down.
+    Downstairs = 5,
+    /// Staircase leading up.
+    Upstairs = 6,
+    /// Loose debris.
+    Debris = 7,
+    /// Alternate wall definition.
+    AlternateWall = 8,
+    /// Rubble left by a destroyed wall.
+    Rubble = 9,
+}
+
 /// Item kinds associated with one explicit top-level class key.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ItemClassDefinition {
@@ -1656,6 +2251,8 @@ pub struct ItemCategoryFlags(pub GameWord);
 impl ItemCategoryFlags {
     /// No equipment location or broader use category.
     pub const NONE: Self = Self(0);
+    /// All ten wearable equipment-location bits.
+    pub const EQUIPMENT_LOCATIONS: Self = Self((1 << 10) - 1);
     /// May be worn in one of the four ring slots.
     pub const RING: Self = Self(1 << WearCategory::Ring as u8);
     /// May be worn in the body-armour slot.
@@ -1688,10 +2285,17 @@ impl ItemCategoryFlags {
     pub const WEARABLE_OR_EDIBLE: Self = Self(1 << 14);
     /// May be selected as a wand-like held item.
     pub const WAND: Self = Self(1 << 15);
+    /// Recovered generation alias: weapons are eligible for random blessing.
+    pub const RANDOMLY_BLESSABLE: Self = Self(1 << 10);
 
     /// Return the exact packed word consumed by recovered gameplay rules.
     pub const fn bits(self) -> GameWord {
         self.0
+    }
+
+    /// Test whether any item category in `flags` is present.
+    pub const fn contains(self, flags: Self) -> bool {
+        self.0 & flags.0 != 0
     }
 
     /// Return the union of two semantic category sets.
@@ -1741,6 +2345,16 @@ impl ItemDescriptorFlags {
     /// Return the exact packed word consumed by recovered gameplay rules.
     pub const fn bits(self) -> GameWord {
         self.0
+    }
+
+    /// Test whether any descriptor behavior in `flags` is enabled.
+    pub const fn contains(self, flags: Self) -> bool {
+        self.0 & flags.0 != 0
+    }
+
+    /// Return the low-byte quantity-die count stored beside descriptor flags.
+    pub const fn quantity_dice_count(self) -> u8 {
+        self.0 as u8
     }
 
     /// Return the union of two semantic descriptor sets.
@@ -1894,6 +2508,11 @@ impl ActionDefinitionFlags {
         self.0
     }
 
+    /// Test whether any behavior in `flags` is enabled.
+    pub const fn contains(self, flags: Self) -> bool {
+        self.0 & flags.0 != 0
+    }
+
     /// Return the union of two semantic action behaviors.
     pub const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)
@@ -1994,6 +2613,49 @@ pub struct ItemCatalog {
     pub classes: &'static [ItemClassDefinition],
     /// Mutable player-assigned and generated-name storage.
     pub name_slots: Vec<String>,
+}
+
+/// Semantic map-glyph bytes shared by terrain rendering and gameplay tests.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+pub enum TerrainGlyph {
+    /// Solid wall glyph.
+    Wall = 219,
+    /// First interchangeable rubble glyph.
+    RubbleOne = 242,
+    /// Second interchangeable rubble glyph.
+    RubbleTwo = 243,
+    /// Third interchangeable rubble glyph.
+    RubbleThree = 244,
+    /// Fourth interchangeable rubble glyph.
+    RubbleFour = 245,
+    /// Primary rubble glyph.
+    Rubble = 250,
+}
+
+impl TerrainGlyph {
+    /// Rubble glyphs in the exact random-selection order used by map creation.
+    pub const RUBBLE_CHOICES: [Self; 5] = [
+        Self::Rubble,
+        Self::RubbleOne,
+        Self::RubbleTwo,
+        Self::RubbleThree,
+        Self::RubbleFour,
+    ];
+
+    /// Return the CP437 byte written to map/display state.
+    pub const fn code(self) -> u8 {
+        self as u8
+    }
+
+    /// Test whether a CP437 byte is one of the five rubble aliases.
+    pub const fn is_rubble_code(code: u8) -> bool {
+        code == Self::RubbleOne as u8
+            || code == Self::RubbleTwo as u8
+            || code == Self::RubbleThree as u8
+            || code == Self::RubbleFour as u8
+            || code == Self::Rubble as u8
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -2127,9 +2789,10 @@ impl BestiaryCatalog {
 
     /// Look up a class threshold by its semantic actor variant key.
     pub fn experience_requirement(&self, variant: ActorVariant) -> Option<Experience> {
+        let class = AdvancementClass::from_actor_variant(variant)?;
         self.experience_requirements
             .iter()
-            .find(|entry| entry.variant == variant)
+            .find(|entry| entry.class == class)
             .map(|entry| entry.base)
     }
 }

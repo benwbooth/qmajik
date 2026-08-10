@@ -5,16 +5,18 @@
 //! final game composition dispatches them without rebuilding C function
 //! pointer tables or indexing serialized bytes.
 
+use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::cellrm::{
     add_node_chain_to_cell, cell_transmits_sight, remove_cell_link, CellGameServices, RenderedGlyph,
 };
 use crate::commands::CommandGameServices;
 use crate::model::{
-    Actor, ActorStateFlags, Direction, EffectFlags, EffectRecord, GameInt, GameState, GameWord, Id,
-    Item, ItemFlags, Position, TerrainKind,
+    action_definition_from_record_kind, ActionDefinitionFlags, Actor, ActorAttribute, ActorModes,
+    ActorStateFlags, Direction, EffectFlags, EffectRecord, GameInt, GameState, GameWord, Id, Item,
+    ItemFlags, Position, TerrainGlyph, TerrainKind,
 };
 use crate::navall::{left_turn, right_turn};
-use crate::platform::SoundEffect;
+use crate::platform::{GameKey, SoundEffect};
 use crate::poolmem::{allocate_pool_record, free_record_chain, PoolState};
 
 const FIRST_INTERIOR_COORDINATE: GameInt = 1;
@@ -22,7 +24,6 @@ const LAST_INTERIOR_ROW: GameInt = 98;
 const LAST_INTERIOR_COLUMN: GameInt = 48;
 const LAST_MAP_ROW: GameInt = 99;
 const LAST_MAP_COLUMN: GameInt = 49;
-const MASTER_VARIANT_INDEX_MASK: GameWord = 32_767;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// Entity category supplied to a definition handler.
@@ -367,7 +368,8 @@ pub fn update_cell_record_amount(
 }
 
 fn definition_id(game: &GameState, source: Id<EffectRecord>) -> u16 {
-    game.effects.get(source).kind & MASTER_VARIANT_INDEX_MASK
+    action_definition_from_record_kind(game.effects.get(source).kind)
+        .expect("definition handlers receive an action identity")
 }
 
 fn draw_definition_glyph(
@@ -554,7 +556,6 @@ pub fn apply_bounded_area(
     mut radius: GameInt,
     center: Position,
 ) {
-    const DRAWS_BOUNDARY: GameWord = 16;
     let minimum_row = clamp_map_row(GameInt::from(center.row) - radius);
     let maximum_row = clamp_map_row(GameInt::from(center.row) + radius);
     let minimum_column = clamp_map_column(GameInt::from(center.column) - radius);
@@ -563,7 +564,11 @@ pub fn apply_bounded_area(
     if radius > 4 && definition_id > 5 {
         radius = 5;
     }
-    let pass_walled = game.type_catalog.required_action(definition_id).flags & DRAWS_BOUNDARY != 0;
+    let pass_walled = game
+        .type_catalog
+        .required_action(definition_id)
+        .flags
+        .contains(ActionDefinitionFlags::DRAWS_BOUNDARY);
     for row in minimum_row..=maximum_row {
         mark_line_path(
             game,
@@ -646,8 +651,6 @@ pub fn spread_map_effect(
     source: Id<EffectRecord>,
     center: Position,
 ) {
-    const REVERSES_AMOUNT: GameWord = 128;
-    const DRAWS_BOUNDARY: GameWord = 16;
     let definition_id = definition_id(game, source);
     let definition = game.type_catalog.required_action(definition_id).clone();
     let source_record = game.effects.get(source).clone();
@@ -659,12 +662,17 @@ pub fn spread_map_effect(
     let maximum_row = clamp_map_row(GameInt::from(center.row) + radius);
     let minimum_column = clamp_map_column(GameInt::from(center.column) - radius);
     let maximum_column = clamp_map_column(GameInt::from(center.column) + radius);
-    let polarity = if definition.flags & REVERSES_AMOUNT != 0 {
+    let polarity = if definition
+        .flags
+        .contains(ActionDefinitionFlags::NEGATES_AMOUNT)
+    {
         1
     } else {
         GameWord::MAX
     };
-    let pass_walled = definition.flags & DRAWS_BOUNDARY != 0;
+    let pass_walled = definition
+        .flags
+        .contains(ActionDefinitionFlags::DRAWS_BOUNDARY);
     for row in minimum_row..=maximum_row {
         mark_line_path(
             game,
@@ -911,24 +919,62 @@ pub fn visible_actor_reaction(
     services: &mut impl TypeGameServices,
     actor: Id<Actor>,
 ) {
-    const CREATURE_DISGUISE: GameWord = 1_085;
-    const TRUE_SIGHT: GameWord = 57;
-    const BROADCAST_REACTIONS: [usize; 4] = [0, 2, 5, 11];
-    const REACTIONS: [&str; 13] = [
-        " screams in pain",
-        " jerks and twitches",
-        " spins and shrieks",
-        " jumps in anger",
-        " hisses",
-        " growls",
-        " considers running away",
-        " sways back and forth",
-        " looks aggressive",
-        " flinches",
-        " throws a tantrum",
-        " moans in agony",
-        " charges",
-    ];
+    #[derive(Clone, Copy)]
+    enum Reaction {
+        Scream,
+        Twitch,
+        Spin,
+        Jump,
+        Hiss,
+        Growl,
+        ConsiderFleeing,
+        Sway,
+        Aggressive,
+        Flinch,
+        Tantrum,
+        Moan,
+        Charge,
+    }
+
+    impl Reaction {
+        const ALL: [Self; 13] = [
+            Self::Scream,
+            Self::Twitch,
+            Self::Spin,
+            Self::Jump,
+            Self::Hiss,
+            Self::Growl,
+            Self::ConsiderFleeing,
+            Self::Sway,
+            Self::Aggressive,
+            Self::Flinch,
+            Self::Tantrum,
+            Self::Moan,
+            Self::Charge,
+        ];
+
+        const fn message(self) -> &'static str {
+            match self {
+                Self::Scream => " screams in pain",
+                Self::Twitch => " jerks and twitches",
+                Self::Spin => " spins and shrieks",
+                Self::Jump => " jumps in anger",
+                Self::Hiss => " hisses",
+                Self::Growl => " growls",
+                Self::ConsiderFleeing => " considers running away",
+                Self::Sway => " sways back and forth",
+                Self::Aggressive => " looks aggressive",
+                Self::Flinch => " flinches",
+                Self::Tantrum => " throws a tantrum",
+                Self::Moan => " moans in agony",
+                Self::Charge => " charges",
+            }
+        }
+
+        const fn broadcasts_position(self) -> bool {
+            matches!(self, Self::Scream | Self::Spin | Self::Growl | Self::Moan)
+        }
+    }
     let Some(hero) = game.hero else {
         return;
     };
@@ -944,11 +990,14 @@ pub fn visible_actor_reaction(
     }
     let disguised = game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, CREATURE_DISGUISE)
+        .find_by_kind(
+            game.actors.get(actor).effects,
+            EffectKindId::CreatureDisguise.id(),
+        )
         .is_some()
         && game
             .effects
-            .find_by_kind(game.actors.get(hero).effects, TRUE_SIGHT)
+            .find_by_kind(game.actors.get(hero).effects, EffectKindId::TrueSight.id())
             .is_none();
     let subject = if disguised {
         "The Human".to_owned()
@@ -963,11 +1012,12 @@ pub fn visible_actor_reaction(
         let kind = game.actors.get(actor).kind_index;
         format!("The {}", game.bestiary.required_species(kind).name)
     };
-    let choice = (services.random_below(REACTIONS.len() as GameInt) - 1) as usize;
-    if BROADCAST_REACTIONS.contains(&choice) {
+    let choice =
+        Reaction::ALL[(services.random_below(Reaction::ALL.len() as GameInt) - 1) as usize];
+    if choice.broadcasts_position() {
         create_actor_position_record(pool, game, services, actor);
     }
-    services.write_message_line(&format!("{subject}{}", REACTIONS[choice]));
+    services.write_message_line(&format!("{subject}{}", choice.message()));
 }
 
 /// Broadcast a short-lived kind-0x8092 record (top bit set: the low bits
@@ -982,13 +1032,12 @@ pub fn create_actor_position_record(
     services: &mut impl TypeGameServices,
     actor: Id<Actor>,
 ) {
-    const NOISE_EFFECT_KIND: GameWord = 32_768 | 146;
     const NOISE_EFFECT_MAGNITUDE: GameInt = 15;
     const NOISE_EFFECT_RADIUS: GameInt = 12;
     services.play_sound_effect(SoundEffect::SweepsThree);
     let effect = allocate_pool_record(pool, game);
     *game.effects.get_mut(effect) = EffectRecord {
-        kind: NOISE_EFFECT_KIND,
+        kind: ActionId::WakeupArea.record_kind(),
         magnitude: NOISE_EFFECT_MAGNITUDE,
         ..EffectRecord::default()
     };
@@ -1017,13 +1066,14 @@ pub fn select_terrain_direction(
     actor: Id<Actor>,
     direction: Direction,
 ) -> Option<Direction> {
-    const CONCEALED_ITEM_EFFECT: GameWord = 85;
-    const TWO_WAY_CLASS: usize = 2;
-    const THREE_WAY_CLASS: usize = 3;
+    const TWO_OPEN_DIRECTIONS: usize = 2;
+    const THREE_OPEN_DIRECTIONS: usize = 3;
     let position = game.actors.get(actor).position;
     if let Some(item) = game.map.cell(position).floor_items {
-        game.effects
-            .find_by_kind(game.items.get(item).effects, CONCEALED_ITEM_EFFECT)?;
+        game.effects.find_by_kind(
+            game.items.get(item).effects,
+            EffectKindId::ConcealedItem.id(),
+        )?;
     }
     let forward = stepped(position, direction)?;
     if game.map.cell(forward).actor.is_some() {
@@ -1058,8 +1108,8 @@ pub fn select_terrain_direction(
         stepped(position, opposite(direction)).map(|behind| count_adjacent_kind_two(game, behind));
     let forward_class = count_adjacent_kind_two(game, forward);
     if path_is_open {
-        if current_class == TWO_WAY_CLASS
-            || (current_class == THREE_WAY_CLASS && forward_class == TWO_WAY_CLASS)
+        if current_class == TWO_OPEN_DIRECTIONS
+            || (current_class == THREE_OPEN_DIRECTIONS && forward_class == TWO_OPEN_DIRECTIONS)
         {
             return Some(direction);
         }
@@ -1103,11 +1153,10 @@ pub fn update_actor_directed_walk(
     actor: Id<Actor>,
     action: Id<EffectRecord>,
 ) -> bool {
-    const ESCAPE_KEY: u16 = 27;
     const DIRECTION_ROLL: GameInt = 9;
     const CENTER_DIRECTION: GameInt = 5;
-    const SCROLL_MODE: GameInt = 4;
-    if services.keyboard_key_ready() && services.read_key_code() == ESCAPE_KEY {
+    const SCROLL_MARGIN: GameInt = 4;
+    if services.keyboard_key_ready() && services.read_key_code() == GameKey::Escape.code() {
         detach_actor_effect(pool, game, actor, action);
         game.actors.get_mut(actor).stored_moves =
             game.actors.get(actor).stored_moves.wrapping_add(1);
@@ -1136,14 +1185,14 @@ pub fn update_actor_directed_walk(
         if game.hero == Some(actor) {
             refresh_actor_view_edges(game, services, actor);
         }
-        if services.adjust_scrolling_view(game, actor, Some(direction), SCROLL_MODE) {
+        if services.adjust_scrolling_view(game, actor, Some(direction), SCROLL_MARGIN) {
             detach_actor_effect(pool, game, actor, action);
             return true;
         }
     }
     if !moved {
         detach_actor_effect(pool, game, actor, action);
-        services.adjust_scrolling_view(game, actor, Some(direction), SCROLL_MODE);
+        services.adjust_scrolling_view(game, actor, Some(direction), SCROLL_MARGIN);
         return false;
     }
     match select_terrain_direction(game, actor, direction) {
@@ -1163,7 +1212,6 @@ fn update_sight_square(
     noticed: bool,
 ) {
     const BLANK: u8 = b' ';
-    const WALL_GLYPH: u8 = 219;
     let known = game.map.cell(position).screen.glyph;
     if noticed && known == BLANK {
         game.map.cell_mut(position).screen.display_dirty = true;
@@ -1186,7 +1234,7 @@ fn update_sight_square(
                 game.map.cell_mut(position).screen.display_dirty = false;
             }
         } else {
-            if known != WALL_GLYPH {
+            if known != TerrainGlyph::Wall.code() {
                 game.map.cell_mut(position).screen.glyph = BLANK;
             }
             if CellGameServices::position_is_in_view(services, game, position) {
@@ -1204,7 +1252,7 @@ fn update_sight_square(
         }
     } else if !noticed
         && known != BLANK
-        && known != WALL_GLYPH
+        && known != TerrainGlyph::Wall.code()
         && CellGameServices::position_is_in_view(services, game, position)
     {
         game.map.cell_mut(position).screen.glyph = BLANK;
@@ -1400,17 +1448,17 @@ fn action_strength(
     services: &mut impl TypeGameServices,
     actor: Id<Actor>,
 ) -> GameInt {
-    const INTELLIGENCE_TAG: GameWord = 1_051;
     const STAT_MULTIPLIER: GameInt = 10;
     const LEVEL_MULTIPLIER: GameInt = 5;
     const MINIMUM_STRENGTH: GameInt = 10;
-    const INTELLIGENCE_STAT: usize = 3;
-    let base = GameInt::from(game.actors.get(actor).stats.base_stats[INTELLIGENCE_STAT]);
+    let base = GameInt::from(
+        game.actors.get(actor).stats.base_stats[ActorAttribute::Intelligence.index()],
+    );
     let adjusted = crate::itemcmd::ItemCommandGameServices::total_actor_effect(
         services,
         game,
         actor,
-        INTELLIGENCE_TAG,
+        EffectTagId::Intelligence.id(),
         base,
     );
     (adjusted * STAT_MULTIPLIER + GameInt::from(game.actors.get(actor).level) * LEVEL_MULTIPLIER)
@@ -1600,13 +1648,15 @@ pub fn dispatch_kind_descriptor(
 }
 
 fn floor_group_heads(game: &GameState, mut item: Option<Id<Item>>) -> Vec<Id<Item>> {
-    const CONCEALED_ITEM_EFFECT: GameWord = 85;
     let mut groups = Vec::new();
     while let Some(head) = item {
         if !game.items.get(head).flags.contains(ItemFlags::IN_PILE)
             && game
                 .effects
-                .find_by_kind(game.items.get(head).effects, CONCEALED_ITEM_EFFECT)
+                .find_by_kind(
+                    game.items.get(head).effects,
+                    EffectKindId::ConcealedItem.id(),
+                )
                 .is_none()
         {
             groups.push(head);
@@ -1651,9 +1701,7 @@ pub fn dispatch_item_action(
     item: Id<EffectRecord>,
 ) -> GameInt {
     const ADJACENT_DISTANCE: GameInt = 1;
-    const ESCAPE_KEY: u16 = 27;
-    const TARGETING_MODE: GameInt = 4;
-    const TOUCH_BLOCKED_MODE: u8 = 32;
+    const TARGETING_SCROLL_MARGIN: GameInt = 4;
     let Some(actor) = actor else {
         services.write_message_line("taoe1");
         return 0;
@@ -1661,7 +1709,7 @@ pub fn dispatch_item_action(
     let target = loop {
         if game.hero == Some(actor) {
             services.write_message_line("touch what?");
-            services.adjust_scrolling_view(game, actor, None, TARGETING_MODE);
+            services.adjust_scrolling_view(game, actor, None, TARGETING_SCROLL_MARGIN);
         }
         let Some(position) = services.resolve_record_position(game, actor) else {
             if game.hero == Some(actor) {
@@ -1737,13 +1785,13 @@ pub fn dispatch_item_action(
         while !matches!(location, b'f' | b'e') {
             services.write_message_line("touch item on (f)loor or in your (e)quipment? <esc>");
             let key = services.read_key_code();
-            if key == ESCAPE_KEY {
+            if key == GameKey::Escape.code() {
                 return 0;
             }
             location = key as u8;
         }
         if location == b'f' {
-            if game.actors.get(actor).modes.contains(TOUCH_BLOCKED_MODE) {
+            if game.actors.get(actor).modes.contains(ActorModes::LEVITATED) {
                 services.write_message_line("you are levitated and cannot touch the ground");
                 return 0;
             }
@@ -1828,7 +1876,7 @@ pub fn dispatch_item_action(
         );
         return 1;
     }
-    if game.actors.get(actor).modes.contains(TOUCH_BLOCKED_MODE) && game.hero == Some(actor) {
+    if game.actors.get(actor).modes.contains(ActorModes::LEVITATED) && game.hero == Some(actor) {
         services.write_message_line("you are levitated and cannot touch the ground");
         return 0;
     }

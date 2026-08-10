@@ -6,62 +6,26 @@
 //! without C menu globals, segmented pointers, or byte-offset data access.
 
 use crate::actorsys::{destroy_actor, ActorGameServices};
+use crate::catalog_symbols::{EffectKindId, EffectTagId};
 use crate::cellrm::add_object_chain_to_cell;
 use crate::model::{
-    Actor, ActorModes, ActorStateFlags, Direction, EffectRecord, GameInt, GameState, GameWord, Id,
-    Item, ItemFlags, ItemKindCapabilities, Position, TerrainKind,
+    action_definition_from_record_kind, Actor, ActorAttribute, ActorModes, ActorStateFlags,
+    Direction, EffectFlags, EffectRecord, GameInt, GameState, GameWord, Id, Item,
+    ItemCategoryFlags, ItemDescriptorFlags, ItemFlags, ItemKindCapabilities, Position, TerrainKind,
 };
 use crate::navall::{direction_from_delta, direction_from_roll, left_turn, right_turn};
-use crate::platform::{KeyCode, SoundEffect};
+use crate::platform::{GameKey, SoundEffect};
 use crate::poolmem::{allocate_pool_record, free_record_chain, release_item_chain, PoolState};
+use crate::runtime::dispatch::DefinitionHandler;
 use crate::worldsys::format_item_display_name;
 
 const OBJECT_MENU_PAGE_ENTRIES: usize = 14;
-const KEY_ESCAPE: KeyCode = 27;
-const KEY_ENTER: KeyCode = 13;
-const KEY_PERIOD: KeyCode = b'.' as KeyCode;
-const KEY_NEXT_PAGE: KeyCode = b' ' as KeyCode;
-const KEY_PREVIOUS_PAGE: KeyCode = b'-' as KeyCode;
-const KEY_HOME: KeyCode = 327;
-const KEY_UP: KeyCode = 328;
-const KEY_PAGE_UP: KeyCode = 329;
-const KEY_LEFT: KeyCode = 331;
-const KEY_RIGHT: KeyCode = 333;
-const KEY_END: KeyCode = 335;
-const KEY_DOWN: KeyCode = 336;
-const KEY_PAGE_DOWN: KeyCode = 337;
-const KEY_DELETE: KeyCode = 339;
 
 const MAP_LAST_ROW: i16 = 99;
 const MAP_LAST_COLUMN: i16 = 49;
 const VIEW_LAST_TOP: i16 = 76;
 const VIEW_LAST_LEFT: i16 = 34;
 
-const EFFECT_QUANTITY: GameWord = 10;
-const EFFECT_FOLLOWER_POSITION: GameWord = 88;
-const EFFECT_HUNGER: GameWord = 89;
-const EFFECT_FOOD_ABUSE: GameWord = 129;
-const EFFECT_CONFUSION: GameWord = 137;
-const EFFECT_WANDERING: GameWord = 26;
-const TAG_FASTENED_ITEM: GameWord = 1_003;
-const TAG_ON_TAKE_OFF: GameWord = 1_002;
-const TAG_DEPARTURE: GameWord = 1_006;
-const TAG_PRE_ACTION_PHASE: GameWord = 1_022;
-const TAG_ACTION_PHASE: GameWord = 1_044;
-const TAG_PACE: GameWord = 1_048;
-const TAG_ITEM_SHATTER: GameWord = 1_052;
-const TAG_TAUGHT_SPELL: GameWord = 1_047;
-const TAG_STRENGTH: GameWord = 1_030;
-const TAG_DEXTERITY: GameWord = 1_054;
-const HANDLER_FOOD_ABUSE: i16 = 134;
-const HANDLER_WANDERING: i16 = 165;
-const CATEGORY_QUAFFABLE: GameWord = 0x2000;
-const MASTER_VARIANT_MARK: GameWord = 0x8000;
-const MASTER_VARIANT_INDEX_MASK: GameWord = 0x7fff;
-const RECORD_RUN_CONTINUES: GameWord = 1;
-
-const STAT_STRENGTH: usize = 0;
-const STAT_DEXTERITY: usize = 1;
 const POOL_BLOCK_BYTES: usize = 4_096;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -212,7 +176,7 @@ pub fn select_applicable_object(
             recovered_single_choice = Some(item);
         }
         if let Some(item) = equipment.left_hand() {
-            if Some(item) != equipment.items[crate::model::EquipmentSlots::SHIELD_ARM]
+            if Some(item) != equipment.items[crate::model::EquipmentSlot::ShieldArm.index()]
                 && Some(item) != equipment.right_hand()
             {
                 candidates.push(item_menu_entry(
@@ -305,10 +269,10 @@ pub fn pick_menu_object<T: Copy>(
         if key <= u16::from(u8::MAX) {
             services.echo_menu_key(key as u8);
         }
-        if key == KEY_ESCAPE {
+        if key == GameKey::Escape.code() {
             return None;
         }
-        if key == KEY_NEXT_PAGE && entries.len() > OBJECT_MENU_PAGE_ENTRIES {
+        if key == GameKey::Space.code() && entries.len() > OBJECT_MENU_PAGE_ENTRIES {
             if last + OBJECT_MENU_PAGE_ENTRIES < entries.len() {
                 last += OBJECT_MENU_PAGE_ENTRIES;
                 first += OBJECT_MENU_PAGE_ENTRIES;
@@ -316,7 +280,7 @@ pub fn pick_menu_object<T: Copy>(
                 last = entries.len() - 1;
                 first = last - OBJECT_MENU_PAGE_ENTRIES;
             }
-        } else if key == KEY_PREVIOUS_PAGE && entries.len() > OBJECT_MENU_PAGE_ENTRIES {
+        } else if key == GameKey::Minus.code() && entries.len() > OBJECT_MENU_PAGE_ENTRIES {
             if first >= OBJECT_MENU_PAGE_ENTRIES {
                 first -= OBJECT_MENU_PAGE_ENTRIES;
                 last -= OBJECT_MENU_PAGE_ENTRIES;
@@ -383,10 +347,13 @@ pub fn pick_map_target(
             continue;
         }
         let key = services.read_key_code();
-        if matches!(key, KEY_ENTER | KEY_PERIOD | KEY_DELETE) {
+        if matches!(
+            GameKey::from_code(key),
+            Some(GameKey::Enter | GameKey::Period | GameKey::Delete)
+        ) {
             return Some(position);
         }
-        if key == KEY_ESCAPE {
+        if key == GameKey::Escape.code() {
             return None;
         }
         let saved = game.viewport;
@@ -394,15 +361,15 @@ pub fn pick_map_target(
         let mut view_left = i16::from(game.viewport.left);
         let rows = i16::from(game.viewport.rows);
         let columns = i16::from(game.viewport.columns);
-        let (row_delta, column_delta) = match key {
-            KEY_HOME => (-1, -1),
-            KEY_UP => (0, -1),
-            KEY_PAGE_UP => (1, -1),
-            KEY_LEFT => (-1, 0),
-            KEY_RIGHT => (1, 0),
-            KEY_END => (-1, 1),
-            KEY_DOWN => (0, 1),
-            KEY_PAGE_DOWN => (1, 1),
+        let (row_delta, column_delta) = match GameKey::from_code(key) {
+            Some(GameKey::Home) => (-1, -1),
+            Some(GameKey::Up) => (0, -1),
+            Some(GameKey::PageUp) => (1, -1),
+            Some(GameKey::Left) => (-1, 0),
+            Some(GameKey::Right) => (1, 0),
+            Some(GameKey::End) => (-1, 1),
+            Some(GameKey::Down) => (0, 1),
+            Some(GameKey::PageDown) => (1, 1),
             _ => (0, 0),
         };
         if row_delta != 0 {
@@ -453,7 +420,7 @@ pub fn place_current_linked_target(
     };
     let mut target = equipment.right_hand();
     if let Some(right) = target {
-        if !services.run_item_tag_until_handled(game, right, TAG_FASTENED_ITEM) {
+        if !services.run_item_tag_until_handled(game, right, EffectTagId::FastenedItem.id()) {
             let equipment = game.actors.get_mut(actor).equipment.as_mut().unwrap();
             equipment.set_right_hand(None);
             if equipment.left_hand() == Some(right) {
@@ -473,18 +440,18 @@ pub fn place_current_linked_target(
         else {
             return false;
         };
-        if services.run_item_tag_until_handled(game, left, TAG_FASTENED_ITEM) {
+        if services.run_item_tag_until_handled(game, left, EffectTagId::FastenedItem.id()) {
             return false;
         }
         let is_shield = game.actors.get(actor).equipment.as_ref().unwrap().items
-            [crate::model::EquipmentSlots::SHIELD_ARM]
+            [crate::model::EquipmentSlot::ShieldArm.index()]
             == Some(left);
         if is_shield {
-            if services.run_item_tag_until_handled(game, left, TAG_ON_TAKE_OFF) {
+            if services.run_item_tag_until_handled(game, left, EffectTagId::OnTakeOff.id()) {
                 return false;
             }
             game.actors.get_mut(actor).equipment.as_mut().unwrap().items
-                [crate::model::EquipmentSlots::SHIELD_ARM] = None;
+                [crate::model::EquipmentSlot::ShieldArm.index()] = None;
         }
         game.actors
             .get_mut(actor)
@@ -498,7 +465,7 @@ pub fn place_current_linked_target(
         let position = game.actors.get(actor).position;
         game.items.get_mut(target).row = position.row;
         game.items.get_mut(target).column = position.column;
-        let _ = services.run_item_tag_until_handled(game, target, TAG_DEPARTURE);
+        let _ = services.run_item_tag_until_handled(game, target, EffectTagId::Departure.id());
         add_object_chain_to_cell(game, services, position, Some(target));
     }
     false
@@ -556,7 +523,10 @@ pub fn feed_actor(
         .expect("food consumption requires an actor on the item's square");
     let hunger = game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_HUNGER)
+        .find_by_kind(
+            game.actors.get(actor).effects,
+            EffectKindId::FollowerDuration.id(),
+        )
         .expect("food consumption requires the hunger effect");
     let nutrition = game
         .item_catalog
@@ -597,7 +567,10 @@ pub fn feed_actor(
         });
         if game
             .effects
-            .find_by_kind(game.actors.get(actor).effects, EFFECT_FOOD_ABUSE)
+            .find_by_kind(
+                game.actors.get(actor).effects,
+                EffectKindId::FollowerBond.id(),
+            )
             .is_none()
         {
             prepend_actor_effect(
@@ -605,10 +578,10 @@ pub fn feed_actor(
                 game,
                 actor,
                 EffectRecord {
-                    kind: EFFECT_FOOD_ABUSE,
+                    kind: EffectKindId::FollowerBond.id(),
                     magnitude: 1,
-                    tag: TAG_PRE_ACTION_PHASE,
-                    handler: HANDLER_FOOD_ABUSE,
+                    tag: EffectTagId::PreActionPhase.id(),
+                    handler: DefinitionHandler::ClearFoodAbuse.id(),
                     ..EffectRecord::default()
                 },
             );
@@ -618,9 +591,9 @@ pub fn feed_actor(
             game,
             actor,
             EffectRecord {
-                kind: EFFECT_FOOD_ABUSE,
+                kind: EffectKindId::FollowerBond.id(),
                 magnitude: 1,
-                tag: TAG_PACE,
+                tag: EffectTagId::Pace.id(),
                 ..EffectRecord::default()
             },
         );
@@ -647,20 +620,24 @@ pub fn clear_food_abuse(
 ) -> bool {
     let hunger = game
         .effects
-        .find_by_kind(game.actors.get(owner).effects, EFFECT_HUNGER)
+        .find_by_kind(
+            game.actors.get(owner).effects,
+            EffectKindId::FollowerDuration.id(),
+        )
         .expect("food-abuse cleanup requires the hunger effect");
     let fullness = game.effects.get(hunger).magnitude;
     if (40..=450).contains(&fullness) {
-        let first = game
-            .effects
-            .find_by_kind(game.actors.get(owner).effects, EFFECT_FOOD_ABUSE);
+        let first = game.effects.find_by_kind(
+            game.actors.get(owner).effects,
+            EffectKindId::FollowerBond.id(),
+        );
         if game.hero == Some(owner) && first.is_some() {
             services.write_message_line("the effects of food abuse wear off");
         }
-        while let Some(effect) = game
-            .effects
-            .find_by_kind(game.actors.get(owner).effects, EFFECT_FOOD_ABUSE)
-        {
+        while let Some(effect) = game.effects.find_by_kind(
+            game.actors.get(owner).effects,
+            EffectKindId::FollowerBond.id(),
+        ) {
             detach_actor_effect(pool, game, owner, effect);
         }
     }
@@ -723,10 +700,10 @@ pub fn hunger_progression_turn(
         if services.random_below(20) >= 2 {
             return false;
         }
-        if let Some(record) = game
-            .effects
-            .find_by_kind(game.actors.get(actor).effects, EFFECT_FOLLOWER_POSITION)
-        {
+        if let Some(record) = game.effects.find_by_kind(
+            game.actors.get(actor).effects,
+            EffectKindId::FollowerPosition.id(),
+        ) {
             services.release_bound_actor(game, actor, record);
         }
     } else if fullness < 40 {
@@ -759,7 +736,10 @@ pub fn hunger_progression_turn(
         }
         if game
             .effects
-            .find_by_kind(game.actors.get(actor).effects, EFFECT_FOOD_ABUSE)
+            .find_by_kind(
+                game.actors.get(actor).effects,
+                EffectKindId::FollowerBond.id(),
+            )
             .is_none()
         {
             prepend_actor_effect(
@@ -767,10 +747,10 @@ pub fn hunger_progression_turn(
                 game,
                 actor,
                 EffectRecord {
-                    kind: EFFECT_FOOD_ABUSE,
+                    kind: EffectKindId::FollowerBond.id(),
                     magnitude: 1,
-                    tag: TAG_PRE_ACTION_PHASE,
-                    handler: HANDLER_FOOD_ABUSE,
+                    tag: EffectTagId::PreActionPhase.id(),
+                    handler: DefinitionHandler::ClearFoodAbuse.id(),
                     ..EffectRecord::default()
                 },
             );
@@ -780,9 +760,9 @@ pub fn hunger_progression_turn(
             game,
             actor,
             EffectRecord {
-                kind: EFFECT_FOOD_ABUSE,
+                kind: EffectKindId::FollowerBond.id(),
                 magnitude: -1,
-                tag: TAG_STRENGTH,
+                tag: EffectTagId::Strength.id(),
                 ..EffectRecord::default()
             },
         );
@@ -933,8 +913,8 @@ pub fn appraise_actor(
     let capacity = services.total_actor_effect(
         game,
         target,
-        TAG_STRENGTH,
-        GameInt::from(game.actors.get(target).stats.base_stats[STAT_STRENGTH]),
+        EffectTagId::Strength.id(),
+        GameInt::from(game.actors.get(target).stats.base_stats[ActorAttribute::Strength.index()]),
     ) * 10
         + 50;
     services.write_message_line(&format!("he can carry {capacity} lbs"));
@@ -1099,10 +1079,10 @@ pub fn move_toward_linked_actor(
         game,
         actor,
         EffectRecord {
-            kind: EFFECT_WANDERING,
+            kind: EffectKindId::Wandering.id(),
             magnitude: services.random_below(9),
-            tag: TAG_ACTION_PHASE,
-            handler: HANDLER_WANDERING,
+            tag: EffectTagId::ActionPhase.id(),
+            handler: DefinitionHandler::UpdateActorWandering.id(),
             ..EffectRecord::default()
         },
     );
@@ -1142,7 +1122,7 @@ fn matching_actor_items(game: &GameState, actor: Id<Actor>, category: GameWord) 
             }
         }
         if let Some(left) = equipment.left_hand() {
-            if Some(left) != equipment.items[crate::model::EquipmentSlots::SHIELD_ARM]
+            if Some(left) != equipment.items[crate::model::EquipmentSlot::ShieldArm.index()]
                 && Some(left) != equipment.right_hand()
                 && descriptor_matches_category(game, left, category)
             {
@@ -1179,14 +1159,14 @@ fn unlink_inventory_chain(
     let position = game.actors.get(actor).position;
     let descriptor_stops = {
         let item = game.items.get(first);
-        game.item_catalog.kind(item.item_class, item.kind).variants[usize::from(item.variant)].flags
-            & MASTER_VARIANT_MARK
-            != 0
+        game.item_catalog.kind(item.item_class, item.kind).variants[usize::from(item.variant)]
+            .flags
+            .contains(ItemDescriptorFlags::ANCHORS_PILE_OR_STOPS_EFFECTS)
     };
     let mut last = first;
     game.items.get_mut(last).row = position.row;
     game.items.get_mut(last).column = position.column;
-    let _ = services.run_item_tag_until_handled(game, first, 1_008);
+    let _ = services.run_item_tag_until_handled(game, first, EffectTagId::EntityArrival.id());
     if descriptor_stops {
         while let Some(next) = game.items.get(last).next {
             if !game.items.get(next).flags.contains(ItemFlags::IN_PILE) {
@@ -1260,7 +1240,7 @@ pub fn quaff_item(
     }
     if game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_CONFUSION)
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::Confusion.id())
         .is_some()
     {
         services.write_message_line("too confused to quaff!");
@@ -1292,7 +1272,7 @@ pub fn quaff_item(
         services.write_message_line("You have no hands!");
         return false;
     }
-    let choices = matching_actor_items(game, actor, CATEGORY_QUAFFABLE);
+    let choices = matching_actor_items(game, actor, ItemCategoryFlags::QUAFFABLE.bits());
     if choices.is_empty() {
         services.write_message_line("No applicable objects");
         return false;
@@ -1305,7 +1285,7 @@ pub fn quaff_item(
     services.write_message_line(&format!("You drink the{display_name}"));
     let quantity = game
         .effects
-        .find_by_kind(game.items.get(item).effects, EFFECT_QUANTITY);
+        .find_by_kind(game.items.get(item).effects, EffectKindId::Quantity.id());
     game.items.get_mut(item).row = position.row;
     game.items.get_mut(item).column = position.column;
     let final_dose = quantity.is_none_or(|record| game.effects.get(record).magnitude == 1);
@@ -1318,8 +1298,10 @@ pub fn quaff_item(
             let dexterity = services.total_actor_effect(
                 game,
                 actor,
-                TAG_DEXTERITY,
-                GameInt::from(game.actors.get(actor).stats.base_stats[STAT_DEXTERITY]),
+                EffectTagId::Dexterity.id(),
+                GameInt::from(
+                    game.actors.get(actor).stats.base_stats[ActorAttribute::Dexterity.index()],
+                ),
             );
             if services.random_below(100) > dexterity * 6 {
                 services.write_message_line("your hands twitch");
@@ -1334,11 +1316,11 @@ pub fn quaff_item(
         if equipment.left_hand() == Some(item) {
             equipment.set_left_hand(None);
         }
-        let _ = services.run_item_tag_until_handled(game, item, TAG_ITEM_SHATTER);
+        let _ = services.run_item_tag_until_handled(game, item, EffectTagId::ItemShatter.id());
         release_item_chain(pool, game, Some(item));
     } else {
         game.effects.get_mut(quantity.unwrap()).magnitude -= 1;
-        let _ = services.run_item_tag_until_handled(game, item, TAG_ITEM_SHATTER);
+        let _ = services.run_item_tag_until_handled(game, item, EffectTagId::ItemShatter.id());
     }
     let pace = services.pace_after_effects(game, actor);
     game.actors.get_mut(actor).stored_moves += pace;
@@ -1354,7 +1336,10 @@ fn invoked_item_choices(game: &GameState, actor: Id<Actor>) -> Vec<Id<Item>> {
         while let Some(current) = item {
             if game
                 .effects
-                .find_by_tag(game.items.get(current).effects, TAG_TAUGHT_SPELL)
+                .find_by_tag(
+                    game.items.get(current).effects,
+                    EffectTagId::TaughtSpell.id(),
+                )
                 .is_some()
             {
                 choices.push(current);
@@ -1394,7 +1379,7 @@ pub fn invoke_equipped_abilities(
     }
     if game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_CONFUSION)
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::Confusion.id())
         .is_some()
     {
         services.write_message_line("too confused to invoke!");
@@ -1414,9 +1399,10 @@ pub fn invoke_equipped_abilities(
     };
     let mut effect = game
         .effects
-        .find_by_tag(game.items.get(item).effects, TAG_TAUGHT_SPELL);
+        .find_by_tag(game.items.get(item).effects, EffectTagId::TaughtSpell.id());
     while let Some(current) = effect {
-        let id = game.effects.get(current).kind & MASTER_VARIANT_INDEX_MASK;
+        let id = action_definition_from_record_kind(game.effects.get(current).kind)
+            .expect("a taught-spell record stores an action definition");
         let action = game.type_catalog.required_action(id).clone();
         services.write_message_line(action.name);
         if game.actors.get(actor).stats.mana < action.mana_cost {
@@ -1438,9 +1424,10 @@ pub fn invoke_equipped_abilities(
             return true;
         }
         game.actors.get_mut(actor).stats.mana -= action.mana_cost;
-        effect = game
-            .effects
-            .find_by_tag(game.effects.get(current).next, TAG_TAUGHT_SPELL);
+        effect = game.effects.find_by_tag(
+            game.effects.get(current).next,
+            EffectTagId::TaughtSpell.id(),
+        );
     }
     let pace = services.pace_after_effects(game, actor) / 2 + 1;
     game.actors.get_mut(actor).stored_moves += pace;
@@ -1451,11 +1438,11 @@ fn intrinsic_ability_choices(game: &GameState, actor: Id<Actor>) -> Vec<Id<Effec
     let mut choices = Vec::new();
     let mut ability = game.actors.get(actor).effects;
     while let Some(current) = ability {
-        if game.effects.get(current).kind & MASTER_VARIANT_MARK != 0 {
+        if action_definition_from_record_kind(game.effects.get(current).kind).is_some() {
             choices.push(current);
         }
         let mut end = current;
-        while game.effects.get(end).flags.contains(RECORD_RUN_CONTINUES) {
+        while game.effects.get(end).flags.contains(EffectFlags::CHAINED) {
             let Some(next) = game.effects.get(end).next else {
                 return choices;
             };
@@ -1493,11 +1480,11 @@ pub fn invoke_item_or_ability(
     let key = loop {
         services.write_message_line("Invoke (i)tem or (a)bility or <ESC>? ");
         let key = services.read_key_code();
-        if matches!(key, KEY_ESCAPE | 97 | 105) {
+        if key == GameKey::Escape.code() || matches!(key, 97 | 105) {
             break key;
         }
     };
-    if key == KEY_ESCAPE {
+    if key == GameKey::Escape.code() {
         return false;
     }
     if key == u16::from(b'i') {

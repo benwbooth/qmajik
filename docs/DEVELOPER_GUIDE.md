@@ -183,6 +183,9 @@ The source follows these rules:
   them. Constants shared by genuine consumers live in a shared module; a local
   implementation detail remains local.
 
+The exhaustive per-file review and the reason each remaining category is not
+an enum are recorded in [RUST_CONSTANT_AUDIT.md](RUST_CONSTANT_AUDIT.md).
+
 The DOS C build follows C89. It can use `enum` and `typedef`, but not C99 fixed
 width types from `<stdint.h>`. Its semantic typedefs therefore live in shared
 headers and are chosen so Turbo C retains the original widths. The Rust model

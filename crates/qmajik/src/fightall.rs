@@ -7,6 +7,7 @@
 //! is expressed as an explicit host service.
 
 use crate::actorsys::{destroy_actor, find_random_nearby_object};
+use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::cellrm::{
     add_node_chain_to_cell, detach_object_chain, place_on_map, unlink_cell_link, CellGameServices,
     RenderedGlyph,
@@ -18,67 +19,27 @@ use crate::itemall::{
 };
 use crate::menuall::{resolve_record_position, MenuGameServices};
 use crate::model::{
-    Actor, ActorStateFlags, Direction, EffectFlags, EffectRecord, EventCallback, EventRecord,
-    GameInt, GameState, GameWord, Id, Item, ItemFlags, ItemKindCapabilities, Position, TerrainKind,
+    action_definition_from_record_kind, Actor, ActorAttribute, ActorStateFlags, Direction,
+    EffectFlags, EffectRecord, EquipmentSlot, EventCallback, EventRecord, GameInt, GameState,
+    GameWord, Id, Item, ItemFlags, ItemKindCapabilities, Position, TerrainGlyph, TerrainKind,
 };
 use crate::navall::{direction_from_delta, direction_from_roll};
 use crate::platform::SoundEffect;
 use crate::poolmem::{
     allocate_pool_record, free_record_chain, release_item_chain, take_holder_of_record,
 };
+use crate::runtime::dispatch::DefinitionHandler;
 use crate::worldsys::{attach_item_effect, format_item_display_name, WorldGameServices};
 
-const MASTER_VARIANT_MARK: GameWord = 32_768;
-const MASTER_VARIANT_INDEX_MASK: GameWord = 32_767;
-const RECORD_RUN_CONTINUES: GameWord = EffectFlags::CHAINED;
 const PERCENT_ROLL_FACES: GameInt = 100;
 const RANDOM_RESULT_BASE: GameInt = 1;
 const COMPASS_ROLL_FACES: GameInt = 9;
 const PACKED_ROW_SHIFT: u32 = 8;
 const LOW_BYTE_MASK: GameWord = 255;
 
-const EFFECT_ENCHANTMENT: GameWord = 4;
-const EFFECT_FIRE_RESISTANCE: GameWord = 9;
-const EFFECT_ITEM_FLIGHT: GameWord = 11;
-const EFFECT_GRIP_RESISTANCE: GameWord = 29;
-const EFFECT_REMOVED_ON_HIT: GameWord = 26;
-const EFFECT_FLIGHT_TARGET: GameWord = 63;
-const EFFECT_COLD_RESISTANCE: GameWord = 65;
-const EFFECT_GENERATED_FIELD_UPKEEP: GameWord = 70;
-const EFFECT_FIELD_POSITION: GameWord = 71;
-const EFFECT_FIELD_UPKEEP: GameWord = 72;
-const EFFECT_ACID_RESISTANCE: GameWord = 68;
-const EFFECT_CONCEALED_ITEM: GameWord = 85;
-const EFFECT_HAZARD: GameWord = 86;
-const EFFECT_REVIVAL: GameWord = 126;
-const EFFECT_CONFUSION: GameWord = 137;
-const EFFECT_NAME_SLOT: GameWord = 149;
-const EFFECT_MAP_FIELD: GameWord = 1_065;
-const EFFECT_BLOCKS_CELL: GameWord = 1_116;
-
-const TAG_ARRIVAL: GameWord = 1_009;
-const TAG_FIELD_CREATURE_EFFECT: GameWord = 1_009;
-const TAG_PRE_ACTION_PHASE: GameWord = 1_022;
-const TAG_ITEM_IMPACT: GameWord = 1_026;
-const TAG_TOUCH_PRIMARY: GameWord = 1_029;
-const TAG_STRENGTH: GameWord = 1_030;
-const TAG_TO_HIT_BONUS: GameWord = 1_032;
-const TAG_DAMAGE_BONUS: GameWord = 1_033;
-const TAG_ARMOUR_OR_POWER: GameWord = 1_034;
-const TAG_FIELD_UPKEEP: GameWord = 1_043;
-const TAG_PACE: GameWord = 1_048;
-const TAG_DEXTERITY: GameWord = 1_054;
-const TAG_MAP_FIELD: GameWord = 1_118;
-const TAG_CONSTITUTION: GameWord = 1_121;
-
-const HANDLER_MAP_FIELD: GameInt = 17;
-const HANDLER_GUARDED_EFFECT: GameInt = 45;
-const HANDLER_FIELD_UPKEEP: GameInt = 151;
-
 const FIRST_INTERIOR_COORDINATE: GameInt = 1;
 const LAST_INTERIOR_ROW: GameInt = 98;
 const LAST_INTERIOR_COLUMN: GameInt = 48;
-const WALL_GLYPH: u8 = 219;
 
 #[derive(Clone, Debug, Default)]
 /// Persistent state for fight operations.
@@ -198,13 +159,13 @@ fn schedule_record_event(
     held_item: Option<Id<Item>>,
     held_effect: Id<EffectRecord>,
     delay: GameInt,
-    callback: GameInt,
+    callback: EventCallback,
     argument: GameInt,
 ) {
     let event = game.event_records.insert(EventRecord {
         due_tick: game.game_clock.wrapping_add(delay),
         repeat_period,
-        callback: EventCallback::Other(callback),
+        callback,
         integer_argument: argument,
         held_effect: Some(held_effect),
         held_item,
@@ -278,7 +239,7 @@ pub fn remove_actor_record(
     while let Some(current) = cursor {
         if let Some(effect) = game
             .effects
-            .find_by_kind(game.items.get(current).effects, EFFECT_NAME_SLOT)
+            .find_by_kind(game.items.get(current).effects, EffectKindId::NameSlot.id())
         {
             let slot = game.effects.get(effect).magnitude as usize;
             if let Some(name) = game.item_catalog.name_slots.get_mut(slot) {
@@ -432,7 +393,8 @@ pub fn apply_probabilistic_actor_damage(
         {
             services.write_message_line("you are on fire");
         }
-        let damage = resistance_adjusted_damage(game, actor, EFFECT_FIRE_RESISTANCE, amount);
+        let damage =
+            resistance_adjusted_damage(game, actor, EffectKindId::FireResistance.id(), amount);
         if services.random_below(MESSAGE_ROLL_FACES) < APPLY_DAMAGE_ROLL_LIMIT {
             subtract_actor_hit_points(game, actor, damage);
             if game.hero == Some(actor) {
@@ -486,7 +448,8 @@ pub fn apply_actor_resource_drain(
             {
                 services.write_message_line("you are freezing");
             }
-            let damage = resistance_adjusted_damage(game, actor, EFFECT_COLD_RESISTANCE, amount);
+            let damage =
+                resistance_adjusted_damage(game, actor, EffectKindId::ColdResistance.id(), amount);
             subtract_actor_hit_points(game, actor, damage);
             if game.actors.get(actor).stats.hit_points < 0 {
                 destroy_combat_actor(state, game, services, actor);
@@ -607,7 +570,8 @@ pub fn resolve_weapon_impact(
         services.write_message_line(&format!("the {name} is burned by acid"));
     }
     let damage =
-        resistance_adjusted_damage(game, actor, EFFECT_ACID_RESISTANCE, magnitude) / DAMAGE_DIVISOR;
+        resistance_adjusted_damage(game, actor, EffectKindId::AcidResistance.id(), magnitude)
+            / DAMAGE_DIVISOR;
     subtract_actor_hit_points(game, actor, damage);
     if game.actors.get(actor).stats.hit_points < 0 {
         destroy_combat_actor(state, game, services, actor);
@@ -688,7 +652,7 @@ pub fn process_target_interaction(
 ) -> bool {
     if game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_CONFUSION)
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::Confusion.id())
         .is_some()
     {
         let direction = loop {
@@ -714,10 +678,10 @@ pub fn process_target_interaction(
         services.write_message_line(&format!("the {attacker_name} takes a swing at{target}"));
     }
 
-    if let Some(effect) = game
-        .effects
-        .find_by_kind(game.actors.get(quarry).effects, EFFECT_REMOVED_ON_HIT)
-    {
+    if let Some(effect) = game.effects.find_by_kind(
+        game.actors.get(quarry).effects,
+        EffectKindId::Wandering.id(),
+    ) {
         detach_single_actor_effect(state, game, quarry, effect);
     }
 
@@ -759,17 +723,14 @@ pub fn apply_range_gated_effect(
 ) -> bool {
     const ENCHANTMENT_MINIMUM: GameInt = 30;
     const ENCHANTMENT_MAXIMUM: GameInt = 36;
-    const SECONDARY_HANDLER: GameInt = 104;
     const EVENT_PERIOD: GameInt = 10;
     const EVENT_DELAY: GameInt = 1;
-    const EVENT_CALLBACK: GameInt = 110;
-    const RANGE_EFFECT_INDEX: GameWord = 18;
     if item_is_freed(game, item) || effect_is_freed(game, source) {
         return true;
     }
     let Some(enchantment) = game
         .effects
-        .find_by_kind(game.items.get(item).effects, EFFECT_ENCHANTMENT)
+        .find_by_kind(game.items.get(item).effects, EffectKindId::Enchantment.id())
     else {
         return false;
     };
@@ -782,7 +743,7 @@ pub fn apply_range_gated_effect(
         attach_item_effect(
             game,
             item,
-            MASTER_VARIANT_MARK | RANGE_EFFECT_INDEX,
+            ActionId::Burning.record_kind(),
             0,
             source_magnitude,
             0,
@@ -791,23 +752,23 @@ pub fn apply_range_gated_effect(
         let arrival = attach_item_effect(
             game,
             item,
-            MASTER_VARIANT_MARK | RANGE_EFFECT_INDEX,
+            ActionId::Burning.record_kind(),
             0,
             source_magnitude,
-            TAG_ARRIVAL,
-            SECONDARY_HANDLER,
+            EffectTagId::Arrival.id(),
+            DefinitionHandler::ApplyProbabilisticActorDamage.id(),
         );
         game.effects
             .get_mut(arrival)
             .flags
-            .replace(RECORD_RUN_CONTINUES);
+            .replace(EffectFlags::CHAINED);
         schedule_record_event(
             game,
             EVENT_PERIOD,
             Some(item),
             arrival,
             EVENT_DELAY,
-            EVENT_CALLBACK,
+            EventCallback::EffectHandler(DefinitionHandler::ExecutePositionCallbacks.id()),
             0,
         );
     }
@@ -824,17 +785,15 @@ pub fn attach_scheduled_item_effect(
     item: Id<Item>,
     source: Id<EffectRecord>,
 ) -> bool {
-    const TRIGGER_EFFECT_INDEX: GameWord = 20;
-    const EVENT_KIND: GameInt = 10;
+    const EVENT_REPEAT_PERIOD: GameInt = 10;
     const EVENT_DELAY: GameInt = 1;
-    const EVENT_HANDLER: GameInt = 44;
     if item_is_freed(game, item) {
         return true;
     }
     let attached = attach_item_effect(
         game,
         item,
-        MASTER_VARIANT_MARK | TRIGGER_EFFECT_INDEX,
+        ActionId::Freeze.record_kind(),
         0,
         game.effects.get(source).magnitude,
         0,
@@ -842,11 +801,11 @@ pub fn attach_scheduled_item_effect(
     );
     schedule_record_event(
         game,
-        EVENT_KIND,
+        EVENT_REPEAT_PERIOD,
         Some(item),
         attached,
         EVENT_DELAY,
-        EVENT_HANDLER,
+        EventCallback::EffectHandler(DefinitionHandler::HalveTargetRecord.id()),
         0,
     );
     false
@@ -863,7 +822,6 @@ pub fn apply_guarded_effect(
     actor: Id<Actor>,
     source: Id<EffectRecord>,
 ) -> bool {
-    const GUARDED_EFFECT_INDEX: GameWord = 20;
     if actor_is_gone(game, actor) {
         return true;
     }
@@ -873,10 +831,10 @@ pub fn apply_guarded_effect(
         game,
         actor,
         EffectRecord {
-            kind: MASTER_VARIANT_MARK | GUARDED_EFFECT_INDEX,
+            kind: ActionId::Freeze.record_kind(),
             magnitude,
-            tag: TAG_PRE_ACTION_PHASE,
-            handler: HANDLER_GUARDED_EFFECT,
+            tag: EffectTagId::PreActionPhase.id(),
+            handler: DefinitionHandler::ApplyActorResourceDrain.id(),
             ..EffectRecord::default()
         },
     );
@@ -939,7 +897,7 @@ pub fn decay_creature_effect_magnitude(
 fn field_position(game: &GameState, record: Id<EffectRecord>) -> Option<Position> {
     let position = game
         .effects
-        .find_by_kind(Some(record), EFFECT_FIELD_POSITION)?;
+        .find_by_kind(Some(record), EffectKindId::FieldPosition.id())?;
     let packed = game.effects.get(position).magnitude as GameWord;
     Some(Position::new(
         (packed >> PACKED_ROW_SHIFT) as u8,
@@ -1048,7 +1006,7 @@ pub fn update_decaying_record(
                     game.map.cell_mut(destination).screen.display_dirty = true;
                     let Some(position_record) = game
                         .effects
-                        .find_by_kind(Some(record), EFFECT_FIELD_POSITION)
+                        .find_by_kind(Some(record), EffectKindId::FieldPosition.id())
                     else {
                         services.write_message_line("dcl2");
                         return true;
@@ -1154,7 +1112,7 @@ fn append_flight_target(
         game,
         flight,
         EffectRecord {
-            kind: EFFECT_FLIGHT_TARGET,
+            kind: EffectKindId::FlightTarget.id(),
             magnitude: packed,
             ..EffectRecord::default()
         },
@@ -1189,7 +1147,12 @@ pub fn apply_actor_impact(
         return true;
     }
     let source_magnitude = game.effects.get(source).magnitude;
-    let damage = resistance_adjusted_damage(game, actor, EFFECT_GRIP_RESISTANCE, source_magnitude);
+    let damage = resistance_adjusted_damage(
+        game,
+        actor,
+        EffectKindId::GripResistance.id(),
+        source_magnitude,
+    );
     subtract_actor_hit_points(game, actor, damage);
 
     let mut blood_message = String::from("blood spurts from ");
@@ -1231,9 +1194,9 @@ pub fn apply_actor_impact(
         game,
         actor,
         EffectRecord {
-            kind: EFFECT_ITEM_FLIGHT,
+            kind: EffectKindId::ItemFlight.id(),
             magnitude: displacement,
-            flags: EffectFlags(RECORD_RUN_CONTINUES),
+            flags: EffectFlags(EffectFlags::CHAINED),
             ..EffectRecord::default()
         },
     );
@@ -1293,7 +1256,7 @@ pub fn process_collision_effect(
     let flight = attach_item_effect(
         game,
         item,
-        EFFECT_ITEM_FLIGHT,
+        EffectKindId::ItemFlight.id(),
         0,
         scaled_amount.max(1),
         0,
@@ -1302,7 +1265,7 @@ pub fn process_collision_effect(
     game.effects
         .get_mut(flight)
         .flags
-        .insert(RECORD_RUN_CONTINUES);
+        .insert(EffectFlags::CHAINED);
     let start = game.items.get(item).position();
     let origin = game.type_catalog.positioned_effect_origin;
     let direction = direction_from_delta(
@@ -1335,7 +1298,6 @@ pub fn update_actor_revival(
     actor: Id<Actor>,
     effect: Id<EffectRecord>,
 ) -> bool {
-    const STUN_RECOVERY_STAT: usize = 2;
     const REVIVAL_ROLL_FACES: GameInt = 10;
     const REVIVAL_ROLL_LIMIT: GameInt = 6;
     if game.hero == Some(actor) {
@@ -1345,15 +1307,17 @@ pub fn update_actor_revival(
         game,
         services,
         actor,
-        TAG_CONSTITUTION,
-        GameInt::from(game.actors.get(actor).stats.base_stats[STUN_RECOVERY_STAT]),
+        EffectTagId::Constitution.id(),
+        GameInt::from(
+            game.actors.get(actor).stats.base_stats[ActorAttribute::Constitution.index()],
+        ),
     );
     if services.random_below(PERCENT_ROLL_FACES) > constitution {
         services.place_current_linked_target(game, actor);
     }
     if game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_REVIVAL)
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::Revival.id())
         .is_some()
         && services.random_below(REVIVAL_ROLL_FACES) < REVIVAL_ROLL_LIMIT
     {
@@ -1445,7 +1409,6 @@ pub fn generate_map_field(
     const GUARD_MAGNITUDE: GameInt = 35;
     const EVENT_PERIOD: GameInt = 20;
     const EVENT_ARGUMENT: GameInt = 20;
-    const EVENT_CALLBACK: GameInt = 152;
     if !WorldGameServices::position_in_bounds(services, game, position) {
         return false;
     }
@@ -1454,7 +1417,8 @@ pub fn generate_map_field(
         return false;
     }
     let source_record = game.effects.get(source).clone();
-    let definition_id = source_record.kind & MASTER_VARIANT_INDEX_MASK;
+    let definition_id = action_definition_from_record_kind(source_record.kind)
+        .expect("field creation starts from an action definition");
     let definition = game.type_catalog.required_action(definition_id).clone();
     let field = make_record(
         state,
@@ -1465,14 +1429,14 @@ pub fn generate_map_field(
         if definition.on_creature_handler == 0 {
             0
         } else {
-            TAG_ARRIVAL
+            EffectTagId::Arrival.id()
         },
         definition.on_creature_handler,
     );
     game.effects
         .get_mut(field)
         .flags
-        .insert(RECORD_RUN_CONTINUES);
+        .insert(EffectFlags::CHAINED);
     let packed_position =
         (GameInt::from(position.row) << PACKED_ROW_SHIFT) | GameInt::from(position.column);
     let position_record = insert_effect_after(
@@ -1480,9 +1444,9 @@ pub fn generate_map_field(
         game,
         field,
         EffectRecord {
-            kind: EFFECT_FIELD_POSITION,
+            kind: EffectKindId::FieldPosition.id(),
             magnitude: packed_position,
-            flags: EffectFlags(RECORD_RUN_CONTINUES),
+            flags: EffectFlags(EffectFlags::CHAINED),
             ..EffectRecord::default()
         },
     );
@@ -1491,10 +1455,10 @@ pub fn generate_map_field(
         game,
         position_record,
         EffectRecord {
-            kind: EFFECT_GENERATED_FIELD_UPKEEP,
+            kind: EffectKindId::GeneratedFieldUpkeep.id(),
             magnitude: GUARD_MAGNITUDE,
-            tag: TAG_FIELD_UPKEEP,
-            flags: EffectFlags(RECORD_RUN_CONTINUES),
+            tag: EffectTagId::FieldUpkeep.id(),
+            flags: EffectFlags(EffectFlags::CHAINED),
             ..EffectRecord::default()
         },
     );
@@ -1503,7 +1467,7 @@ pub fn generate_map_field(
         game,
         upkeep,
         EffectRecord {
-            kind: EFFECT_BLOCKS_CELL,
+            kind: EffectKindId::BlocksCell.id(),
             magnitude: source_record.magnitude,
             ..EffectRecord::default()
         },
@@ -1516,7 +1480,7 @@ pub fn generate_map_field(
         None,
         field,
         EVENT_ARGUMENT,
-        EVENT_CALLBACK,
+        EventCallback::EffectHandler(DefinitionHandler::UpdateDecayingRecord.id()),
         0,
     );
     false
@@ -1538,7 +1502,6 @@ pub fn create_definition_field(
     source: Id<EffectRecord>,
     position: Position,
 ) -> bool {
-    const FIELD_HAS_AUXILIARY: GameWord = 2;
     const FIELD_UPKEEP_MAGNITUDE: GameInt = 167;
     const FIELD_EVENT_DELAY: GameInt = 100;
     const FIELD_EVENT_INTERVAL: GameInt = 500;
@@ -1550,21 +1513,22 @@ pub fn create_definition_field(
         return false;
     }
     let source_record = game.effects.get(source).clone();
-    let definition_id = source_record.kind & MASTER_VARIANT_INDEX_MASK;
+    let definition_id = action_definition_from_record_kind(source_record.kind)
+        .expect("generated map fields start from an action definition");
     let definition = game.type_catalog.required_action(definition_id).clone();
     let field = make_record(
         state,
         game,
-        EFFECT_MAP_FIELD,
+        EffectKindId::MapField.id(),
         state.map_field_base_strength,
         source_record.magnitude,
-        TAG_MAP_FIELD,
-        HANDLER_MAP_FIELD,
+        EffectTagId::MapField.id(),
+        DefinitionHandler::ApplyPoolImmersion.id(),
     );
     game.effects
         .get_mut(field)
         .flags
-        .insert(RECORD_RUN_CONTINUES);
+        .insert(EffectFlags::CHAINED);
     let packed_position =
         (GameInt::from(position.row) << PACKED_ROW_SHIFT) | GameInt::from(position.column);
     let position_record = insert_effect_after(
@@ -1572,9 +1536,9 @@ pub fn create_definition_field(
         game,
         field,
         EffectRecord {
-            kind: EFFECT_FIELD_POSITION,
+            kind: EffectKindId::FieldPosition.id(),
             magnitude: packed_position,
-            flags: EffectFlags(RECORD_RUN_CONTINUES),
+            flags: EffectFlags(EffectFlags::CHAINED),
             ..EffectRecord::default()
         },
     );
@@ -1583,9 +1547,9 @@ pub fn create_definition_field(
         game,
         position_record,
         EffectRecord {
-            kind: EFFECT_FIELD_UPKEEP,
+            kind: EffectKindId::FieldUpkeep.id(),
             magnitude: FIELD_UPKEEP_MAGNITUDE,
-            tag: TAG_FIELD_UPKEEP,
+            tag: EffectTagId::FieldUpkeep.id(),
             ..EffectRecord::default()
         },
     );
@@ -1598,16 +1562,16 @@ pub fn create_definition_field(
                 kind: definition.effect_kind.record_kind(),
                 strength: definition.strength as GameInt,
                 magnitude: source_record.magnitude,
-                tag: TAG_FIELD_CREATURE_EFFECT,
+                tag: EffectTagId::Arrival.id(),
                 handler: definition.on_creature_handler,
-                flags: EffectFlags(RECORD_RUN_CONTINUES),
+                flags: EffectFlags(EffectFlags::CHAINED),
                 ..EffectRecord::default()
             },
         );
         game.effects
             .get_mut(field)
             .flags
-            .insert(FIELD_HAS_AUXILIARY);
+            .insert(EffectFlags::HAS_AUXILIARY);
     }
     add_node_chain_to_cell(game, position, field);
     game.map.cell_mut(position).screen.display_dirty = true;
@@ -1617,7 +1581,7 @@ pub fn create_definition_field(
         None,
         field,
         FIELD_EVENT_INTERVAL,
-        HANDLER_FIELD_UPKEEP,
+        EventCallback::EffectHandler(DefinitionHandler::DecayPositionRecord.id()),
         0,
     );
     false
@@ -1638,7 +1602,7 @@ pub fn pace_after_effects(
         game,
         services,
         actor,
-        TAG_PACE,
+        EffectTagId::Pace.id(),
         GameInt::from(game.actors.get(actor).stats.pace),
     );
     if game.hero == Some(actor) && pace < 2 {
@@ -1688,9 +1652,6 @@ pub fn total_actor_effect(
     selected_tag: GameWord,
     base_value: GameInt,
 ) -> GameInt {
-    const RIGHT_HAND_SLOT: usize = 0;
-    const LEFT_HAND_SLOT: usize = 1;
-    const FIRST_NON_HAND_SLOT: usize = 2;
     const MINIMUM_EFFECT_TOTAL: GameInt = 3;
     let mut total = apply_tagged_effect_chain(
         game,
@@ -1702,14 +1663,17 @@ pub fn total_actor_effect(
     );
     let equipment = game.actors.get(actor).equipment.clone();
     let duplicate_first_slot = equipment.as_ref().is_some_and(|equipment| {
-        equipment.items[RIGHT_HAND_SLOT].is_some()
-            && equipment.items[RIGHT_HAND_SLOT] == equipment.items[LEFT_HAND_SLOT]
-            && (selected_tag == TAG_DAMAGE_BONUS || selected_tag == TAG_TO_HIT_BONUS)
+        equipment.items[EquipmentSlot::RightHand.index()].is_some()
+            && equipment.items[EquipmentSlot::RightHand.index()]
+                == equipment.items[EquipmentSlot::LeftHand.index()]
+            && (selected_tag == EffectTagId::DamageBonus.id()
+                || selected_tag == EffectTagId::ToHitBonus.id())
     });
     if let Some(equipment) = equipment {
         for (slot_index, first) in equipment.items.into_iter().enumerate() {
-            if (selected_tag == TAG_ARMOUR_OR_POWER && slot_index < FIRST_NON_HAND_SLOT)
-                || (duplicate_first_slot && slot_index == LEFT_HAND_SLOT)
+            if (selected_tag == EffectTagId::ArmourOrPower.id()
+                && slot_index < EquipmentSlot::ShieldArm.index())
+                || (duplicate_first_slot && slot_index == EquipmentSlot::LeftHand.index())
             {
                 continue;
             }
@@ -1727,7 +1691,9 @@ pub fn total_actor_effect(
             }
         }
     }
-    if total < MINIMUM_EFFECT_TOTAL && selected_tag != TAG_PACE && selected_tag != TAG_DAMAGE_BONUS
+    if total < MINIMUM_EFFECT_TOTAL
+        && selected_tag != EffectTagId::Pace.id()
+        && selected_tag != EffectTagId::DamageBonus.id()
     {
         MINIMUM_EFFECT_TOTAL
     } else {
@@ -1751,8 +1717,6 @@ pub fn start_item_flight(
     item: Id<Item>,
     mut target: Position,
 ) -> bool {
-    const STRENGTH_STAT: usize = 0;
-    const AGILITY_STAT: usize = 1;
     const STRENGTH_DIVISOR: GameInt = 6;
     const MOMENTUM_SCALE: GameInt = 100;
     const DEFAULT_GRADE: GameInt = 10;
@@ -1767,8 +1731,8 @@ pub fn start_item_flight(
         game,
         services,
         actor,
-        TAG_STRENGTH,
-        GameInt::from(game.actors.get(actor).stats.base_stats[STRENGTH_STAT]),
+        EffectTagId::Strength.id(),
+        GameInt::from(game.actors.get(actor).stats.base_stats[ActorAttribute::Strength.index()]),
     );
     let mut momentum = strength / STRENGTH_DIVISOR * MOMENTUM_SCALE;
     let mut grade = GameInt::from(game.items.get(item).grade);
@@ -1792,8 +1756,8 @@ pub fn start_item_flight(
         game,
         services,
         actor,
-        TAG_DEXTERITY,
-        GameInt::from(game.actors.get(actor).stats.base_stats[AGILITY_STAT]),
+        EffectTagId::Dexterity.id(),
+        GameInt::from(game.actors.get(actor).stats.base_stats[ActorAttribute::Dexterity.index()]),
     );
     if services.random_below(AIM_ROLL_FACES)
         > dexterity.wrapping_mul(DEXTERITY_MULTIPLIER) + AIM_BASE
@@ -1807,11 +1771,11 @@ pub fn start_item_flight(
             column.clamp(FIRST_INTERIOR_COORDINATE, LAST_INTERIOR_COLUMN) as u8,
         );
     }
-    let flight = attach_item_effect(game, item, EFFECT_ITEM_FLIGHT, 0, momentum, 0, 0);
+    let flight = attach_item_effect(game, item, EffectKindId::ItemFlight.id(), 0, momentum, 0, 0);
     game.effects
         .get_mut(flight)
         .flags
-        .insert(RECORD_RUN_CONTINUES);
+        .insert(EffectFlags::CHAINED);
     append_flight_target(
         state,
         game,
@@ -1840,11 +1804,11 @@ pub fn apply_position_damage(
 ) -> bool {
     const IMPACT_DIVISOR: i32 = 1_000;
     services.play_sound_effect(SoundEffect::CrackleShort);
-    CellGameServices::run_item_tag(services, game, obstacle, TAG_TOUCH_PRIMARY);
-    if let Some(flight) = game
-        .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_ITEM_FLIGHT)
-    {
+    CellGameServices::run_item_tag(services, game, obstacle, EffectTagId::TouchPrimary.id());
+    if let Some(flight) = game.effects.find_by_kind(
+        game.actors.get(actor).effects,
+        EffectKindId::ItemFlight.id(),
+    ) {
         let damage = i32::from(game.actors.get(actor).shield)
             * i32::from(game.effects.get(flight).magnitude)
             / IMPACT_DIVISOR;
@@ -1881,8 +1845,8 @@ pub fn resolve_actor_collision(
     const STRUCK_DAMAGE_SCALE_SHIFT: u32 = 3;
     const FLYING_DAMAGE_SCALE_SHIFT: u32 = 2;
     services.play_sound_effect(SoundEffect::CrackleShort);
-    CellGameServices::run_actor_tag(services, game, struck, TAG_TOUCH_PRIMARY);
-    CellGameServices::run_actor_tag(services, game, flying, TAG_ITEM_IMPACT);
+    CellGameServices::run_actor_tag(services, game, struck, EffectTagId::TouchPrimary.id());
+    CellGameServices::run_actor_tag(services, game, flying, EffectTagId::ItemImpact.id());
     if game.hero == Some(struck) {
         services.write_message_line("a monster flys into you");
         if game
@@ -1910,7 +1874,10 @@ pub fn resolve_actor_collision(
     if collision_gate {
         let flying_has_momentum = game
             .effects
-            .find_by_kind(game.actors.get(flying).effects, EFFECT_ITEM_FLIGHT)
+            .find_by_kind(
+                game.actors.get(flying).effects,
+                EffectKindId::ItemFlight.id(),
+            )
             .is_some();
         if flying_has_momentum {
             if services.random_below(COLLISION_ROLL_FACES) < STRUCK_DAMAGE_ROLL_LIMIT {
@@ -1979,15 +1946,16 @@ pub fn refresh_empty_mapchar(
     }
     let terrain = game.map.cell(position).terrain;
     let glyph = CellGameServices::map_cell_glyph(services, game, position);
-    if (terrain != TerrainKind::WALLED && glyph.character != WALL_GLYPH)
+    if (terrain != TerrainKind::WALLED && glyph.character != TerrainGlyph::Wall.code())
         || !map_neighborhood_is_walled(game, position)
     {
-        let character =
-            if glyph.character == WALL_GLYPH && glyph.colour == services.deep_border_colour() {
-                glyph.character
-            } else {
-                game.item_catalog.terrain_or_fixture(terrain).glyph
-            };
+        let character = if glyph.character == TerrainGlyph::Wall.code()
+            && glyph.colour == services.deep_border_colour()
+        {
+            glyph.character
+        } else {
+            game.item_catalog.terrain_or_fixture(terrain).glyph
+        };
         game.map.cell_mut(position).screen.glyph = character;
         if CellGameServices::position_is_in_view(services, game, position) {
             CellGameServices::draw_map_cell(
@@ -2072,7 +2040,7 @@ pub fn refresh_object_cell(
         if !snapshot.flags.contains(ItemFlags::IN_PILE)
             && game
                 .effects
-                .find_by_kind(snapshot.effects, EFFECT_HAZARD)
+                .find_by_kind(snapshot.effects, EffectKindId::Hazard.id())
                 .is_none()
         {
             if !item_is_drawable_on_map(game, current) {
@@ -2080,7 +2048,7 @@ pub fn refresh_object_cell(
             }
             if let Some(concealment) = game
                 .effects
-                .find_by_kind(snapshot.effects, EFFECT_CONCEALED_ITEM)
+                .find_by_kind(snapshot.effects, EffectKindId::ConcealedItem.id())
             {
                 if services.random_below(PERCENT_ROLL_FACES)
                     >= perception_level.wrapping_mul(REVEAL_LEVEL_MULTIPLIER)
@@ -2133,7 +2101,7 @@ pub fn refresh_object_glyph(
             let mut effect = snapshot.effects;
             while let Some(record) = effect {
                 let effect_snapshot = game.effects.get(record).clone();
-                if effect_snapshot.kind & MASTER_VARIANT_MARK != 0 {
+                if action_definition_from_record_kind(effect_snapshot.kind).is_some() {
                     let glyph = game
                         .item_catalog
                         .kind(snapshot.item_class, snapshot.kind)
@@ -2177,7 +2145,8 @@ pub fn apply_age_displacement(
         services.write_message_line("you are seized tightly!");
     }
     let magnitude = game.effects.get(source).magnitude;
-    let damage = resistance_adjusted_damage(game, actor, EFFECT_GRIP_RESISTANCE, magnitude);
+    let damage =
+        resistance_adjusted_damage(game, actor, EffectKindId::GripResistance.id(), magnitude);
     subtract_actor_hit_points(game, actor, damage);
     if game
         .actors
@@ -2201,9 +2170,9 @@ pub fn apply_age_displacement(
             game,
             actor,
             EffectRecord {
-                kind: EFFECT_ITEM_FLIGHT,
+                kind: EffectKindId::ItemFlight.id(),
                 magnitude: displacement,
-                flags: EffectFlags(RECORD_RUN_CONTINUES),
+                flags: EffectFlags(EffectFlags::CHAINED),
                 ..EffectRecord::default()
             },
         );
@@ -2316,12 +2285,12 @@ mod tests {
     fn resistance_total_counts_shared_equipment_slots_and_caps_at_one_hundred() {
         let mut game = GameState::default();
         let innate = game.effects.insert(EffectRecord {
-            kind: EFFECT_FIRE_RESISTANCE,
+            kind: EffectKindId::FireResistance.id(),
             magnitude: 45,
             ..EffectRecord::default()
         });
         let equipped = game.effects.insert(EffectRecord {
-            kind: EFFECT_FIRE_RESISTANCE,
+            kind: EffectKindId::FireResistance.id(),
             magnitude: 30,
             ..EffectRecord::default()
         });
@@ -2339,7 +2308,7 @@ mod tests {
         });
 
         assert_eq!(
-            count_effect_amount(&game, actor, EFFECT_FIRE_RESISTANCE),
+            count_effect_amount(&game, actor, EffectKindId::FireResistance.id()),
             100
         );
     }

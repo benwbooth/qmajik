@@ -39,13 +39,13 @@ use crate::catalog_symbols::*;
 use crate::model::{
     ActionApplicability, ActionDefinition, ActionDefinitionFlags, ActionExpiry, ActorGeneration,
     ActorGrant, ActorModes, ActorSpecies, ActorSpeciesKind, ActorTemperament, ActorTemplate,
-    ActorTemplateAttributes, ActorTemplateGrant, ActorTemplateHitDice, ActorVariant,
+    ActorTemplateAttributes, ActorTemplateGrant, ActorTemplateHitDice, AdvancementClass,
     BestiaryCatalog, BestiaryNameEntry, CatalogEffect, CatalogRecordTag,
     ClassExperienceRequirement, CraftAttachmentKind, Dice, EnchantmentDefinition, EquipmentSlot,
-    EquipmentSlotDefinition, EquipmentSlotRoute, GameState, GenerationTemplate, ItemCatalog,
-    ItemCategoryFlags, ItemClass, ItemClassDefinition, ItemDescriptorFlags, ItemKind,
+    EquipmentSlotDefinition, EquipmentSlotRoute, GameInt, GameState, GenerationTemplate,
+    ItemCatalog, ItemCategoryFlags, ItemClass, ItemClassDefinition, ItemDescriptorFlags, ItemKind,
     ItemKindCapabilities, ItemVariant, MenuCatalog, Position, PropertyRecipe,
-    TemperamentDescription, TemperamentProfile, TypeCatalog, WearCategory,
+    TemperamentDescription, TemperamentProfile, TerrainGlyph, TypeCatalog, WearCategory,
 };
 use crate::runtime::dispatch::DefinitionHandler;
 
@@ -718,7 +718,7 @@ impl ItemProperty {
                             effect: CatalogEffect::Kind(EffectKindId::ConcealedItem.id()),
                             into_handler: DefinitionHandler::NoOperation.id(),
                             into_tag: CatalogRecordTag::Family(EffectTagId::FieldUpkeep.id()),
-                            magnitude: 250,
+                            magnitude: TerrainGlyph::Rubble as GameInt,
                         },
                     ]
                 }
@@ -742,7 +742,7 @@ impl ItemProperty {
                             effect: CatalogEffect::Kind(EffectKindId::ConcealedItem.id()),
                             into_handler: DefinitionHandler::NoOperation.id(),
                             into_tag: CatalogRecordTag::Family(EffectTagId::FieldUpkeep.id()),
-                            magnitude: 250,
+                            magnitude: TerrainGlyph::Rubble as GameInt,
                         },
                     ]
                 }
@@ -766,7 +766,7 @@ impl ItemProperty {
                             effect: CatalogEffect::Kind(EffectKindId::ConcealedItem.id()),
                             into_handler: DefinitionHandler::NoOperation.id(),
                             into_tag: CatalogRecordTag::Family(EffectTagId::FieldUpkeep.id()),
-                            magnitude: 250,
+                            magnitude: TerrainGlyph::Rubble as GameInt,
                         },
                     ]
                 }
@@ -790,7 +790,7 @@ impl ItemProperty {
                             effect: CatalogEffect::Kind(EffectKindId::ConcealedItem.id()),
                             into_handler: DefinitionHandler::NoOperation.id(),
                             into_tag: CatalogRecordTag::Family(EffectTagId::FieldUpkeep.id()),
-                            magnitude: 250,
+                            magnitude: TerrainGlyph::Rubble as GameInt,
                         },
                     ]
                 }
@@ -814,7 +814,7 @@ impl ItemProperty {
                             effect: CatalogEffect::Kind(EffectKindId::ConcealedItem.id()),
                             into_handler: DefinitionHandler::NoOperation.id(),
                             into_tag: CatalogRecordTag::Family(EffectTagId::FieldUpkeep.id()),
-                            magnitude: 250,
+                            magnitude: TerrainGlyph::Rubble as GameInt,
                         },
                     ]
                 }
@@ -832,7 +832,7 @@ impl ItemProperty {
                             effect: CatalogEffect::Kind(EffectKindId::ConcealedItem.id()),
                             into_handler: DefinitionHandler::NoOperation.id(),
                             into_tag: CatalogRecordTag::Family(EffectTagId::FieldUpkeep.id()),
-                            magnitude: 250,
+                            magnitude: TerrainGlyph::Rubble as GameInt,
                         },
                     ]
                 }
@@ -890,7 +890,7 @@ impl ItemProperty {
                             effect: CatalogEffect::Kind(EffectKindId::ConcealedItem.id()),
                             into_handler: DefinitionHandler::NoOperation.id(),
                             into_tag: CatalogRecordTag::Family(EffectTagId::FieldUpkeep.id()),
-                            magnitude: 219,
+                            magnitude: TerrainGlyph::Wall as GameInt,
                         },
                         GenerationTemplate {
                             effect: CatalogEffect::Kind(EffectKindId::HazardTrigger.id()),
@@ -1004,7 +1004,7 @@ impl ItemProperty {
                             effect: CatalogEffect::Kind(EffectKindId::ConcealedItem.id()),
                             into_handler: DefinitionHandler::NoOperation.id(),
                             into_tag: CatalogRecordTag::Family(EffectTagId::FieldUpkeep.id()),
-                            magnitude: 250,
+                            magnitude: TerrainGlyph::Rubble as GameInt,
                         },
                     ]
                 }
@@ -1732,7 +1732,7 @@ impl ItemProperty {
                             effect: CatalogEffect::Kind(EffectKindId::ConcealedItem.id()),
                             into_handler: DefinitionHandler::NoOperation.id(),
                             into_tag: CatalogRecordTag::Family(EffectTagId::FieldUpkeep.id()),
-                            magnitude: 250,
+                            magnitude: TerrainGlyph::Rubble as GameInt,
                         },
                     ]
                 }
@@ -2324,7 +2324,7 @@ impl ItemProperty {
                             effect: CatalogEffect::Kind(EffectKindId::ConcealedItem.id()),
                             into_handler: DefinitionHandler::NoOperation.id(),
                             into_tag: CatalogRecordTag::Family(EffectTagId::FieldUpkeep.id()),
-                            magnitude: 250,
+                            magnitude: TerrainGlyph::Rubble as GameInt,
                         },
                     ]
                 }
@@ -3896,7 +3896,7 @@ impl ItemProperty {
                             effect: CatalogEffect::Kind(EffectKindId::ConcealedItem.id()),
                             into_handler: DefinitionHandler::NoOperation.id(),
                             into_tag: CatalogRecordTag::Family(EffectTagId::FieldUpkeep.id()),
-                            magnitude: 250,
+                            magnitude: TerrainGlyph::Rubble as GameInt,
                         },
                     ]
                 }
@@ -35457,7 +35457,7 @@ pub fn item_catalog() -> ItemCatalog {
             },
             // Kind 2: floor.
             ItemKind {
-                glyph: 250, // CP437/VGA glyph index 250.
+                glyph: TerrainGlyph::Rubble as u8, // CP437/VGA glyph index 250.
                 name: "floor",
                 variants: &[
                     // Variant 0: floor; primary 0d0 + 0; secondary 0d0 + 0; base value 0; minimum
@@ -35508,7 +35508,7 @@ pub fn item_catalog() -> ItemCatalog {
             },
             // Kind 3: wall.
             ItemKind {
-                glyph: 219, // CP437/VGA glyph index 219.
+                glyph: TerrainGlyph::Wall as u8, // CP437/VGA glyph index 219.
                 name: "wall",
                 variants: &[
                     // Variant 0: wall; primary 0d0 + 0; secondary 0d0 + 0; base value 0; minimum
@@ -36582,7 +36582,7 @@ pub fn item_catalog() -> ItemCatalog {
             },
             // Kind 8: wall.
             ItemKind {
-                glyph: 219, // CP437/VGA glyph index 219.
+                glyph: TerrainGlyph::Wall as u8, // CP437/VGA glyph index 219.
                 name: "wall",
                 variants: &[
                     // Variant 0: wall; primary 0d0 + 0; secondary 0d0 + 0; base value 0; minimum
@@ -46729,12 +46729,12 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved160.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::WoodVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -46851,7 +46851,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -46861,7 +46861,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved160.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::WoodVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -46979,7 +46979,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -46989,7 +46989,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved160.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::WoodVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -47137,7 +47137,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -47147,7 +47147,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved160.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::WoodVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -47321,7 +47321,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -47336,7 +47336,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved160.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::WoodVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -47515,7 +47515,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -47530,7 +47530,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved160.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::WoodVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -48739,7 +48739,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -48872,7 +48872,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -49036,7 +49036,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -49195,7 +49195,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -49394,7 +49394,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -49603,7 +49603,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -49817,7 +49817,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -50031,7 +50031,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -50240,7 +50240,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -50454,7 +50454,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -50673,7 +50673,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -50897,7 +50897,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -51109,7 +51109,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -51227,7 +51227,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -51371,7 +51371,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -51530,7 +51530,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -51719,7 +51719,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -51908,7 +51908,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -52102,7 +52102,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -52296,7 +52296,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved125.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::HolyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -60062,7 +60062,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::Family(EffectTagId::InnateActorAction.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -60168,7 +60168,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -60260,7 +60260,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -60352,7 +60352,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -60450,7 +60450,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::Family(EffectTagId::InnateActorAction.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -60548,7 +60548,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::Family(EffectTagId::ActionPhase.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -60781,7 +60781,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::Family(EffectTagId::ActionPhase.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -60889,7 +60889,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::Family(EffectTagId::InnateActorAction.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -61002,7 +61002,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -61125,7 +61125,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -61253,7 +61253,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -61672,7 +61672,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::Family(EffectTagId::ActionPhase.id()),
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -61759,7 +61759,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -61842,7 +61842,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -61925,7 +61925,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -62013,7 +62013,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -62101,7 +62101,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -62195,7 +62195,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -62294,7 +62294,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -62393,7 +62393,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -62482,7 +62482,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -62571,7 +62571,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -62674,7 +62674,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -62788,7 +62788,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -62897,7 +62897,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved159.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::IronVulnerability.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::None,
                 }),
@@ -63840,7 +63840,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                 experience: 17000,
             },
             attributes: ActorTemplateAttributes {
-                glyph: 219, // CP437/VGA glyph index 219.
+                glyph: TerrainGlyph::Wall as u8, // CP437/VGA glyph index 219.
                 armour: 60,
                 shield: 200,
                 base_level: 20,
@@ -64226,7 +64226,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved164.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::UnholyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -64416,7 +64416,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved164.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::UnholyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -64606,7 +64606,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved164.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::UnholyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -64796,7 +64796,7 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
                     tag: CatalogRecordTag::None,
                 }),
                 ActorTemplateGrant::Effect(ActorGrant {
-                    effect: CatalogEffect::Kind(EffectKindId::Unresolved164.id()),
+                    effect: CatalogEffect::Kind(EffectKindId::UnholyAura.id()),
                     handler: DefinitionHandler::NoOperation.id(),
                     tag: CatalogRecordTag::Family(EffectTagId::ReservedInnateEffectFamily.id()),
                 }),
@@ -65587,91 +65587,91 @@ pub fn bestiary_catalog() -> BestiaryCatalog {
         // Base EPS thresholds keyed by human class identity.
         experience_requirements: &[
             ClassExperienceRequirement {
-                variant: ActorVariant::RESERVED_ZERO,
+                class: AdvancementClass::ReservedZero,
                 base: 1,
             }, // reserved class identity.
             ClassExperienceRequirement {
-                variant: ActorVariant::FIGHTER,
+                class: AdvancementClass::Fighter,
                 base: 20,
             }, // fighter.
             ClassExperienceRequirement {
-                variant: ActorVariant::MAGE,
+                class: AdvancementClass::Mage,
                 base: 35,
             }, // mage.
             ClassExperienceRequirement {
-                variant: ActorVariant::RANGER,
+                class: AdvancementClass::Ranger,
                 base: 45,
             }, // ranger.
             ClassExperienceRequirement {
-                variant: ActorVariant::KNIGHT,
+                class: AdvancementClass::Knight,
                 base: 45,
             }, // knight.
             ClassExperienceRequirement {
-                variant: ActorVariant::ASSASSIN,
+                class: AdvancementClass::Assassin,
                 base: 45,
             }, // assassin.
             ClassExperienceRequirement {
-                variant: ActorVariant::MONK,
+                class: AdvancementClass::Monk,
                 base: 50,
             }, // monk.
             ClassExperienceRequirement {
-                variant: ActorVariant::ILLUSIONIST,
+                class: AdvancementClass::Illusionist,
                 base: 35,
             }, // illusionist.
             ClassExperienceRequirement {
-                variant: ActorVariant::NECROMANCER,
+                class: AdvancementClass::Necromancer,
                 base: 35,
             }, // necromancer.
             ClassExperienceRequirement {
-                variant: ActorVariant::ALCHEMIST,
+                class: AdvancementClass::Alchemist,
                 base: 35,
             }, // alchemist.
             ClassExperienceRequirement {
-                variant: ActorVariant::ROGUE,
+                class: AdvancementClass::Rogue,
                 base: 10,
             }, // rogue.
             ClassExperienceRequirement {
-                variant: ActorVariant::THIEF,
+                class: AdvancementClass::Thief,
                 base: 20,
             }, // thief.
             ClassExperienceRequirement {
-                variant: ActorVariant::PRIEST,
+                class: AdvancementClass::Priest,
                 base: 25,
             }, // priest.
             ClassExperienceRequirement {
-                variant: ActorVariant::NINJA,
+                class: AdvancementClass::Ninja,
                 base: 45,
             }, // ninja.
             ClassExperienceRequirement {
-                variant: ActorVariant::DRUID,
+                class: AdvancementClass::Druid,
                 base: 25,
             }, // druid.
             ClassExperienceRequirement {
-                variant: ActorVariant::PALADIN,
+                class: AdvancementClass::Paladin,
                 base: 45,
             }, // paladin.
             ClassExperienceRequirement {
-                variant: ActorVariant::RESERVED_SIXTEEN,
+                class: AdvancementClass::ReservedSixteen,
                 base: 10,
             }, // reserved class identity.
             ClassExperienceRequirement {
-                variant: ActorVariant::RESERVED_SEVENTEEN,
+                class: AdvancementClass::ReservedSeventeen,
                 base: 10,
             }, // reserved class identity.
             ClassExperienceRequirement {
-                variant: ActorVariant::MASTER_FIGHTER,
+                class: AdvancementClass::MasterFighter,
                 base: 10,
             }, // master fighter.
             ClassExperienceRequirement {
-                variant: ActorVariant::MASTER_THIEF,
+                class: AdvancementClass::MasterThief,
                 base: 10,
             }, // master thief.
             ClassExperienceRequirement {
-                variant: ActorVariant::BISHOP,
+                class: AdvancementClass::Bishop,
                 base: 50,
             }, // bishop.
             ClassExperienceRequirement {
-                variant: ActorVariant::SAMURAI,
+                class: AdvancementClass::Samurai,
                 base: 50,
             }, // samurai.
         ],
@@ -65953,7 +65953,7 @@ mod tests {
         );
         assert_eq!(bestiary.experience_requirements.len(), 22);
         assert_eq!(
-            bestiary.experience_requirement(ActorVariant::FIGHTER),
+            bestiary.experience_requirement(AdvancementClass::Fighter.actor_variant()),
             Some(20)
         );
         assert_eq!(

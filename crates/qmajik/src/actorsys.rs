@@ -5,16 +5,18 @@
 //! typed arena identities and structured catalogs; packed bestiary images and
 //! pointer tables do not cross this module boundary.
 
+use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::cellrm::{
     add_object_chain_to_cell, cell_accepts_object, detach_object_chain, place_cell_payload,
     place_on_map, remove_creature_at, CellGameServices,
 };
 use crate::model::{
-    ActionDefinitionId, Actor, ActorGrant, ActorModes, ActorStateFlags, ActorTemperament,
-    ActorTemplate, CatalogEffect, CatalogRecordTag, CharacterClass, EffectKind, EffectRecord,
-    GameInt, GameState, GameWord, Id, Item, Position,
+    action_definition_from_record_kind, Actor, ActorAdjective, ActorAttribute, ActorGrant,
+    ActorModes, ActorSpeciesKind, ActorStateFlags, ActorTemperament, ActorTemplate, CatalogEffect,
+    CatalogRecordTag, CharacterClass, EffectRecord, EquipmentSlot, GameInt, GameState, GameWord,
+    HumanVariant, Id, Item, ItemCategoryFlags, ItemClass, Position, SpellTraditions, WeaponKind,
 };
-use crate::platform::{KeyInput, MessageSink, RandomSource, SoundEffect, SoundSink};
+use crate::platform::{GameKey, KeyInput, MessageSink, RandomSource, SoundEffect, SoundSink};
 use crate::poolmem::{
     allocate_creature_record, allocate_equipment_slots, allocate_pool_record, free_record_chain,
     PoolState,
@@ -29,53 +31,10 @@ const FACTORY_MAXIMUM_LEVEL: GameInt = 30;
 
 // Live effect records preserve the recovered high-bit action-reference word.
 // Static catalog entries use CatalogEffect instead of exposing this packing.
-const MASTER_VARIANT_MARK: EffectKind = 32_768;
-
 // Effect identities consumed while manufacturing, describing, following, or
 // destroying actors. Numeric identities remain data-protocol values, so names
 // carry the semantics without pretending combinable identifiers are an enum.
-const EFFECT_FORM_NAME: EffectKind = 28;
-const EFFECT_TRUE_SIGHT: EffectKind = 57;
-const EFFECT_HERO_FIRST_POWER: EffectKind = 80;
-const EFFECT_HERO_SECOND_POWER: EffectKind = 65;
-const EFFECT_HERO_THIRD_POWER: EffectKind = 9;
-const EFFECT_FOLLOWER_POSITION: EffectKind = 88;
-const EFFECT_FOLLOWER_DURATION: EffectKind = 89;
-const EFFECT_FOLLOWER_BOND: EffectKind = 129;
-const EFFECT_CORPSE_IDENTITY: EffectKind = 141;
-const EFFECT_NAME_SLOT: EffectKind = 149;
-const EFFECT_CONCEALED_ITEM: EffectKind = 85;
-const EFFECT_HAZARD: EffectKind = 86;
-const EFFECT_CREATURE_DISGUISE: EffectKind = 1_085;
-const DEFAULT_ACTION_ID: ActionDefinitionId = 146;
-const DEFAULT_ACTION_TAG: GameWord = 1_011;
-const OPTIONAL_SPAWN_ACTION_INDEX: usize = 149;
-const OPTIONAL_SPAWN_EFFECT: EffectKind =
-    MASTER_VARIANT_MARK | OPTIONAL_SPAWN_ACTION_INDEX as EffectKind;
-
-// Stable indexes into ActorStats' recovered six-byte attribute arrays.
-const STAT_STRENGTH: usize = 0;
-const STAT_AGILITY: usize = 1;
-const STAT_CONSTITUTION: usize = 2;
-const STAT_INTELLIGENCE: usize = 3;
-const STAT_WISDOM: usize = 4;
-
-const ITEM_TWO_HANDED: GameWord = 0x0800;
-const ITEM_AI_MARK: GameWord = 0x0004;
-
 // Creature-description table limits, special forms, and restored VGA glyphs.
-const DESCRIPTION_CHOICE_COUNT: GameInt = 9;
-const GLOBAL_FORM_NAME_INDEX: usize = 27;
-const DISGUISED_HUMAN_KIND: u8 = 7;
-const DISGUISED_VAMPIRE_KIND: u8 = 8;
-const DISGUISED_SPIRIT_KIND: u8 = 16;
-const TOWNSPERSON_KIND: u8 = 0;
-const SPECIAL_TOWNSPERSON_VARIANT: u8 = 7;
-const RESTORED_HUMAN_GLYPH: u8 = b'H';
-const RESTORED_VAMPIRE_GLYPH: u8 = b'V';
-const RESTORED_SPIRIT_GLYPH: u8 = 15;
-const RESTORED_SPECIAL_TOWNSPERSON_GLYPH: u8 = b'I';
-const RESTORED_TOWNSPERSON_GLYPH: u8 = b'F';
 const DESCRIPTION_PREFIX: &str = "";
 const DESCRIPTION_SEPARATOR: &str = " ";
 const DESCRIPTION_FALLBACK: &str = "townsperson";
@@ -116,12 +75,9 @@ const MORALE_BASE: GameInt = 4;
 const MORALE_DIE_FACES: GameInt = 4;
 const CREATURE_KIND_ROLL: GameInt = 22;
 const GENERATION_LEVEL_DIVISOR: GameInt = 3;
-const RANDOM_TEMPERAMENT_ROLL: GameInt = 9;
 const TIMID_DISCARDED_ROLL: GameInt = 3;
 const TIMID_TEST_ROLL: GameInt = 10;
 const TIMID_TEST_LIMIT: GameInt = 6;
-const TIMID_TEMPERAMENT: u8 = 0;
-const WARY_TEMPERAMENT: u8 = 6;
 
 // Starting equipment and spell-library generation policy for levelled human
 // actors. Tradition values are data selectors, not combinable Rust state.
@@ -130,15 +86,9 @@ const SPECIAL_WEAPON_THRESHOLD: GameInt = 11;
 const PERCENT_ROLL: GameInt = 100;
 const PREFERRED_CLASS_DIVISOR: GameInt = 5;
 const PREFERRED_CLASS_BASE: GameInt = 1;
-const PREFERRED_ITEM_CLASS: u8 = 2;
-const COMMON_ITEM_CLASS: u8 = 5;
-const SPECIAL_WEAPON_KIND: usize = 8;
 const GENERAL_WEAPON_THRESHOLD: GameInt = 51;
 const LIBRARY_LEVEL_DIVISOR: GameInt = 3;
 const LIBRARY_MINIMUM_LEVEL: GameInt = 1;
-const DIVINE_SPELL_TRADITION: GameWord = 1;
-const ARCANE_SPELL_TRADITION: GameWord = 2;
-
 // Status classification and advancement curve. random_below is one-based, so
 // rolls below 6 and 3 correspond to 25% and 10% respectively.
 const STATUS_BAND_COUNT: usize = 5;
@@ -151,24 +101,15 @@ const ADVANCEMENT_BASE_GAIN: GameInt = 1;
 const EXPERIENCE_REQUIREMENT_INCREMENT: u32 = 262_144;
 
 // Death cleanup, feedback, and retained party/name-record limits.
-const ESCAPE_KEY: u8 = 27;
-const DEATH_PHRASE_COUNT: GameInt = 7;
-const SPECIAL_DEATH_KIND: u8 = 0;
-const SPECIAL_DEATH_VARIANT: u8 = 17;
-const EQUIPMENT_SLOT_COUNT: usize = 16;
-const NEXT_EQUIPMENT_SLOT: usize = 2;
 const DEATH_LOOT_LEVEL_DIVISOR: GameInt = 9;
 const DEATH_LOOT_MINIMUM: GameInt = 1;
 const CORPSE_ROLL: GameInt = 20;
 const CORPSE_THRESHOLD: GameInt = 8;
-const TEMPLATE_WITHHOLDS_DEATH_LOOT: u8 = 4;
 
 const POPULATION_LEVEL_MULTIPLIER: GameInt = 2;
 const POPULATION_BASE_ACTORS: GameInt = 8;
 const POPULATION_NORMAL_LIMIT: GameInt = 30;
 const POPULATION_REDUCED_LIMIT: GameInt = 20;
-const POPULATION_EXCLUDED_KIND_ONE: usize = 1;
-const POPULATION_EXCLUDED_KIND_TWO: usize = 17;
 const POPULATION_HUNTING_THRESHOLD: GameInt = 11;
 const POPULATION_BAND_DEPTH_START: GameInt = 30;
 const POPULATION_BAND_DEPTH_DIVISOR: GameInt = 2;
@@ -200,9 +141,6 @@ const AI_SITUATION_TARGET_NOT_VISIBLE: GameWord = 0x0080;
 const AI_SITUATION_TARGET_MIDDLE_DISTANCE: GameWord = 0x0800;
 const AI_SITUATION_IDLE: GameWord = 0x8000;
 
-const CHAINED_CELL_ENTITY_KIND: usize = 22;
-const LEVEL_CELL_ENTITY_KIND: usize = 0;
-const LEVEL_CELL_ENTITY_VARIANT: usize = 17;
 const LEVEL_CELL_ENTITY_FORM: usize = 0;
 const ENTITY_TURN_DELAY: GameInt = 10;
 const FIRST_DUNGEON_LEVEL: GameInt = 1;
@@ -217,9 +155,49 @@ const RANDOM_FOCUS_SKIP_THRESHOLD: GameInt = 4;
 const RANDOM_FOCUS_RELEASE_THRESHOLD: GameInt = 14;
 const SOURCE_FOCUS_VARIANT_THRESHOLD: GameInt = 11;
 const SOURCE_FOCUS_RELEASE_THRESHOLD: GameInt = 5;
-const SOURCE_FOCUS_CREATURE_KIND: usize = 3;
-const UPDATED_FOCUS_CREATURE_KIND: usize = 2;
-const RELATED_EFFECT_KIND_COUNT: usize = 11;
+
+/// Creature families with a recovered replacement glyph after true sight
+/// removes their townsperson disguise.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum DisguiseRevealFamily {
+    /// Family seven reveals the ordinary human-shaped glyph.
+    HumanShaped,
+    /// Family eight reveals the vampire-shaped glyph.
+    VampireShaped,
+    /// Family sixteen reveals the spirit-shaped glyph.
+    SpiritShaped,
+    /// Human-family townspeople retain one of their town glyphs.
+    Townsperson,
+}
+
+/// Glyph restored after true sight removes a creature disguise.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[repr(u8)]
+enum DisguiseRevealGlyph {
+    /// Ordinary human-shaped reveal.
+    Human = b'H',
+    /// Vampire-shaped reveal.
+    Vampire = b'V',
+    /// Spirit-shaped CP437 symbol.
+    Spirit = 15,
+    /// Special human-template reveal.
+    SpecialTownsperson = b'I',
+    /// Ordinary townsperson reveal.
+    Townsperson = b'F',
+}
+
+impl DisguiseRevealFamily {
+    /// Decode the subset of actor-family indexes with explicit reveal art.
+    const fn from_kind_index(kind_index: u8) -> Option<Self> {
+        match kind_index {
+            7 => Some(Self::HumanShaped),
+            8 => Some(Self::VampireShaped),
+            16 => Some(Self::SpiritShaped),
+            0 => Some(Self::Townsperson),
+            _ => None,
+        }
+    }
+}
 
 /// Calls owned by the other recovered translation units. The eventual game
 /// composition implements these with real translated modules and SDL I/O.
@@ -325,10 +303,10 @@ pub fn choose_related_record(
     let actor = game.actors.get(owner);
     let ordinal = if game
         .effects
-        .find_by_kind(actor.effects, EFFECT_CREATURE_DISGUISE)
+        .find_by_kind(actor.effects, EffectKindId::CreatureDisguise.id())
         .is_some()
     {
-        (random.random_below(DESCRIPTION_CHOICE_COUNT) - 1) as u8
+        (random.random_below(ActorTemperament::ALL.len() as GameInt) - 1) as u8
     } else {
         actor.disposition.temperament()
     };
@@ -357,14 +335,20 @@ pub fn describe_related_owner(
     owner: Id<Actor>,
 ) -> String {
     let effects = game.actors.get(owner).effects;
-    if let Some(record) = game.effects.find_by_kind(effects, EFFECT_NAME_SLOT) {
+    if let Some(record) = game
+        .effects
+        .find_by_kind(effects, EffectKindId::NameSlot.id())
+    {
         return game.item_catalog.name_slots[game.effects.get(record).magnitude as usize].clone();
     }
 
-    if let Some(disguise) = game.effects.find_by_kind(effects, EFFECT_CREATURE_DISGUISE) {
+    if let Some(disguise) = game
+        .effects
+        .find_by_kind(effects, EffectKindId::CreatureDisguise.id())
+    {
         let hero_has_true_sight = game.hero.is_some_and(|hero| {
             game.effects
-                .find_by_kind(game.actors.get(hero).effects, EFFECT_TRUE_SIGHT)
+                .find_by_kind(game.actors.get(hero).effects, EffectKindId::TrueSight.id())
                 .is_some()
         });
         if !hero_has_true_sight {
@@ -375,14 +359,16 @@ pub fn describe_related_owner(
         let position = game.actors.get(owner).position;
         game.map.cell_mut(position).screen.display_dirty = true;
         let actor = game.actors.get_mut(owner);
-        actor.glyph = match actor.kind_index {
-            DISGUISED_HUMAN_KIND => RESTORED_HUMAN_GLYPH,
-            DISGUISED_VAMPIRE_KIND => RESTORED_VAMPIRE_GLYPH,
-            DISGUISED_SPIRIT_KIND => RESTORED_SPIRIT_GLYPH,
-            TOWNSPERSON_KIND if actor.variant.0 == SPECIAL_TOWNSPERSON_VARIANT => {
-                RESTORED_SPECIAL_TOWNSPERSON_GLYPH
+        actor.glyph = match DisguiseRevealFamily::from_kind_index(actor.kind_index) {
+            Some(DisguiseRevealFamily::HumanShaped) => DisguiseRevealGlyph::Human as u8,
+            Some(DisguiseRevealFamily::VampireShaped) => DisguiseRevealGlyph::Vampire as u8,
+            Some(DisguiseRevealFamily::SpiritShaped) => DisguiseRevealGlyph::Spirit as u8,
+            Some(DisguiseRevealFamily::Townsperson)
+                if actor.variant.0 == HumanVariant::Illusionist as u8 =>
+            {
+                DisguiseRevealGlyph::SpecialTownsperson as u8
             }
-            TOWNSPERSON_KIND => RESTORED_TOWNSPERSON_GLYPH,
+            Some(DisguiseRevealFamily::Townsperson) => DisguiseRevealGlyph::Townsperson as u8,
             _ => actor.glyph,
         };
     }
@@ -390,10 +376,12 @@ pub fn describe_related_owner(
     let actor = game.actors.get(owner).clone();
     let template = actor_variant(game, owner).clone();
     let mut text = String::from(DESCRIPTION_PREFIX);
-    let mut cursor = game.effects.find_by_kind(actor.effects, EFFECT_FORM_NAME);
+    let mut cursor = game
+        .effects
+        .find_by_kind(actor.effects, EffectKindId::Adjective.id());
     while let Some(record) = cursor {
         let magnitude = game.effects.get(record).magnitude as usize;
-        let form_name = if magnitude == GLOBAL_FORM_NAME_INDEX {
+        let form_name = if magnitude == ActorAdjective::Were as usize {
             game.bestiary.global_form_name
         } else {
             template.form_names[magnitude].name
@@ -402,13 +390,13 @@ pub fn describe_related_owner(
         text.push_str(DESCRIPTION_SEPARATOR);
         cursor = game
             .effects
-            .find_by_kind(game.effects.get(record).next, EFFECT_FORM_NAME);
+            .find_by_kind(game.effects.get(record).next, EffectKindId::Adjective.id());
     }
     text.push_str(template.name);
 
     let focus_has_true_sight = game.focus_actor.is_some_and(|focus| {
         game.effects
-            .find_by_kind(game.actors.get(focus).effects, EFFECT_TRUE_SIGHT)
+            .find_by_kind(game.actors.get(focus).effects, EffectKindId::TrueSight.id())
             .is_some()
     });
     if focus_has_true_sight {
@@ -489,11 +477,12 @@ pub fn add_described_entry(
 // @c-function add_default_entry
 pub fn add_default_entry(pool: &mut PoolState, game: &mut GameState, owner: Id<Actor>) {
     let level = GameInt::from(game.actors.get(owner).level);
-    let action = game.type_catalog.required_action(DEFAULT_ACTION_ID);
+    let action_id = ActionId::WakeupArea.id();
+    let action = game.type_catalog.required_action(action_id);
     let grant = ActorGrant {
-        effect: CatalogEffect::Action(DEFAULT_ACTION_ID),
+        effect: CatalogEffect::Action(action_id),
         handler: action.handler,
-        tag: CatalogRecordTag::Family(DEFAULT_ACTION_TAG),
+        tag: CatalogRecordTag::Family(EffectTagId::InnateActorAction.id()),
     };
     add_described_entry(pool, game, owner, grant, level);
     set_actor_state(game, owner, ActorStateFlags::HUNTING);
@@ -669,7 +658,7 @@ fn initialize_actor_stats(
                 game,
                 actor,
                 EffectRecord {
-                    kind: EFFECT_HERO_FIRST_POWER,
+                    kind: EffectKindId::HeroFirstPower.id(),
                     magnitude: actor_level.into(),
                     ..EffectRecord::default()
                 },
@@ -686,7 +675,7 @@ fn initialize_actor_stats(
                 game,
                 actor,
                 EffectRecord {
-                    kind: EFFECT_HERO_SECOND_POWER,
+                    kind: EffectKindId::ColdResistance.id(),
                     magnitude: actor_level.into(),
                     ..EffectRecord::default()
                 },
@@ -697,7 +686,7 @@ fn initialize_actor_stats(
                 game,
                 actor,
                 EffectRecord {
-                    kind: EFFECT_HERO_THIRD_POWER,
+                    kind: EffectKindId::FireResistance.id(),
                     magnitude: actor_level.into(),
                     ..EffectRecord::default()
                 },
@@ -849,22 +838,22 @@ pub fn create_creature(
 
         {
             let record = game.actors.get_mut(actor);
-            record.modes.0 = template.attributes.modes.0 & !ITEM_AI_MARK as u8;
+            record.modes.0 = template.attributes.modes.0 & !ActorModes::SHOP_RESTRICTED;
             record.kind_index = kind_index as u8;
             record.variant.0 = variant as u8;
             record.glyph = template.attributes.glyph;
             let temperament = match template.generation.temperament {
-                crate::model::TemperamentProfile::Timid => TIMID_TEMPERAMENT,
+                crate::model::TemperamentProfile::Timid => ActorTemperament::Timid as u8,
                 crate::model::TemperamentProfile::Fixed(temperament) => temperament as u8,
                 crate::model::TemperamentProfile::Random => {
-                    (services.random_below(RANDOM_TEMPERAMENT_ROLL) - 1) as u8
+                    (services.random_below(ActorTemperament::ALL.len() as GameInt) - 1) as u8
                 }
                 crate::model::TemperamentProfile::MostlyTimid => {
                     let _discarded = services.random_below(TIMID_DISCARDED_ROLL);
                     if services.random_below(TIMID_TEST_ROLL) < TIMID_TEST_LIMIT {
-                        TIMID_TEMPERAMENT
+                        ActorTemperament::Timid as u8
                     } else {
-                        WARY_TEMPERAMENT
+                        ActorTemperament::Wary as u8
                     }
                 }
             };
@@ -875,7 +864,7 @@ pub fn create_creature(
                 game,
                 actor,
                 EffectRecord {
-                    kind: EFFECT_FORM_NAME,
+                    kind: EffectKindId::Adjective.id(),
                     magnitude: form as GameInt,
                     ..EffectRecord::default()
                 },
@@ -916,16 +905,16 @@ pub fn initialize_creature_extras(
             let item_class = if services.random_below(PERCENT_ROLL)
                 < level / PREFERRED_CLASS_DIVISOR + PREFERRED_CLASS_BASE
             {
-                PREFERRED_ITEM_CLASS
+                ItemClass::Weapons as u8
             } else {
-                COMMON_ITEM_CLASS
+                ItemClass::SecondaryWeapons as u8
             };
             let item = manufacture_item(
                 game,
                 services,
                 ItemManufactureRequest {
                     item_class,
-                    kind: Some(SPECIAL_WEAPON_KIND),
+                    kind: Some(WeaponKind::Missile as usize),
                     variant: None,
                     level,
                     enchantment: None,
@@ -948,9 +937,9 @@ pub fn initialize_creature_extras(
         let item_class = if services.random_below(PERCENT_ROLL)
             < level / PREFERRED_CLASS_DIVISOR + PREFERRED_CLASS_BASE
         {
-            PREFERRED_ITEM_CLASS
+            ItemClass::Weapons as u8
         } else {
-            COMMON_ITEM_CLASS
+            ItemClass::SecondaryWeapons as u8
         };
         if let Some(item) = manufacture_item(
             game,
@@ -969,7 +958,9 @@ pub fn initialize_creature_extras(
                 .item_catalog
                 .kind(record.item_class, record.kind)
                 .variants[usize::from(record.variant)];
-            let two_handed = descriptor.categories & ITEM_TWO_HANDED != 0;
+            let two_handed = descriptor
+                .categories
+                .contains(ItemCategoryFlags::TWO_HANDED);
             let equipment = game.actors.get_mut(creature).equipment.as_mut().unwrap();
             equipment.set_right_hand(Some(item));
             if two_handed {
@@ -979,8 +970,8 @@ pub fn initialize_creature_extras(
     }
 
     for (enabled, tradition) in [
-        (template.generation.divine_library, DIVINE_SPELL_TRADITION),
-        (template.generation.arcane_library, ARCANE_SPELL_TRADITION),
+        (template.generation.divine_library, SpellTraditions::DIVINE),
+        (template.generation.arcane_library, SpellTraditions::ARCANE),
     ] {
         if enabled {
             if let Some(library) = manufacture_spell_library(
@@ -1024,7 +1015,9 @@ pub fn collect_filter_nodes(
     let mut cursor = game.actors.get(actor).effects;
     while let Some(effect) = cursor {
         let record = game.effects.get(effect);
-        if record.kind & MASTER_VARIANT_MARK != 0 && (record.strength as GameWord & mask) == mask {
+        if action_definition_from_record_kind(record.kind).is_some()
+            && (record.strength as GameWord & mask) == mask
+        {
             result.push(effect);
             if result.len() == FILTER_CAPACITY {
                 break;
@@ -1042,8 +1035,10 @@ pub fn intelligence_shortfall_band(game: &GameState, creature: Id<Actor>) -> usi
     let Some(quarry) = game.actors.get(creature).quarry else {
         return 0;
     };
-    let intelligence = game.actors.get(creature).stats.base_stats[STAT_INTELLIGENCE];
-    let quarry_intelligence = game.actors.get(quarry).stats.base_stats[STAT_INTELLIGENCE];
+    let intelligence =
+        game.actors.get(creature).stats.base_stats[ActorAttribute::Intelligence.index()];
+    let quarry_intelligence =
+        game.actors.get(quarry).stats.base_stats[ActorAttribute::Intelligence.index()];
     if intelligence >= quarry_intelligence {
         return 0;
     }
@@ -1056,45 +1051,45 @@ pub fn intelligence_shortfall_band(game: &GameState, creature: Id<Actor>) -> usi
         .unwrap_or(0) as usize
 }
 
-const STRENGTH_GROWTH_CLASSES: [u8; 8] = [
-    CharacterClass::Fighter as u8,
-    CharacterClass::Samurai as u8,
-    CharacterClass::Knight as u8,
-    CharacterClass::Assassin as u8,
-    CharacterClass::Ranger as u8,
-    CharacterClass::Ninja as u8,
-    CharacterClass::Paladin as u8,
-    CharacterClass::Monk as u8,
+const STRENGTH_GROWTH_CLASSES: [CharacterClass; 8] = [
+    CharacterClass::Fighter,
+    CharacterClass::Samurai,
+    CharacterClass::Knight,
+    CharacterClass::Assassin,
+    CharacterClass::Ranger,
+    CharacterClass::Ninja,
+    CharacterClass::Paladin,
+    CharacterClass::Monk,
 ];
-const INTELLIGENCE_GROWTH_CLASSES: [u8; 7] = [
-    CharacterClass::Mage as u8,
-    CharacterClass::Illusionist as u8,
-    CharacterClass::Necromancer as u8,
-    CharacterClass::Alchemist as u8,
-    CharacterClass::Ranger as u8,
-    CharacterClass::Samurai as u8,
-    CharacterClass::Bishop as u8,
+const INTELLIGENCE_GROWTH_CLASSES: [CharacterClass; 7] = [
+    CharacterClass::Mage,
+    CharacterClass::Illusionist,
+    CharacterClass::Necromancer,
+    CharacterClass::Alchemist,
+    CharacterClass::Ranger,
+    CharacterClass::Samurai,
+    CharacterClass::Bishop,
 ];
-const WISDOM_GROWTH_CLASSES: [u8; 5] = [
-    CharacterClass::Priest as u8,
-    CharacterClass::Druid as u8,
-    CharacterClass::Paladin as u8,
-    CharacterClass::Monk as u8,
-    CharacterClass::Bishop as u8,
+const WISDOM_GROWTH_CLASSES: [CharacterClass; 5] = [
+    CharacterClass::Priest,
+    CharacterClass::Druid,
+    CharacterClass::Paladin,
+    CharacterClass::Monk,
+    CharacterClass::Bishop,
 ];
-const AGILITY_GROWTH_CLASSES: [u8; 4] = [
-    CharacterClass::Monk as u8,
-    CharacterClass::Thief as u8,
-    CharacterClass::Assassin as u8,
-    CharacterClass::Ninja as u8,
+const AGILITY_GROWTH_CLASSES: [CharacterClass; 4] = [
+    CharacterClass::Monk,
+    CharacterClass::Thief,
+    CharacterClass::Assassin,
+    CharacterClass::Ninja,
 ];
 
 fn grow_stat(
     game: &mut GameState,
     services: &mut impl ActorGameServices,
     actor: Id<Actor>,
-    class: u8,
-    eligible_classes: &[u8],
+    class: CharacterClass,
+    eligible_classes: &[CharacterClass],
     stat: usize,
     message: &str,
 ) {
@@ -1124,7 +1119,8 @@ pub fn advance_actor_level(
     services: &mut impl ActorGameServices,
     actor: Id<Actor>,
 ) {
-    let character_class = game.actors.get(actor).variant.0;
+    let character_class = CharacterClass::from_index(game.actors.get(actor).variant.0)
+        .expect("advancing human actors have a playable character class");
     loop {
         // Thresholds are totals, not per-level deltas. The table supplies a
         // tiny class-specific seed: it doubles once per early level, then
@@ -1132,7 +1128,7 @@ pub fn advance_actor_level(
         // necessary because one XP award can cross several levels at once.
         let mut requirement = game
             .bestiary
-            .experience_requirement(crate::model::ActorVariant(character_class))
+            .experience_requirement(crate::model::ActorVariant(character_class as u8))
             .expect("player classes have a keyed experience requirement");
         for _ in 0..game.actors.get(actor).level.saturating_sub(1) {
             requirement = if requirement < EXPERIENCE_REQUIREMENT_INCREMENT {
@@ -1153,9 +1149,9 @@ pub fn advance_actor_level(
         services.write_message_line("you get more mana!");
 
         let mana_stat = if WISDOM_GROWTH_CLASSES.contains(&character_class) {
-            STAT_WISDOM
+            ActorAttribute::Wisdom.index()
         } else {
-            STAT_INTELLIGENCE
+            ActorAttribute::Intelligence.index()
         };
         let mana_roll = GameInt::from(game.actors.get(actor).stats.working_stats[mana_stat]);
         let mana_gain =
@@ -1176,7 +1172,7 @@ pub fn advance_actor_level(
             actor,
             character_class,
             &STRENGTH_GROWTH_CLASSES,
-            STAT_STRENGTH,
+            ActorAttribute::Strength.index(),
             "you feel stronger!",
         );
         grow_stat(
@@ -1185,7 +1181,7 @@ pub fn advance_actor_level(
             actor,
             character_class,
             &INTELLIGENCE_GROWTH_CLASSES,
-            STAT_INTELLIGENCE,
+            ActorAttribute::Intelligence.index(),
             "you feel smarter!",
         );
         grow_stat(
@@ -1194,7 +1190,7 @@ pub fn advance_actor_level(
             actor,
             character_class,
             &WISDOM_GROWTH_CLASSES,
-            STAT_WISDOM,
+            ActorAttribute::Wisdom.index(),
             "you feel wiser!",
         );
         grow_stat(
@@ -1203,12 +1199,13 @@ pub fn advance_actor_level(
             actor,
             character_class,
             &AGILITY_GROWTH_CLASSES,
-            STAT_AGILITY,
+            ActorAttribute::Dexterity.index(),
             "you feel nimbler!",
         );
 
-        let constitution =
-            GameInt::from(game.actors.get(actor).stats.working_stats[STAT_CONSTITUTION]);
+        let constitution = GameInt::from(
+            game.actors.get(actor).stats.working_stats[ActorAttribute::Constitution.index()],
+        );
         let hit_point_gain =
             services.random_below(constitution) / LEVEL_STAT_DIVISOR + ADVANCEMENT_BASE_GAIN;
         game.actors.get_mut(actor).stats.maximum_hit_points = game
@@ -1227,10 +1224,10 @@ pub fn advance_actor_level(
         if services.random_below(LEVEL_GROWTH_ROLL) < constitution_limit {
             services.write_message_line("you feel sturdier");
             let stats = &mut game.actors.get_mut(actor).stats;
-            stats.working_stats[STAT_CONSTITUTION] =
-                stats.working_stats[STAT_CONSTITUTION].wrapping_add(1);
-            stats.base_stats[STAT_CONSTITUTION] =
-                stats.base_stats[STAT_CONSTITUTION].wrapping_add(1);
+            stats.working_stats[ActorAttribute::Constitution.index()] =
+                stats.working_stats[ActorAttribute::Constitution.index()].wrapping_add(1);
+            stats.base_stats[ActorAttribute::Constitution.index()] =
+                stats.base_stats[ActorAttribute::Constitution.index()].wrapping_add(1);
         }
         services.draw_level(game, actor);
         services.refresh_creature_panel(game, actor);
@@ -1250,7 +1247,7 @@ fn clear_name_slot(game: &mut GameState, effect: Id<EffectRecord>) {
 pub fn release_name_slots(pool: &mut PoolState, game: &mut GameState, actor: Id<Actor>) {
     if let Some(effect) = game
         .effects
-        .find_by_kind(game.actors.get(actor).effects, EFFECT_NAME_SLOT)
+        .find_by_kind(game.actors.get(actor).effects, EffectKindId::NameSlot.id())
     {
         clear_name_slot(game, effect);
         detach_and_free_actor_effect(pool, game, actor, effect);
@@ -1266,7 +1263,7 @@ pub fn release_name_slots(pool: &mut PoolState, game: &mut GameState, actor: Id<
             cursor = game.items.get(item).next;
             if let Some(effect) = game
                 .effects
-                .find_by_kind(game.items.get(item).effects, EFFECT_NAME_SLOT)
+                .find_by_kind(game.items.get(item).effects, EffectKindId::NameSlot.id())
             {
                 clear_name_slot(game, effect);
                 detach_and_free_item_effect(pool, game, item, effect);
@@ -1290,15 +1287,18 @@ fn clear_actor_relationships(
             continue;
         }
         game.actors.get_mut(survivor).leader = None;
-        if let Some(effect) = game
-            .effects
-            .find_by_kind(game.actors.get(survivor).effects, EFFECT_FOLLOWER_POSITION)
-        {
+        if let Some(effect) = game.effects.find_by_kind(
+            game.actors.get(survivor).effects,
+            EffectKindId::FollowerPosition.id(),
+        ) {
             detach_and_free_actor_effect(pool, game, survivor, effect);
         } else {
             services.write_message_line(missing_message);
         }
-        for kind in [EFFECT_FOLLOWER_DURATION, EFFECT_FOLLOWER_BOND] {
+        for kind in [
+            EffectKindId::FollowerDuration.id(),
+            EffectKindId::FollowerBond.id(),
+        ] {
             if let Some(effect) = game
                 .effects
                 .find_by_kind(game.actors.get(survivor).effects, kind)
@@ -1366,7 +1366,7 @@ pub fn destroy_actor(
     if game.hero == Some(actor) {
         services.write_message_line("you are dead, hit <esc> to exit game");
         services.play_sound_effect(SoundEffect::PatternTones);
-        while services.read_key_code() != u16::from(ESCAPE_KEY) {
+        while services.read_key_code() != GameKey::Escape.code() {
             services.write_message_line("press escape key!");
         }
         services.draw_six_line_panel(game);
@@ -1386,7 +1386,7 @@ pub fn destroy_actor(
     }
 
     let description = describe_related_owner(pool, game, services, actor);
-    let phrase = (services.random_below(DEATH_PHRASE_COUNT) - 1) as usize;
+    let phrase = (services.random_below(game.bestiary.death_phrases.len() as GameInt) - 1) as usize;
     let message = format!("The {}{}", description, game.bestiary.death_phrases[phrase]);
     let hero = game.hero.expect("death visibility requires the hero");
     if services.actor_is_visible_from(game, game.actors.get(hero).position, actor) {
@@ -1394,8 +1394,8 @@ pub fn destroy_actor(
     }
     services.draw_experience(game, hero);
 
-    if game.actors.get(actor).kind_index == SPECIAL_DEATH_KIND
-        && game.actors.get(actor).variant.0 == SPECIAL_DEATH_VARIANT
+    if game.actors.get(actor).kind_index == ActorSpeciesKind::Human as u8
+        && game.actors.get(actor).variant.0 == HumanVariant::Shopkeeper as u8
     {
         game.actors
             .get_mut(hero)
@@ -1409,20 +1409,25 @@ pub fn destroy_actor(
     }
 
     if game.actors.get(actor).equipment.is_some() {
-        for index in 0..EQUIPMENT_SLOT_COUNT {
+        for slot in EquipmentSlot::ALL {
+            let index = slot.index();
             let dropped = game.actors.get(actor).equipment.as_ref().unwrap().items[index];
             let Some(dropped) = dropped else { continue };
-            if index == 0
-                && game.actors.get(actor).equipment.as_ref().unwrap().items[1] == Some(dropped)
-            {
-                game.actors.get_mut(actor).equipment.as_mut().unwrap().items[1] = None;
-            }
-            if index == 1
-                && game.actors.get(actor).equipment.as_ref().unwrap().items[NEXT_EQUIPMENT_SLOT]
+            if slot == EquipmentSlot::RightHand
+                && game.actors.get(actor).equipment.as_ref().unwrap().items
+                    [EquipmentSlot::LeftHand.index()]
                     == Some(dropped)
             {
-                game.actors.get_mut(actor).equipment.as_mut().unwrap().items[NEXT_EQUIPMENT_SLOT] =
-                    None;
+                game.actors.get_mut(actor).equipment.as_mut().unwrap().items
+                    [EquipmentSlot::LeftHand.index()] = None;
+            }
+            if slot == EquipmentSlot::LeftHand
+                && game.actors.get(actor).equipment.as_ref().unwrap().items
+                    [EquipmentSlot::ShieldArm.index()]
+                    == Some(dropped)
+            {
+                game.actors.get_mut(actor).equipment.as_mut().unwrap().items
+                    [EquipmentSlot::ShieldArm.index()] = None;
             }
             game.actors.get_mut(actor).equipment.as_mut().unwrap().items[index] = None;
             add_object_chain_to_cell(game, services, position, Some(dropped));
@@ -1432,7 +1437,7 @@ pub fn destroy_actor(
     if !actor_variant(game, actor)
         .attributes
         .modes
-        .contains(TEMPLATE_WITHHOLDS_DEATH_LOOT)
+        .contains(ActorModes::WITHHOLDS_DEATH_LOOT)
     {
         let level = GameInt::from(game.actors.get(actor).level);
         drop_hoard(
@@ -1464,7 +1469,7 @@ pub fn destroy_actor(
         attach_item_effect(
             game,
             corpse,
-            EFFECT_CORPSE_IDENTITY,
+            EffectKindId::CorpseIdentity.id(),
             GameInt::from(game.actors.get(actor).kind_index),
             GameInt::from(game.actors.get(actor).variant.0),
             0,
@@ -1518,8 +1523,8 @@ pub fn populate_level_actors(
     if reuse_one_random_kind {
         loop {
             creature_kind = (services.random_below(CREATURE_KIND_ROLL) - 1) as usize;
-            if creature_kind != POPULATION_EXCLUDED_KIND_ONE
-                && creature_kind != POPULATION_EXCLUDED_KIND_TWO
+            if creature_kind != ActorSpeciesKind::Mold as usize
+                && creature_kind != ActorSpeciesKind::CarnivorousPlant as usize
             {
                 break;
             }
@@ -1723,11 +1728,11 @@ pub fn object_ai_turn(
             let eligible = item.appearance < AI_PICKUP_APPEARANCE_LIMIT
                 && game
                     .effects
-                    .find_by_kind(item.effects, EFFECT_CONCEALED_ITEM)
+                    .find_by_kind(item.effects, EffectKindId::ConcealedItem.id())
                     .is_none()
                 && game
                     .effects
-                    .find_by_kind(item.effects, EFFECT_HAZARD)
+                    .find_by_kind(item.effects, EffectKindId::Hazard.id())
                     .is_none()
                 && !game.actors.get(actor).modes.contains(ActorModes::LEVITATED)
                 && !game.actors.get(actor).modes.contains(ActorModes::FLYING);
@@ -1742,7 +1747,8 @@ pub fn object_ai_turn(
     let health_band = value_band(game, actor);
     let quarry = game.actors.get(actor).quarry;
     if quarry.is_some() {
-        let intelligence = game.actors.get(actor).stats.working_stats[STAT_INTELLIGENCE];
+        let intelligence =
+            game.actors.get(actor).stats.working_stats[ActorAttribute::Intelligence.index()];
         if (intelligence <= AI_LOW_INTELLIGENCE_LIMIT && distance > AI_LOW_INTELLIGENCE_DISTANCE)
             || (intelligence <= AI_MIDDLE_INTELLIGENCE_LIMIT
                 && distance > AI_MIDDLE_INTELLIGENCE_DISTANCE)
@@ -1810,7 +1816,7 @@ pub fn create_chained_cell_entity(
         pool,
         game,
         services,
-        Some(CHAINED_CELL_ENTITY_KIND),
+        Some(ActorSpeciesKind::Fish as usize),
         None,
         None,
         RANDOM_CHOICE,
@@ -1845,8 +1851,8 @@ pub fn create_level_cell_entity(
         pool,
         game,
         services,
-        Some(LEVEL_CELL_ENTITY_KIND),
-        Some(LEVEL_CELL_ENTITY_VARIANT),
+        Some(ActorSpeciesKind::Human as usize),
+        Some(HumanVariant::Shopkeeper as usize),
         Some(LEVEL_CELL_ENTITY_FORM),
         level,
     ) {
@@ -1923,10 +1929,10 @@ pub fn populate_actors(
             continue;
         };
         if services.random_below(PERCENT_ROLL) < SPAWN_OPTIONAL_EFFECT_THRESHOLD {
-            if let Some(effect) = game
-                .effects
-                .find_by_kind(game.actors.get(created).effects, OPTIONAL_SPAWN_EFFECT)
-            {
+            if let Some(effect) = game.effects.find_by_kind(
+                game.actors.get(created).effects,
+                ActionId::CloneSelf.record_kind(),
+            ) {
                 detach_and_free_actor_effect(pool, game, created, effect);
             }
         }
@@ -2011,7 +2017,7 @@ pub fn apply_source_focus_action(
         game,
         services,
         ActorPopulationRequest {
-            kind: SOURCE_FOCUS_CREATURE_KIND,
+            kind: ActorSpeciesKind::Undead as usize,
             variant: Some(variant),
             strength,
             requested: None,
@@ -2053,7 +2059,7 @@ pub fn update_focused_actor(
         game,
         services,
         ActorPopulationRequest {
-            kind: UPDATED_FOCUS_CREATURE_KIND,
+            kind: ActorSpeciesKind::Animal as usize,
             variant: None,
             strength,
             requested: None,
@@ -2079,13 +2085,7 @@ pub fn update_focused_actor(
 /// C: `actorsys.c::apply_all_related_records`.
 // @c-function apply_all_related_records
 pub fn apply_all_related_records(pool: &mut PoolState, game: &mut GameState, owner: Id<Actor>) {
-    for kind in game
-        .bestiary
-        .related_effects
-        .iter()
-        .copied()
-        .take(RELATED_EFFECT_KIND_COUNT)
-    {
+    for kind in game.bestiary.related_effects.iter().copied() {
         let kind = kind.record_kind();
         if let Some(effect) = game
             .effects
@@ -2102,7 +2102,7 @@ mod tests {
     use crate::cellrm::{ActorDisplayStyle, RenderedGlyph};
     use crate::model::{
         test_catalog_slice, test_item_classes, ActionDefinition, ActorGeneration, ActorSpecies,
-        ActorSpeciesKind, ActorTemplateAttributes, ActorTemplateHitDice, ActorVariant,
+        ActorSpeciesKind, ActorTemplateAttributes, ActorTemplateHitDice, AdvancementClass,
         BestiaryCatalog, BestiaryNameEntry, ClassExperienceRequirement, Dice, ItemCatalog,
         ItemKind, MapGrid, TemperamentDescription, TerrainKind, TypeCatalog,
     };
@@ -2365,7 +2365,7 @@ mod tests {
                     },
                 ],
                 experience_requirements: &[ClassExperienceRequirement {
-                    variant: ActorVariant::RESERVED_ZERO,
+                    class: AdvancementClass::ReservedZero,
                     base: 100,
                 }],
                 death_phrases: &[" dies"; 7],
@@ -2406,14 +2406,14 @@ mod tests {
     fn health_and_intelligence_bands_match_compiled_c_leaf_cases() {
         let mut game = test_game();
         let quarry = game.actors.insert(Actor::default());
-        game.actors.get_mut(quarry).stats.base_stats[STAT_INTELLIGENCE] = 20;
+        game.actors.get_mut(quarry).stats.base_stats[ActorAttribute::Intelligence.index()] = 20;
         let actor = game.actors.insert(Actor {
             quarry: Some(quarry),
             ..Actor::default()
         });
         game.actors.get_mut(actor).stats.maximum_hit_points = 100;
         game.actors.get_mut(actor).stats.hit_points = 55;
-        game.actors.get_mut(actor).stats.base_stats[STAT_INTELLIGENCE] = 12;
+        game.actors.get_mut(actor).stats.base_stats[ActorAttribute::Intelligence.index()] = 12;
         assert_eq!(value_band(&game, actor), 2);
         assert_eq!(intelligence_shortfall_band(&game, actor), 1);
     }
@@ -2441,10 +2441,16 @@ mod tests {
         .unwrap();
         let follower = game.actors.get(leader).next.unwrap();
         assert_eq!(game.actors.get(follower).previous, Some(leader));
-        assert_eq!(game.actors.get(leader).stats.base_stats[STAT_STRENGTH], 10);
+        assert_eq!(
+            game.actors.get(leader).stats.base_stats[ActorAttribute::Strength.index()],
+            10
+        );
         assert!(game
             .effects
-            .find_by_kind(game.actors.get(leader).effects, EFFECT_FORM_NAME)
+            .find_by_kind(
+                game.actors.get(leader).effects,
+                EffectKindId::Adjective.id()
+            )
             .is_some());
         assert_eq!(pool.creature_allocated_count(), 2);
     }
@@ -2465,7 +2471,7 @@ mod tests {
             &mut game,
             owner,
             EffectRecord {
-                kind: EFFECT_FORM_NAME,
+                kind: EffectKindId::Adjective.id(),
                 magnitude: 0,
                 ..EffectRecord::default()
             },
@@ -2475,7 +2481,7 @@ mod tests {
             &mut game,
             focus,
             EffectRecord {
-                kind: EFFECT_TRUE_SIGHT,
+                kind: EffectKindId::TrueSight.id(),
                 ..EffectRecord::default()
             },
         );
@@ -2495,7 +2501,7 @@ mod tests {
                 &mut game,
                 actor,
                 EffectRecord {
-                    kind: MASTER_VARIANT_MARK | index,
+                    kind: crate::model::action_record_kind(index),
                     strength: 0x0005,
                     ..EffectRecord::default()
                 },
@@ -2503,7 +2509,10 @@ mod tests {
         }
         let filtered = collect_filter_nodes(&game, actor, 0x0001);
         assert_eq!(filtered.len(), 20);
-        assert_eq!(game.effects.get(filtered[0]).kind, MASTER_VARIANT_MARK | 21);
+        assert_eq!(
+            game.effects.get(filtered[0]).kind,
+            crate::model::action_record_kind(21)
+        );
     }
 
     #[test]

@@ -4,20 +4,13 @@
 //! model stores the typed list heads on each [`MapCell`](crate::model::MapCell)
 //! instead, so all access here is semantic and independent of pointer width.
 
+use crate::catalog_symbols::{EffectKindId, EffectTagId};
 use crate::model::{
     Actor, ActorModes, ActorStateFlags, Direction, EffectFlags, EffectRecord, EffectTag, GameInt,
-    GameState, Id, Item, ItemFlags, Position, TerrainKind,
+    GameState, Id, Item, ItemDescriptorFlags, ItemFlags, Position, TerrainKind,
 };
 use crate::platform::RandomSource;
 use crate::poolmem::{free_record_chain, release_creature_record, release_item_chain, PoolState};
-
-const RECORD_RUN_CONTINUES: u16 = 1;
-const DESCRIPTOR_EFFECTS_STOP: u16 = 1 << 15;
-const EFFECT_BLOCKS_CELL: u16 = 1_116;
-const TAG_DEPARTURE: EffectTag = 1_006;
-const TAG_ENTITY_ARRIVAL: EffectTag = 1_008;
-const TAG_ARRIVAL: EffectTag = 1_009;
-const TAG_MAP_FIELD: EffectTag = 1_118;
 
 const FIRST_INTERIOR_COORDINATE: GameInt = 1;
 const LAST_INTERIOR_ROW: GameInt = 98;
@@ -100,7 +93,7 @@ fn effect_span_tail(game: &GameState, first: Id<EffectRecord>) -> Id<EffectRecor
     let mut cursor = first;
     loop {
         let record = game.effects.get(cursor);
-        if record.flags.contains(RECORD_RUN_CONTINUES) {
+        if record.flags.contains(EffectFlags::CHAINED) {
             if let Some(next) = record.next {
                 cursor = next;
                 continue;
@@ -132,7 +125,7 @@ fn item_chain_has_blocker(game: &GameState, mut cursor: Option<Id<Item>>) -> boo
         let record = game.items.get(item);
         if game
             .effects
-            .find_by_kind(record.effects, EFFECT_BLOCKS_CELL)
+            .find_by_kind(record.effects, EffectKindId::BlocksCell.id())
             .is_some()
         {
             return true;
@@ -231,7 +224,7 @@ pub fn add_object_chain_to_cell(
         game.items.get_mut(tail).next = Some(old_head);
         game.items.get_mut(old_head).previous = Some(tail);
     }
-    services.run_item_tag(game, chain, TAG_ENTITY_ARRIVAL);
+    services.run_item_tag(game, chain, EffectTagId::EntityArrival.id());
 }
 
 fn stamp_equipped_item(
@@ -269,7 +262,7 @@ pub fn add_actor_to_cell(
     );
     game.map.cell_mut(position).actor = Some(actor);
     game.actors.get_mut(actor).position = position;
-    services.run_actor_tag(game, actor, TAG_ENTITY_ARRIVAL);
+    services.run_actor_tag(game, actor, EffectTagId::EntityArrival.id());
 
     let (right_hand, left_hand) = game
         .actors
@@ -279,10 +272,22 @@ pub fn add_actor_to_cell(
         .map(|slots| (slots.right_hand(), slots.left_hand()))
         .unwrap_or((None, None));
     if let Some(item) = right_hand {
-        stamp_equipped_item(game, services, item, position, TAG_ENTITY_ARRIVAL);
+        stamp_equipped_item(
+            game,
+            services,
+            item,
+            position,
+            EffectTagId::EntityArrival.id(),
+        );
     }
     if let Some(item) = left_hand.filter(|item| Some(*item) != right_hand) {
-        stamp_equipped_item(game, services, item, position, TAG_ENTITY_ARRIVAL);
+        stamp_equipped_item(
+            game,
+            services,
+            item,
+            position,
+            EffectTagId::EntityArrival.id(),
+        );
     }
 
     if !game.map_showing {
@@ -334,16 +339,16 @@ pub fn add_actor_to_cell(
         let effects = record.effects;
         floor_item = record.next;
         if hero == actor {
-            services.run_effect_tag(game, effects, TAG_MAP_FIELD, actor);
+            services.run_effect_tag(game, effects, EffectTagId::MapField.id(), actor);
         }
-        services.run_effect_tag(game, effects, TAG_ARRIVAL, actor);
+        services.run_effect_tag(game, effects, EffectTagId::Arrival.id(), actor);
     }
     let field_effects = game.map.cell(position).effects;
     if field_effects.is_some() {
         if hero == actor {
-            services.run_effect_tag(game, field_effects, TAG_MAP_FIELD, actor);
+            services.run_effect_tag(game, field_effects, EffectTagId::MapField.id(), actor);
         }
-        services.run_effect_tag(game, field_effects, TAG_ARRIVAL, actor);
+        services.run_effect_tag(game, field_effects, EffectTagId::Arrival.id(), actor);
     }
 }
 
@@ -441,7 +446,7 @@ pub fn detach_object_chain(
 ) {
     let position = Position::new(game.items.get(record).row, game.items.get(record).column);
     mark_display_dirty(game, position);
-    services.run_item_tag(game, record, TAG_DEPARTURE);
+    services.run_item_tag(game, record, EffectTagId::Departure.id());
     let head = game
         .map
         .cell(position)
@@ -467,7 +472,10 @@ pub fn detach_object_chain(
     let item = game.items.get(record);
     let descriptor =
         &game.item_catalog.kind(item.item_class, item.kind).variants[usize::from(item.variant)];
-    if descriptor.flags & DESCRIPTOR_EFFECTS_STOP != 0 {
+    if descriptor
+        .flags
+        .contains(ItemDescriptorFlags::ANCHORS_PILE_OR_STOPS_EFFECTS)
+    {
         while let Some(next) = game.items.get(tail).next {
             if !game.items.get(next).flags.contains(ItemFlags::IN_PILE) {
                 break;
@@ -523,7 +531,7 @@ pub fn detach_actor_from_cell(
 ) {
     let position = game.actors.get(actor).position;
     mark_display_dirty(game, position);
-    services.run_actor_tag(game, actor, TAG_DEPARTURE);
+    services.run_actor_tag(game, actor, EffectTagId::Departure.id());
     let (right_hand, left_hand) = game
         .actors
         .get(actor)
@@ -532,10 +540,10 @@ pub fn detach_actor_from_cell(
         .map(|slots| (slots.right_hand(), slots.left_hand()))
         .unwrap_or((None, None));
     if let Some(item) = right_hand {
-        stamp_equipped_item(game, services, item, position, TAG_DEPARTURE);
+        stamp_equipped_item(game, services, item, position, EffectTagId::Departure.id());
     }
     if let Some(item) = left_hand.filter(|item| Some(*item) != right_hand) {
-        stamp_equipped_item(game, services, item, position, TAG_DEPARTURE);
+        stamp_equipped_item(game, services, item, position, EffectTagId::Departure.id());
     }
 
     assert_eq!(
@@ -686,7 +694,7 @@ pub fn cell_transmits_sight(game: &GameState, row: GameInt, column: GameInt) -> 
         && !item_chain_has_blocker(game, cell.floor_items)
         && game
             .effects
-            .find_by_kind(cell.effects, EFFECT_BLOCKS_CELL)
+            .find_by_kind(cell.effects, EffectKindId::BlocksCell.id())
             .is_none()
 }
 
@@ -888,7 +896,7 @@ mod tests {
         let after = game.effects.insert(EffectRecord::default());
         link_effects(
             &mut game,
-            &[(first, RECORD_RUN_CONTINUES), (follower, 0), (after, 0)],
+            &[(first, EffectFlags::CHAINED), (follower, 0), (after, 0)],
         );
         let position = Position::new(1, 1);
         game.map.cell_mut(position).effects = Some(first);
@@ -916,7 +924,7 @@ mod tests {
         let last_effect = game.effects.insert(EffectRecord::default());
         link_effects(
             &mut game,
-            &[(first_effect, RECORD_RUN_CONTINUES), (last_effect, 0)],
+            &[(first_effect, EffectFlags::CHAINED), (last_effect, 0)],
         );
         game.map.cell_mut(position).effects = Some(old_effect);
         add_node_chain_to_cell(&mut game, position, first_effect);
@@ -933,7 +941,10 @@ mod tests {
         assert_eq!(game.items.get(old_item).previous, Some(last_item));
         assert_eq!(game.items.get(first_item).row, position.row);
         assert_eq!(game.items.get(last_item).column, position.column);
-        assert_eq!(services.item_tags, [(first_item, TAG_ENTITY_ARRIVAL)]);
+        assert_eq!(
+            services.item_tags,
+            [(first_item, EffectTagId::EntityArrival.id())]
+        );
     }
 
     #[test]
@@ -974,8 +985,14 @@ mod tests {
 
         assert_eq!(game.map.cell(position).actor, Some(actor));
         assert_eq!(game.actors.get(actor).position, position);
-        assert_eq!(services.actor_tags, [(actor, TAG_ENTITY_ARRIVAL)]);
-        assert_eq!(services.item_tags, [(weapon, TAG_ENTITY_ARRIVAL)]);
+        assert_eq!(
+            services.actor_tags,
+            [(actor, EffectTagId::EntityArrival.id())]
+        );
+        assert_eq!(
+            services.item_tags,
+            [(weapon, EffectTagId::EntityArrival.id())]
+        );
         assert_eq!(
             services.actor_draws,
             [(
@@ -989,10 +1006,10 @@ mod tests {
         assert_eq!(
             services.effect_tags,
             [
-                (Some(floor_effect), TAG_MAP_FIELD, actor),
-                (Some(floor_effect), TAG_ARRIVAL, actor),
-                (Some(field_effect), TAG_MAP_FIELD, actor),
-                (Some(field_effect), TAG_ARRIVAL, actor),
+                (Some(floor_effect), EffectTagId::MapField.id(), actor),
+                (Some(floor_effect), EffectTagId::Arrival.id(), actor),
+                (Some(field_effect), EffectTagId::MapField.id(), actor),
+                (Some(field_effect), EffectTagId::Arrival.id(), actor),
             ]
         );
     }
@@ -1029,7 +1046,7 @@ mod tests {
         assert_eq!(game.items.get(follower).next, None);
         assert_eq!(game.items.get(first).position(), Position::default());
         assert_eq!(game.items.get(follower).position(), Position::default());
-        assert_eq!(services.item_tags, [(first, TAG_DEPARTURE)]);
+        assert_eq!(services.item_tags, [(first, EffectTagId::Departure.id())]);
     }
 
     #[test]
@@ -1059,7 +1076,7 @@ mod tests {
         let position = Position::new(1, 2);
         assert_eq!(game.map.cell(position).actor, None);
         assert_eq!(game.actors.get(actor).position, Position::default());
-        assert_eq!(services.actor_tags, [(actor, TAG_DEPARTURE)]);
+        assert_eq!(services.actor_tags, [(actor, EffectTagId::Departure.id())]);
         assert_eq!(services.cell_draws, [(position, expected)]);
         assert_eq!(game.map.cell(position).screen.glyph, b'.');
         assert!(!game.map.cell(position).screen.display_dirty);
@@ -1104,7 +1121,7 @@ mod tests {
         game.map.cell_mut(position).actor = None;
 
         let blocker = game.effects.insert(EffectRecord {
-            kind: EFFECT_BLOCKS_CELL,
+            kind: EffectKindId::BlocksCell.id(),
             ..EffectRecord::default()
         });
         let item = game.items.insert(Item {
