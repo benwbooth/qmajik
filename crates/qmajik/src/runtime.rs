@@ -114,6 +114,18 @@ struct NativeGameplayGeometry {
     message_source_y: u32,
 }
 
+impl NativeGameplayGeometry {
+    /// Logical right edge shared by the map, fixed status strip, and message
+    /// panel. It equals the window width until the finite map is fully visible
+    /// and then stops growing, leaving surplus window pixels genuinely empty.
+    fn content_width(self, map_left: u32) -> u32 {
+        map_left
+            .saturating_add(self.destination_map_width)
+            .saturating_add(NATIVE_STATUS_PANEL_WIDTH)
+            .min(self.logical_width)
+    }
+}
+
 fn native_gameplay_geometry(
     desired_width: u32,
     desired_height: u32,
@@ -966,6 +978,10 @@ impl NativeRuntime {
             u32::try_from(framebuffer.width() + 1).unwrap_or(0),
             u32::try_from(framebuffer.height() + 1).unwrap_or(0),
         );
+        let map_left = u32::try_from(self.display.step_across.max(1)).unwrap_or(1);
+        let content_width = geometry.content_width(map_left);
+        let previous_content_width =
+            previous_geometry.map(|previous| previous.content_width(map_left));
         let full_redraw = previous_geometry.is_none_or(|previous| {
             previous.frame_width != geometry.frame_width
                 || previous.frame_height != geometry.frame_height
@@ -982,7 +998,9 @@ impl NativeRuntime {
             self.backend
                 .resize_native_framebuffer(geometry.frame_width, geometry.frame_height);
             self.backend.clear_native_frame();
-            self.configure_native_message_layout(geometry.surface_columns, geometry.logical_width);
+        }
+        if full_redraw || previous_content_width != Some(content_width) {
+            self.configure_native_message_layout(geometry.surface_columns, content_width);
         }
         self.backend
             .set_map_presentation(Some(self.map_presentation(geometry)));
@@ -4936,6 +4954,7 @@ mod tests {
             (initial.source_map_width, initial.source_map_height),
             (480, 321)
         );
+        assert_eq!(initial.content_width(20), 640);
 
         let larger = native_gameplay_geometry(800, 500, 20, 20, INITIAL_NATIVE_MAP_ZOOM);
         assert_eq!((larger.frame_width, larger.frame_height), (2_160, 1_160));
@@ -4945,6 +4964,7 @@ mod tests {
             (larger.source_map_width, larger.source_map_height),
             (640, 340)
         );
+        assert_eq!(larger.content_width(20), 800);
     }
 
     #[test]
@@ -4979,6 +4999,7 @@ mod tests {
             complete.destination_map_height * complete.source_map_width,
             "a world-clamped zoom must preserve the map aspect ratio"
         );
+        assert_eq!(complete.content_width(20), 2_160);
     }
 
     #[test]

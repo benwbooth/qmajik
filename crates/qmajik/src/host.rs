@@ -91,6 +91,9 @@ const SPEAKER_LEVEL: f32 = 0.12;
 
 /// Text and non-map UI always use two physical pixels per recovered pixel.
 pub(crate) const FIXED_PRESENTATION_SCALE: f32 = 2.0;
+/// Preserve the direction and multiplicative nature of a host pinch while
+/// reducing its travel so small trackpad gestures permit precise framing.
+const PINCH_ZOOM_RESPONSE: f32 = 0.75;
 /// SDL reports multi-touch distance as a small normalized delta.
 const MULTI_GESTURE_ZOOM_SENSITIVITY: f32 = 4.0;
 /// Desktop environments commonly encode trackpad pinch as Ctrl+wheel.
@@ -262,57 +265,19 @@ fn presented_framebuffer_point(
     }
     let output_x = i64::from(x) * i64::from(output_width) / i64::from(window_width);
     let output_y = i64::from(y) * i64::from(output_height) / i64::from(window_height);
-    let map_destination = Host::fixed_destination(layout.map_destination);
-    if point_in_rect(output_x, output_y, map_destination) {
-        let local_x = output_x - i64::from(map_destination.x());
-        let local_y = output_y - i64::from(map_destination.y());
-        return Some(FramePoint {
-            x: layout.map_source.x() as u32
-                + (local_x * i64::from(layout.map_source.width())
-                    / i64::from(map_destination.width())) as u32,
-            y: layout.map_source.y() as u32
-                + (local_y * i64::from(layout.map_source.height())
-                    / i64::from(map_destination.height())) as u32,
-        });
+    let map_blit = GpuBlit {
+        source: layout.map_source,
+        destination: Host::fixed_destination(layout.map_destination),
+    };
+    if let Some(point) = point_through_blit(output_x, output_y, map_blit) {
+        return Some(point);
     }
-
-    let status_height = u32::try_from(layout.message_source_y.max(0))
-        .unwrap_or(0)
-        .min(frame_size.1);
-    let status_destination = Rect::new(
-        map_destination.right(),
-        0,
-        layout.status_width * FIXED_PRESENTATION_SCALE as u32,
-        status_height * FIXED_PRESENTATION_SCALE as u32,
-    );
-    if point_in_rect(output_x, output_y, status_destination) {
-        return Some(FramePoint {
-            x: layout.status_source_x as u32
-                + ((output_x - i64::from(status_destination.x())) / FIXED_PRESENTATION_SCALE as i64)
-                    as u32,
-            y: (output_y / FIXED_PRESENTATION_SCALE as i64) as u32,
-        });
+    if let Some(point) = status_blit(frame_size, layout)
+        .and_then(|blit| point_through_blit(output_x, output_y, blit))
+    {
+        return Some(point);
     }
-
-    let message_destination = Rect::new(
-        0,
-        map_destination.bottom(),
-        frame_size.0 * FIXED_PRESENTATION_SCALE as u32,
-        layout.message_height * FIXED_PRESENTATION_SCALE as u32,
-    );
-    // `bool::then_some` would evaluate this coordinate even for a point above
-    // the message panel. Its negative row would then wrap to `u32::MAX` and
-    // overflow while adding the panel origin in debug builds. Reject the
-    // off-panel point before doing any source-coordinate arithmetic.
-    if !point_in_rect(output_x, output_y, message_destination) {
-        return None;
-    }
-    Some(FramePoint {
-        x: (output_x / FIXED_PRESENTATION_SCALE as i64) as u32,
-        y: layout.message_source_y as u32
-            + ((output_y - i64::from(message_destination.y())) / FIXED_PRESENTATION_SCALE as i64)
-                as u32,
-    })
+    message_blit(frame_size, layout).and_then(|blit| point_through_blit(output_x, output_y, blit))
 }
 
 fn logical_frame_size(output_width: u32, output_height: u32, zoom: f32) -> (u32, u32) {
@@ -327,6 +292,84 @@ fn accelerated_wheel_pan(horizontal: f32, vertical: f32) -> (f32, f32) {
         horizontal * WHEEL_PAN_PIXELS_PER_UNIT,
         vertical * WHEEL_PAN_PIXELS_PER_UNIT,
     )
+}
+
+/// Dampen a multiplicative zoom factor in logarithmic space. Raising both an
+/// inward factor and its reciprocal to the same exponent keeps zoom-in and
+/// zoom-out symmetric instead of biasing one gesture direction.
+fn damped_pinch_factor(factor: f32) -> f32 {
+    if factor.is_finite() && factor > 0.0 {
+        factor.powf(PINCH_ZOOM_RESPONSE)
+    } else {
+        factor
+    }
+}
+
+/// Clip the fixed status strip to the vertical extent of the presented map.
+fn status_blit(frame_size: (u32, u32), layout: MapPresentation) -> Option<GpuBlit> {
+    let (frame_width, frame_height) = frame_size;
+    let source_x = u32::try_from(layout.status_source_x.max(0)).unwrap_or(0);
+    let width = layout
+        .status_width
+        .min(frame_width.saturating_sub(source_x));
+    // The status strip belongs beside the map, not below it. The previous
+    // atlas-sized height exposed its border and stale UI pixels after a finite
+    // dungeon became smaller than a zoomed-out window.
+    let height = u32::try_from(layout.map_destination.bottom().max(0))
+        .unwrap_or(0)
+        .min(frame_height);
+    (width != 0 && height != 0).then(|| GpuBlit {
+        source: Rect::new(source_x as i32, 0, width, height),
+        destination: Rect::new(
+            Host::fixed_destination(layout.map_destination).right(),
+            0,
+            width * FIXED_PRESENTATION_SCALE as u32,
+            height * FIXED_PRESENTATION_SCALE as u32,
+        ),
+    })
+}
+
+/// Clip the fixed message panel to the combined map-and-status content width.
+fn message_blit(frame_size: (u32, u32), layout: MapPresentation) -> Option<GpuBlit> {
+    let (frame_width, frame_height) = frame_size;
+    let source_y = u32::try_from(layout.message_source_y.max(0)).unwrap_or(0);
+    let status_width = status_blit(frame_size, layout).map_or(0, |blit| blit.source.width());
+    // At ordinary window sizes map + status fills the logical width. Once the
+    // complete finite map is visible, stop the message panel at that same
+    // content edge and leave all surplus output black.
+    let width = u32::try_from(layout.map_destination.right().max(0))
+        .unwrap_or(0)
+        .saturating_add(status_width)
+        .min(frame_width);
+    let height = layout
+        .message_height
+        .min(frame_height.saturating_sub(source_y));
+    (width != 0 && height != 0).then(|| GpuBlit {
+        source: Rect::new(0, source_y as i32, width, height),
+        destination: Rect::new(
+            0,
+            Host::fixed_destination(layout.map_destination).bottom(),
+            width * FIXED_PRESENTATION_SCALE as u32,
+            height * FIXED_PRESENTATION_SCALE as u32,
+        ),
+    })
+}
+
+/// Reverse one compositor rectangle for pixel-accurate mouse hit testing.
+fn point_through_blit(output_x: i64, output_y: i64, blit: GpuBlit) -> Option<FramePoint> {
+    if !point_in_rect(output_x, output_y, blit.destination) {
+        return None;
+    }
+    let local_x = output_x - i64::from(blit.destination.x());
+    let local_y = output_y - i64::from(blit.destination.y());
+    Some(FramePoint {
+        x: blit.source.x() as u32
+            + (local_x * i64::from(blit.source.width()) / i64::from(blit.destination.width()))
+                as u32,
+        y: blit.source.y() as u32
+            + (local_y * i64::from(blit.source.height()) / i64::from(blit.destination.height()))
+                as u32,
+    })
 }
 
 /// Age of a queued SDL event in its wrapping 32-bit millisecond clock.
@@ -601,47 +644,8 @@ impl Host {
                 source: layout.map_source,
                 destination: map_destination,
             });
-
-            let status_height = u32::try_from(layout.message_source_y.max(0))
-                .unwrap_or(0)
-                .min(self.height);
-            if layout.status_width != 0 && status_height != 0 {
-                let status_source = Rect::new(
-                    layout.status_source_x,
-                    0,
-                    layout.status_width.min(self.width),
-                    status_height,
-                );
-                let status_destination = Rect::new(
-                    map_destination.right(),
-                    0,
-                    layout.status_width * FIXED_PRESENTATION_SCALE as u32,
-                    status_height * FIXED_PRESENTATION_SCALE as u32,
-                );
-                blits.push(GpuBlit {
-                    source: status_source,
-                    destination: status_destination,
-                });
-            }
-
-            let message_source_y = u32::try_from(layout.message_source_y.max(0)).unwrap_or(0);
-            let message_height = layout
-                .message_height
-                .min(self.height.saturating_sub(message_source_y));
-            if message_height != 0 {
-                let message_source =
-                    Rect::new(0, layout.message_source_y, self.width, message_height);
-                let message_destination = Rect::new(
-                    0,
-                    map_destination.bottom(),
-                    self.width * FIXED_PRESENTATION_SCALE as u32,
-                    message_height * FIXED_PRESENTATION_SCALE as u32,
-                );
-                blits.push(GpuBlit {
-                    source: message_source,
-                    destination: message_destination,
-                });
-            }
+            blits.extend(status_blit((self.width, self.height), layout));
+            blits.extend(message_blit((self.width, self.height), layout));
         } else {
             let viewport = scaled_viewport(
                 self.width,
@@ -741,7 +745,9 @@ impl Host {
             PolledHostEvent::Sdl3PinchUpdate { scale, window_id } => {
                 let belongs_to_window = window_id == 0 || window_id == self.window.id();
                 if belongs_to_window && scale.is_finite() && scale > 0.0 {
-                    self.pending.push_back(HostEvent::Zoom { factor: scale });
+                    self.pending.push_back(HostEvent::Zoom {
+                        factor: damped_pinch_factor(scale),
+                    });
                 }
                 return;
             }
@@ -799,7 +805,9 @@ impl Host {
                     unsafe { Mod::from_bits_truncate(sdl2::sys::SDL_GetModState() as u16) };
                 if modifiers.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD) {
                     Some(HostEvent::Zoom {
-                        factor: (vertical * CONTROL_WHEEL_ZOOM_SENSITIVITY).exp(),
+                        factor: damped_pinch_factor(
+                            (vertical * CONTROL_WHEEL_ZOOM_SENSITIVITY).exp(),
+                        ),
                     })
                 } else {
                     let (horizontal, vertical) = accelerated_wheel_pan(horizontal, vertical);
@@ -810,7 +818,7 @@ impl Host {
                 }
             }
             Event::MultiGesture { d_dist, .. } => Some(HostEvent::Zoom {
-                factor: (d_dist * MULTI_GESTURE_ZOOM_SENSITIVITY).exp(),
+                factor: damped_pinch_factor((d_dist * MULTI_GESTURE_ZOOM_SENSITIVITY).exp()),
             }),
             Event::Window {
                 timestamp,
@@ -1164,6 +1172,15 @@ mod tests {
     }
 
     #[test]
+    fn pinch_response_is_slower_and_symmetric() {
+        let inward = damped_pinch_factor(1.21);
+        let outward = damped_pinch_factor(1.0 / 1.21);
+        assert!(inward > 1.0 && inward < 1.21);
+        assert!(outward > 1.0 / 1.21 && outward < 1.0);
+        assert!((inward * outward - 1.0).abs() < f32::EPSILON * 4.0);
+    }
+
+    #[test]
     fn pointer_coordinates_reverse_the_map_crop_and_fixed_panels() {
         let layout = MapPresentation {
             map_source: Rect::new(25, 30, 240, 160),
@@ -1185,6 +1202,51 @@ mod tests {
         // used to panic while eagerly calculating a negative message row.
         assert_eq!(
             presented_framebuffer_point(0, 0, (1_280, 960), (1_280, 960), (640, 480), layout,),
+            None
+        );
+    }
+
+    #[test]
+    fn finite_map_panels_stop_at_the_composed_content_edges() {
+        let layout = MapPresentation {
+            map_source: Rect::new(20, 20, 2_000, 1_000),
+            map_destination: Rect::new(20, 20, 1_000, 500),
+            status_source_x: 2_020,
+            status_width: 140,
+            message_source_y: 1_020,
+            message_height: 140,
+        };
+        let frame_size = (2_160, 1_160);
+        let status = status_blit(frame_size, layout).unwrap();
+        let message = message_blit(frame_size, layout).unwrap();
+
+        assert_eq!(status.destination, Rect::new(2_040, 0, 280, 1_040));
+        assert_eq!(message.destination, Rect::new(0, 1_040, 2_320, 280));
+        assert_eq!(status.source.right(), frame_size.0 as i32);
+        assert_eq!(message.source.bottom(), frame_size.1 as i32);
+
+        // A tall or wide window can contain surplus space once the complete
+        // finite dungeon is visible. Neither fixed panel may claim it.
+        assert_eq!(
+            presented_framebuffer_point(
+                2_400,
+                1_100,
+                (2_560, 1_600),
+                (2_560, 1_600),
+                frame_size,
+                layout,
+            ),
+            None
+        );
+        assert_eq!(
+            presented_framebuffer_point(
+                2_200,
+                1_400,
+                (2_560, 1_600),
+                (2_560, 1_600),
+                frame_size,
+                layout,
+            ),
             None
         );
     }
