@@ -78,6 +78,8 @@ pub struct CommandState {
 /// composition. Each method performs real gameplay work; none is a no-op
 /// compatibility shim.
 pub trait CommandGameServices: MenuGameServices {
+    /// Read a hero action direction from the native keyboard or map pointer.
+    fn read_player_direction(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Direction>;
     /// Detach a scheduled event and return its record to the pool.
     fn recycle_event(&mut self, game: &mut GameState, event: Id<EventRecord>);
     /// Abort after detecting an impossible command-state invariant.
@@ -687,40 +689,37 @@ pub fn choose_actor_direction(
     actor: Id<Actor>,
 ) -> Option<Direction> {
     let actor_record = game.actors.get(actor);
-    if game.hero != Some(actor) {
-        if let Some(quarry) = actor_record.quarry {
-            let delta = i16::from(game.actors.get(quarry).position.row)
-                - i16::from(actor_record.position.row);
-            // Preserve the recovered command-system bug: it supplies the row
-            // delta for both axes.
-            return direction_from_delta(delta, delta);
-        }
-        loop {
-            if let Some(direction) = direction_from_roll(services.random_below(9)) {
-                return Some(direction);
-            }
+    if game.hero == Some(actor) {
+        return services.read_player_direction(game, actor);
+    }
+    if let Some(quarry) = actor_record.quarry {
+        let delta =
+            i16::from(game.actors.get(quarry).position.row) - i16::from(actor_record.position.row);
+        // Preserve the recovered command-system bug: it supplies the row
+        // delta for both axes.
+        return direction_from_delta(delta, delta);
+    }
+    loop {
+        if let Some(direction) = direction_from_roll(services.random_below(9)) {
+            return Some(direction);
         }
     }
+}
 
-    services.write_message_line("which direction?");
-    loop {
-        let key = services.read_key_code();
-        let direction = match GameKey::from_code(key) {
-            Some(GameKey::End) => Some(Direction::SouthWest),
-            Some(GameKey::Down) => Some(Direction::South),
-            Some(GameKey::PageDown) => Some(Direction::SouthEast),
-            Some(GameKey::Left) => Some(Direction::West),
-            Some(GameKey::Right) => Some(Direction::East),
-            Some(GameKey::Home) => Some(Direction::NorthWest),
-            Some(GameKey::Up) => Some(Direction::North),
-            Some(GameKey::PageUp) => Some(Direction::NorthEast),
-            Some(GameKey::Escape) => return None,
-            _ => None,
-        };
-        if direction.is_some() {
-            return direction;
-        }
-        services.write_message_line("arrows to indicate direction or <esc>");
+/// Translate one keyboard direction without consuming any input. The native
+/// runtime shares this mapping when a direction prompt accepts either arrows
+/// or a map click.
+pub(crate) fn direction_from_input_key(key: KeyCode) -> Option<Direction> {
+    match GameKey::from_code(key) {
+        Some(GameKey::End) => Some(Direction::SouthWest),
+        Some(GameKey::Down) => Some(Direction::South),
+        Some(GameKey::PageDown) => Some(Direction::SouthEast),
+        Some(GameKey::Left) => Some(Direction::West),
+        Some(GameKey::Right) => Some(Direction::East),
+        Some(GameKey::Home) => Some(Direction::NorthWest),
+        Some(GameKey::Up) => Some(Direction::North),
+        Some(GameKey::PageUp) => Some(Direction::NorthEast),
+        _ => None,
     }
 }
 
@@ -3045,6 +3044,19 @@ mod tests {
         let name = truncate_name("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN".to_owned());
         assert_eq!(name.len(), NAMING_NAME_MAXIMUM_BYTES);
         assert_eq!(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM");
+    }
+
+    #[test]
+    fn direction_input_keys_cover_cardinal_and_diagonal_arrows() {
+        assert_eq!(
+            direction_from_input_key(GameKey::Up.code()),
+            Some(Direction::North)
+        );
+        assert_eq!(
+            direction_from_input_key(GameKey::PageDown.code()),
+            Some(Direction::SouthEast)
+        );
+        assert_eq!(direction_from_input_key(GameKey::Enter.code()), None);
     }
 
     #[test]

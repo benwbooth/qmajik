@@ -60,8 +60,10 @@ indexed game frame through a nearest-neighbour GPU compositor.
 On the blue title menu, `d` cycles Story, Balanced, and Original difficulty;
 `s` begins the selected quest and `l` loads the single save slot. During play,
 `v` saves and uppercase `L` loads. The default slot is
-`$XDG_DATA_HOME/qmajik/savegame.json` or
-`$HOME/.local/share/qmajik/savegame.json`; `QMAJIK_SAVE_PATH` overrides it.
+`$XDG_DATA_HOME/qmajik/savegame.qms` or
+`$HOME/.local/share/qmajik/savegame.qms`; `QMAJIK_SAVE_PATH` overrides it.
+The slot uses a versioned binary Serde/bincode payload with a `QMAJIKSV`
+signature rather than JSON.
 
 ## Manuals and source documentation
 

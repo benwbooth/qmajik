@@ -90,6 +90,9 @@ const MINIMUM_NATIVE_VIEW_COLUMNS: u8 = 4;
 const MINIMUM_NATIVE_MAP_ZOOM: f32 = 1.0;
 const INITIAL_NATIVE_MAP_ZOOM: f32 = 2.0;
 const MAXIMUM_NATIVE_MAP_ZOOM: f32 = 4.0;
+/// A narrow magnetic band makes the native default scale easy to recover
+/// without turning continuous trackpad zoom into coarse fixed steps.
+const NATIVE_MAP_ZOOM_SNAP_RADIUS: f32 = 0.03;
 /// Suppress framebuffer-backed hover decoration while a wheel or pinch
 /// gesture is still arriving. The camera remains GPU-only throughout the
 /// burst, then hover hit-testing resumes almost immediately after it settles.
@@ -211,8 +214,84 @@ fn adjusted_map_zoom(current: f32, factor: f32) -> f32 {
     if !factor.is_finite() || factor <= 0.0 {
         current
     } else {
-        (current * factor).clamp(MINIMUM_NATIVE_MAP_ZOOM, MAXIMUM_NATIVE_MAP_ZOOM)
+        let target = (current * factor).clamp(MINIMUM_NATIVE_MAP_ZOOM, MAXIMUM_NATIVE_MAP_ZOOM);
+        let crosses_default = (current < INITIAL_NATIVE_MAP_ZOOM
+            && target > INITIAL_NATIVE_MAP_ZOOM)
+            || (current > INITIAL_NATIVE_MAP_ZOOM && target < INITIAL_NATIVE_MAP_ZOOM);
+        let approaches_default = (target - INITIAL_NATIVE_MAP_ZOOM).abs()
+            <= NATIVE_MAP_ZOOM_SNAP_RADIUS
+            && (current - INITIAL_NATIVE_MAP_ZOOM).abs() > (target - INITIAL_NATIVE_MAP_ZOOM).abs();
+        if crosses_default || approaches_default {
+            INITIAL_NATIVE_MAP_ZOOM
+        } else {
+            target
+        }
     }
+}
+
+/// Reposition a zoomed camera so the same world-atlas pixel remains beneath
+/// the stationary cursor. Source and destination rectangles are both needed:
+/// the finite map can stop filling a very large window at low magnification.
+fn camera_origin_for_pointer_zoom(
+    previous: MapPresentation,
+    next: MapPresentation,
+    pointer: PixelPoint,
+    map_atlas_origin: PixelPoint,
+) -> Option<(f32, f32)> {
+    let pointer_x = i32::from(pointer.x);
+    let pointer_y = i32::from(pointer.y);
+    if pointer_x < previous.map_source.x()
+        || pointer_y < previous.map_source.y()
+        || pointer_x >= previous.map_source.right()
+        || pointer_y >= previous.map_source.bottom()
+    {
+        return None;
+    }
+
+    let anchored_axis = |pointer: f32,
+                         previous_source_start: i32,
+                         previous_source_extent: u32,
+                         previous_destination_start: i32,
+                         previous_destination_extent: u32,
+                         next_source_extent: u32,
+                         next_destination_start: i32,
+                         next_destination_extent: u32,
+                         atlas_origin: i16| {
+        let previous_fraction =
+            (pointer - previous_source_start as f32) / previous_source_extent.max(1) as f32;
+        let destination = previous_destination_start as f32
+            + previous_fraction * previous_destination_extent.max(1) as f32;
+        let next_fraction =
+            (destination - next_destination_start as f32) / next_destination_extent.max(1) as f32;
+        (0.0..=1.0).contains(&next_fraction).then(|| {
+            pointer - next_fraction * next_source_extent.max(1) as f32 - f32::from(atlas_origin)
+        })
+    };
+
+    Some((
+        anchored_axis(
+            pointer_x as f32 + 0.5,
+            previous.map_source.x(),
+            previous.map_source.width(),
+            previous.map_destination.x(),
+            previous.map_destination.width(),
+            next.map_source.width(),
+            next.map_destination.x(),
+            next.map_destination.width(),
+            map_atlas_origin.x,
+        )?,
+        anchored_axis(
+            pointer_y as f32 + 0.5,
+            previous.map_source.y(),
+            previous.map_source.height(),
+            previous.map_destination.y(),
+            previous.map_destination.height(),
+            next.map_source.height(),
+            next.map_destination.y(),
+            next.map_destination.height(),
+            map_atlas_origin.y,
+        )?,
+    ))
 }
 
 /// Palette colour for one remembered minimap square. Unexplored cells remain
@@ -343,6 +422,15 @@ fn minimap_drag_target(pointer: Position, offset: MinimapDragOffset) -> Position
         (i16::from(pointer.row) - offset.row).clamp(0, NATIVE_MINIMAP_WIDTH as i16 - 1) as u8,
         (i16::from(pointer.column) - offset.column).clamp(0, NATIVE_MINIMAP_HEIGHT as i16 - 1)
             as u8,
+    )
+}
+
+/// Reduce a clicked map cell to the eight-way bearing expected by recovered
+/// direction prompts. Distance is intentionally irrelevant.
+fn direction_toward_pointer(actor: Position, target: Position) -> Option<Direction> {
+    gameinit::direction_from_delta(
+        GameInt::from(target.row) - GameInt::from(actor.row),
+        GameInt::from(target.column) - GameInt::from(actor.column),
     )
 }
 
@@ -1145,6 +1233,9 @@ impl NativeRuntime {
         let cell_width = f32::from(self.display.step_across.max(1));
         let cell_height = f32::from(self.display.step_down.max(1));
         let previous_geometry = self.pointer.camera_geometry;
+        let zoom_pointer = (input.zoom_factor != 1.0)
+            .then(|| self.backend.pointer_position())
+            .flatten();
         let camera_input = input.frame_size.is_some()
             || input.horizontal_pan != 0.0
             || input.vertical_pan != 0.0
@@ -1174,8 +1265,11 @@ impl NativeRuntime {
             self.pointer.camera_y = f32::from(game.viewport.left) * cell_height;
         }
 
+        let previous_presentation =
+            previous_geometry.map(|geometry| self.map_presentation(geometry));
         let old_zoom = self.pointer.map_zoom;
         self.pointer.map_zoom = adjusted_map_zoom(old_zoom, input.zoom_factor);
+        let zoom_changed = self.pointer.map_zoom != old_zoom;
         let desired_size = input.frame_size.or_else(|| {
             previous_geometry.map(|geometry| (geometry.logical_width, geometry.logical_height))
         });
@@ -1190,10 +1284,24 @@ impl NativeRuntime {
             self.pointer.map_zoom,
         );
 
-        // Preserve the source-space center while zooming or resizing. Panning
-        // is measured in destination pixels, then divided by zoom so the
-        // on-screen travel remains equally responsive at every scale.
-        if let Some(previous) = previous_geometry {
+        // Keep the world point under a map cursor fixed while pinching. A
+        // cursor over the status/message panels retains the established
+        // center-preserving behavior. Panning remains measured in destination
+        // pixels, then divided by zoom for equal on-screen travel at all scales.
+        let anchored_origin = zoom_changed
+            .then(|| {
+                camera_origin_for_pointer_zoom(
+                    previous_presentation?,
+                    self.map_presentation(geometry),
+                    zoom_pointer?,
+                    PixelPoint::new(cell_width as i16, cell_height as i16),
+                )
+            })
+            .flatten();
+        if let Some((camera_x, camera_y)) = anchored_origin {
+            self.pointer.camera_x = camera_x;
+            self.pointer.camera_y = camera_y;
+        } else if let Some(previous) = previous_geometry {
             if previous.source_map_width != geometry.source_map_width {
                 self.pointer.camera_x +=
                     (previous.source_map_width as f32 - geometry.source_map_width as f32) / 2.0;
@@ -2380,6 +2488,48 @@ impl NativeRuntime {
         }
     }
 
+    /// Read an action direction from either the recovered arrow/corner keys
+    /// or a map click. The clicked cell may be any distance away; only its
+    /// compass bearing from the actor matters. A secondary click is Escape.
+    fn read_player_direction(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Direction> {
+        MessageSink::write_message_line(self, "which direction?");
+        loop {
+            if let Some(key) = self.backend.poll_key_code() {
+                if GameKey::from_code(key) == Some(GameKey::Escape) {
+                    return None;
+                }
+                if let Some(direction) = commands::direction_from_input_key(key) {
+                    return Some(direction);
+                }
+                MessageSink::write_message_line(
+                    self,
+                    "arrows or left click to indicate direction; <esc>/right click cancels",
+                );
+            }
+
+            let input = self.backend.poll_pointer_input();
+            if let Some(click) = input.click {
+                if click.button == PointerButton::Right {
+                    return None;
+                }
+                let actor_position = game.actors.get(actor).position;
+                let direction = click
+                    .position
+                    .and_then(|point| self.map_position_at_pixel(game, point))
+                    .and_then(|target| direction_toward_pointer(actor_position, target));
+                if direction.is_some() {
+                    return direction;
+                }
+                MessageSink::write_message_line(
+                    self,
+                    "left click a map direction; <esc>/right click cancels",
+                );
+            }
+            self.backend.present_waiting_frame();
+            self.backend.delay_ms(POINTER_DELAY_SLICE_MILLISECONDS);
+        }
+    }
+
     fn character_menu_entries(tab: CharacterMenuTab) -> &'static [CharacterMenuEntry] {
         const OVERVIEW: &[CharacterMenuEntry] = &[
             CharacterMenuEntry {
@@ -3306,6 +3456,13 @@ impl ParleyGameServices for NativeRuntime {
 }
 
 impl CommandGameServices for NativeRuntime {
+    fn read_player_direction(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Direction> {
+        self.pointer
+            .pending_direction
+            .take()
+            .or_else(|| NativeRuntime::read_player_direction(self, game, actor))
+    }
+
     fn recycle_event(&mut self, game: &mut GameState, event: Id<EventRecord>) {
         gameinit::recycle_event(&mut self.game_init, game, event);
     }
@@ -4699,6 +4856,27 @@ impl GameInitServices for NativeRuntime {
         Self::trace_runtime_marker("level-generated");
     }
 
+    fn create_level_fixture(
+        &mut self,
+        game: &mut GameState,
+        kind: crate::model::TerrainFixtureKind,
+    ) -> Option<Position> {
+        let depth = game.dungeon_level;
+        let fixture = crate::worldsys::manufacture_item(
+            game,
+            self,
+            crate::worldsys::ItemManufactureRequest {
+                item_class: ItemClass::TerrainAndFixtures as u8,
+                kind: Some(kind as usize),
+                variant: None,
+                level: depth,
+                enchantment: None,
+                property_group: None,
+            },
+        );
+        crate::cellrm::place_on_unoccupied_map(game, self, None, fixture)
+    }
+
     fn prepare_party_for_level_transition(&mut self, game: &mut GameState, hero: Id<Actor>) {
         self.with_effect_state(|effects, services| {
             crate::parley::collect_party(&mut effects.parley, game, hero);
@@ -5001,10 +5179,7 @@ impl GameInitServices for NativeRuntime {
     }
 
     fn choose_actor_direction(&mut self, game: &GameState, actor: Id<Actor>) -> Option<Direction> {
-        self.pointer
-            .pending_direction
-            .take()
-            .or_else(|| crate::commands::choose_actor_direction(game, self, actor))
+        crate::commands::choose_actor_direction(game, self, actor)
     }
 
     fn update_actor_directed_walk(
@@ -5320,6 +5495,45 @@ mod tests {
         assert_eq!(adjusted_map_zoom(1.0, 0.01), MINIMUM_NATIVE_MAP_ZOOM);
         assert_eq!(adjusted_map_zoom(2.0, 1.125), 2.25);
         assert_eq!(adjusted_map_zoom(4.0, 2.0), MAXIMUM_NATIVE_MAP_ZOOM);
+        assert_eq!(adjusted_map_zoom(1.95, 1.02), INITIAL_NATIVE_MAP_ZOOM);
+        assert_eq!(adjusted_map_zoom(2.05, 0.98), INITIAL_NATIVE_MAP_ZOOM);
+        assert_eq!(adjusted_map_zoom(1.8, 1.2), INITIAL_NATIVE_MAP_ZOOM);
+        assert_eq!(adjusted_map_zoom(2.0, 0.99), 1.98);
+    }
+
+    #[test]
+    fn pointer_zoom_keeps_the_world_pixel_under_the_cursor() {
+        let previous = MapPresentation {
+            map_source: Rect::new(220, 120, 480, 320),
+            map_destination: Rect::new(20, 20, 960, 640),
+            status_source_x: 2_020,
+            status_width: 140,
+            message_source_y: 1_020,
+            message_height: 140,
+        };
+        let next = MapPresentation {
+            map_source: Rect::new(220, 120, 240, 160),
+            map_destination: Rect::new(20, 20, 960, 640),
+            ..previous
+        };
+        let origin = camera_origin_for_pointer_zoom(
+            previous,
+            next,
+            PixelPoint::new(459, 279),
+            PixelPoint::new(20, 20),
+        )
+        .expect("the cursor is over the old and new map destinations");
+        assert!((origin.0 - 319.75).abs() < 0.001);
+        assert!((origin.1 - 179.75).abs() < 0.001);
+        assert_eq!(
+            camera_origin_for_pointer_zoom(
+                previous,
+                next,
+                PixelPoint::new(2_050, 100),
+                PixelPoint::new(20, 20),
+            ),
+            None
+        );
     }
 
     #[test]
@@ -5420,6 +5634,20 @@ mod tests {
             ),
             Position::new(99, 49)
         );
+    }
+
+    #[test]
+    fn direction_prompt_click_uses_the_targets_compass_bearing() {
+        let actor = Position::new(50, 25);
+        assert_eq!(
+            direction_toward_pointer(actor, Position::new(80, 10)),
+            Some(Direction::NorthEast)
+        );
+        assert_eq!(
+            direction_toward_pointer(actor, Position::new(10, 25)),
+            Some(Direction::West)
+        );
+        assert_eq!(direction_toward_pointer(actor, actor), None);
     }
 
     #[test]

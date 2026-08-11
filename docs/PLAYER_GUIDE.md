@@ -99,9 +99,9 @@ The native Rust edition adds mouse controls without changing the preserved DOS g
 | Click outside the menu or choose Cancel | Closes the menu without spending a turn. Right-clicking another cell moves the open menu to that cell. |
 | Vertical two-finger scroll / mouse wheel | Pans the dungeon map vertically without moving the hero or spending a turn. |
 | Horizontal two-finger scroll / mouse wheel | Pans the dungeon map horizontally without moving the hero or spending a turn. |
-| Trackpad pinch | Zooms only the dungeon map continuously between 1x and 4x. The DOS font, status panel, and messages stay at their crisp 2x size. Ctrl+wheel is the desktop fallback when the window system reports a pinch as wheel input. |
+| Trackpad pinch | Zooms only the dungeon map continuously between 1x and 4x, keeping the map point beneath the cursor fixed. The default 2x scale has a light magnetic snap. The DOS font, status panel, and messages stay at their crisp 2x size. Ctrl+wheel is the desktop fallback when the window system reports a pinch as wheel input. |
 
-The native UI starts and remains at 2x. Making the window larger reveals more dungeon area instead of enlarging the font. Map panning follows high-resolution wheel input pixel by pixel, while pinch zoom accepts non-integer map scales; nearest-neighbor sampling keeps the original indexed pixels sharp.
+The native UI starts and remains at 2x. Making the window larger reveals more dungeon area instead of enlarging the font. Map panning follows high-resolution wheel input pixel by pixel, while pinch zoom accepts non-integer map scales and briefly snaps to the preferred 2x scale as it crosses it; nearest-neighbor sampling keeps the original indexed pixels sharp.
 
 ## Keyboard reference
 
@@ -123,6 +123,8 @@ Commands are case-sensitive. Uppercase and lowercase letters can mean different 
 
 Diagonal movement is real movement, not a viewport shortcut. Confusion can scramble a chosen direction into a random non-center direction.
 
+Whenever a command asks for a direction, either press an arrow/corner key or left-click any visible map square in that direction. Right-click cancels the prompt, just like Escape.
+
 ### Information and interface
 
 | Key | Command | What it does |
@@ -142,12 +144,12 @@ Diagonal movement is real movement, not a viewport shortcut. Confusion can scram
 
 ### Save slot
 
-The native Rust edition has one versioned JSON save slot. Its default location is:
+The native Rust edition has one versioned binary save slot. Its default location is:
 
-- `$XDG_DATA_HOME/qmajik/savegame.json` when `XDG_DATA_HOME` is set; otherwise
-- `$HOME/.local/share/qmajik/savegame.json`.
+- `$XDG_DATA_HOME/qmajik/savegame.qms` when `XDG_DATA_HOME` is set; otherwise
+- `$HOME/.local/share/qmajik/savegame.qms`.
 
-Set `QMAJIK_SAVE_PATH` to choose another file, which is useful for portable installations and automated tests. Saving first writes a temporary sibling and then atomically replaces the slot. The snapshot includes the map, actors, items, effects, events, free lists, menus, party and deity state, current difficulty, mutable names, calendar, scheduler clock, and pseudo-random-generator state. Immutable item, monster, spell, and menu catalogs remain embedded in the executable and are reconstructed while loading.
+Set `QMAJIK_SAVE_PATH` to choose another file, which is useful for portable installations and automated tests. Saving first writes a temporary sibling and then atomically replaces the slot. The `.qms` file begins with a `QMAJIKSV` signature and explicit format version followed by a bounded binary Serde/bincode payload; JSON save files are not accepted. The snapshot includes the map, actors, items, effects, events, free lists, menus, party and deity state, current difficulty, mutable names, calendar, scheduler clock, and pseudo-random-generator state. Immutable item, monster, spell, and menu catalogs remain embedded in the executable and are reconstructed while loading.
 
 ### Inventory and equipment
 
@@ -522,7 +524,7 @@ Creature and item generation use rank/depth data. Deeper levels admit stronger d
 
 Monsters use the recovered 10% regeneration check on every preset. Original restores the exact recovered constants but retains the completed campaign content; Story preserves the gentler curve first used by the restored edition. Balanced now uses a 1.5x depth curve and near-original caps and aggression, placing its generated population strictly between Story and Original throughout the first 30 dungeon depths without returning to the original opening difficulty spike.
 
-Every generated floor has two upstairs and two downstairs fixtures. Stair travel regenerates the destination floor, carries the party across, and places it on a fixture leading back the way it came. A revisited quest depth replaces a missing Sapphire only when the number still in the world is below the cumulative allowance for the depth reached. This prevents a destroyed, abandoned, or already-saved-as-missing gem from making a campaign unwinnable without allowing stair cycling to duplicate rewards.
+Every generated floor has two upstairs and two downstairs fixtures. Stair travel regenerates the destination floor, carries the party across, and places it directly on a fixture leading back the way it came; the message log confirms the otherwise hero-covered return staircase. If an older save or recovered generation path lacks that fixture, the Rust campaign creates one before planting the party. A revisited quest depth replaces a missing Sapphire only when the number still in the world is below the cumulative allowance for the depth reached. This prevents a destroyed, abandoned, or already-saved-as-missing gem from making a campaign unwinnable without allowing stair cycling to duplicate rewards.
 
 Treat each descent as an expedition:
 

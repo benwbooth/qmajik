@@ -8,7 +8,7 @@ gameplay_log=$(mktemp)
 load_log=$(mktemp)
 quit_log=$(mktemp)
 save_dir=$(mktemp -d)
-save_path="$save_dir/savegame.json"
+save_path="$save_dir/savegame.qms"
 gameplay_pid=
 title_pid=
 rest_turn_count=4
@@ -111,6 +111,7 @@ grep -q '^QMAJIK_RUNTIME new-game-ready$' "$gameplay_log"
 grep -q '^QMAJIK_RUNTIME level-generated$' "$gameplay_log"
 grep -q '^QMAJIK_RUNTIME game-saved$' "$gameplay_log"
 test -s "$save_path"
+test "$(head -c 8 "$save_path")" = QMAJIKSV
 kill -KILL "$gameplay_pid" 2>/dev/null || true
 wait "$gameplay_pid" 2>/dev/null || true
 gameplay_pid=

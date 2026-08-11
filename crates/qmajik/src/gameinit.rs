@@ -323,6 +323,14 @@ pub trait GameInitServices: RandomSource + MessageSink + KeyInput {
     fn refresh_creature_panel(&mut self, game: &GameState, actor: Id<Actor>);
     /// Generate terrain and populate records for the current dungeon level.
     fn generate_level_map(&mut self, state: &mut MapState, game: &mut GameState);
+    /// Manufacture and place a missing staircase required for safe arrival.
+    /// Normal generation supplies two of each kind; this repairs older saves
+    /// or recovered generation paths that fail to retain one.
+    fn create_level_fixture(
+        &mut self,
+        game: &mut GameState,
+        kind: TerrainFixtureKind,
+    ) -> Option<Position>;
     /// Detach the hero and companions before the old level is razed.
     fn prepare_party_for_level_transition(&mut self, game: &mut GameState, hero: Id<Actor>);
     /// Place the player and companions at a valid level-entry position.
@@ -553,23 +561,35 @@ fn initialize_level_at_fixture(
     clear_level_events(state, game);
     clear_terrain_grid(game);
     services.generate_level_map(&mut state.map, game);
-    let entry = arrival
-        .and_then(|arrival| {
-            find_fixture_position(game, arrival.kind, arrival.ordinal)
-                .or_else(|| find_fixture_position(game, arrival.kind, 0))
-        })
+    let required_fixture = arrival.or_else(|| {
         // On the first floor the upstairs fixture is the dungeon entrance,
         // not an ordinary return stair. Starting on that fixture makes the
         // boundary message truthful and gives the campaign one unambiguous
         // surface endpoint.
-        .or_else(|| {
-            (arrival.is_none() && game.dungeon_level == STARTING_DUNGEON_LEVEL)
-                .then(|| find_fixture_position(game, TerrainFixtureKind::Upstairs, 0))
-                .flatten()
+        (game.dungeon_level == STARTING_DUNGEON_LEVEL).then_some(StairArrival {
+            kind: TerrainFixtureKind::Upstairs,
+            ordinal: 0,
+        })
+    });
+    let entry = required_fixture
+        .and_then(|required| {
+            find_fixture_position(game, required.kind, required.ordinal)
+                .or_else(|| find_fixture_position(game, required.kind, 0))
+                .or_else(|| services.create_level_fixture(game, required.kind))
         })
         .unwrap_or_default();
     services.replant_party(game, entry);
+    if let Some(required) = required_fixture {
+        let hero_position = game.actors.get(hero).position;
+        assert!(
+            find_fixture_position_at(game, hero_position, required.kind).is_some(),
+            "the party must arrive on its return staircase"
+        );
+    }
     services.draw_dungeon_level_heading(game);
+    if arrival.is_some() {
+        services.write_message_line("you arrive on the return staircase");
+    }
     if depth_contains_sapphire(game.dungeon_level) {
         services.write_message_line("a sapphire hums somewhere on this level");
     } else if game.dungeon_level == STARTING_DUNGEON_LEVEL {
@@ -2533,6 +2553,27 @@ mod tests {
                 game.map.cell_mut(position).floor_items = Some(fixture);
             }
         }
+        fn create_level_fixture(
+            &mut self,
+            game: &mut GameState,
+            kind: TerrainFixtureKind,
+        ) -> Option<Position> {
+            let position = Position::new(3, 3);
+            let old_head = game.map.cell(position).floor_items;
+            let fixture = game.items.insert(Item {
+                next: old_head,
+                item_class: crate::model::ItemClass::TerrainAndFixtures as u8,
+                kind: kind as u8,
+                row: position.row,
+                column: position.column,
+                ..Item::default()
+            });
+            if let Some(old_head) = old_head {
+                game.items.get_mut(old_head).previous = Some(fixture);
+            }
+            game.map.cell_mut(position).floor_items = Some(fixture);
+            Some(position)
+        }
         fn prepare_party_for_level_transition(&mut self, _game: &mut GameState, _hero: Id<Actor>) {}
         fn replant_party(&mut self, game: &mut GameState, offset: Position) {
             self.replanted_at = Some(offset);
@@ -2769,6 +2810,11 @@ mod tests {
             StairTravel::Down,
         ));
         assert_eq!(game.dungeon_level, STARTING_DUNGEON_LEVEL + 1);
+        assert_eq!(game.actors.get(hero).position, Position::new(3, 3));
+        assert!(
+            find_fixture_position_at(&game, Position::new(3, 3), TerrainFixtureKind::Upstairs,)
+                .is_some()
+        );
         assert_eq!(game.event_queue.len(), 1);
         assert_eq!(
             game.event_records.get(game.event_queue[0]).callback,
@@ -2778,6 +2824,10 @@ mod tests {
             .messages
             .iter()
             .any(|message| message.contains("sapphire hums")));
+        assert!(services
+            .messages
+            .iter()
+            .any(|message| message.contains("return staircase")));
     }
 
     #[test]

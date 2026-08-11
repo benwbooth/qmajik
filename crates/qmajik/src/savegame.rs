@@ -8,6 +8,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use bincode::Options;
+
 use crate::commands::CommandState;
 use crate::deitysys::DeityState;
 use crate::effacts::EffectActionState;
@@ -16,9 +18,14 @@ use crate::itemcmd::ItemCommandState;
 use crate::model::{GameState, Position};
 use crate::statall::StatState;
 
-/// First native save format. Increment this when a migration is required.
-const SAVE_FORMAT_VERSION: u32 = 1;
-const SAVE_FILE_NAME: &str = "savegame.json";
+/// Binary format identity, deliberately distinct from JSON and arbitrary
+/// bincode streams so invalid files fail before allocating decoded records.
+const SAVE_MAGIC: [u8; 8] = *b"QMAJIKSV";
+/// Second native format: version one was the development-only JSON snapshot.
+const SAVE_FORMAT_VERSION: u32 = 2;
+const SAVE_HEADER_BYTES: usize = SAVE_MAGIC.len() + std::mem::size_of::<u32>();
+const MAXIMUM_SAVE_BYTES: u64 = 64 * 1_024 * 1_024;
+const SAVE_FILE_NAME: &str = "savegame.qms";
 
 /// Complete persistent state required to resume at the exact saved turn.
 #[derive(serde::Deserialize, serde::Serialize)]
@@ -97,9 +104,65 @@ pub(crate) fn save_path() -> PathBuf {
     PathBuf::from(SAVE_FILE_NAME)
 }
 
-/// Atomically replace the native save slot after serializing a snapshot.
+fn binary_options() -> impl Options {
+    bincode::DefaultOptions::new()
+        .with_fixint_encoding()
+        .with_limit(MAXIMUM_SAVE_BYTES)
+        .reject_trailing_bytes()
+}
+
+/// Wrap the fixed-width bincode payload in a small independently readable
+/// header. The duplicate body version detects mismatched or partially copied
+/// headers instead of trusting one byte range blindly.
+fn encode(save: &SaveGame) -> Result<Vec<u8>, String> {
+    if save.format_version != SAVE_FORMAT_VERSION {
+        return Err(format!(
+            "cannot encode save version {} as version {}",
+            save.format_version, SAVE_FORMAT_VERSION
+        ));
+    }
+    let payload = binary_options()
+        .serialize(save)
+        .map_err(|error| format!("cannot encode save: {error}"))?;
+    let mut bytes = Vec::with_capacity(SAVE_HEADER_BYTES + payload.len());
+    bytes.extend_from_slice(&SAVE_MAGIC);
+    bytes.extend_from_slice(&SAVE_FORMAT_VERSION.to_le_bytes());
+    bytes.extend_from_slice(&payload);
+    Ok(bytes)
+}
+
+fn decode(bytes: &[u8]) -> Result<SaveGame, String> {
+    if bytes.len() < SAVE_HEADER_BYTES {
+        return Err("invalid save file: truncated binary header".to_owned());
+    }
+    if bytes[..SAVE_MAGIC.len()] != SAVE_MAGIC {
+        return Err("invalid save file: missing QMAJIK binary signature".to_owned());
+    }
+    let envelope_version = u32::from_le_bytes(
+        bytes[SAVE_MAGIC.len()..SAVE_HEADER_BYTES]
+            .try_into()
+            .expect("the fixed save header contains one complete version word"),
+    );
+    if envelope_version != SAVE_FORMAT_VERSION {
+        return Err(format!(
+            "unsupported save version {envelope_version} (expected {SAVE_FORMAT_VERSION})"
+        ));
+    }
+    let save: SaveGame = binary_options()
+        .deserialize(&bytes[SAVE_HEADER_BYTES..])
+        .map_err(|error| format!("invalid binary save payload: {error}"))?;
+    if save.format_version != envelope_version {
+        return Err(format!(
+            "invalid save file: header version {envelope_version} does not match payload version {}",
+            save.format_version
+        ));
+    }
+    Ok(save)
+}
+
+/// Atomically replace the native save slot after binary serialization.
 pub(crate) fn write(path: &Path, save: &SaveGame) -> Result<(), String> {
-    let bytes = serde_json::to_vec(save).map_err(|error| format!("cannot encode save: {error}"))?;
+    let bytes = encode(save)?;
     let parent = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty());
@@ -118,19 +181,18 @@ pub(crate) fn write(path: &Path, save: &SaveGame) -> Result<(), String> {
         .map_err(|error| format!("cannot replace {}: {error}", path.display()))
 }
 
-/// Decode and validate the native save slot before mutating live gameplay.
+/// Decode and validate the binary native save slot before mutating gameplay.
 pub(crate) fn read(path: &Path) -> Result<SaveGame, String> {
     let bytes =
         fs::read(path).map_err(|error| format!("cannot read {}: {error}", path.display()))?;
-    let save: SaveGame =
-        serde_json::from_slice(&bytes).map_err(|error| format!("invalid save file: {error}"))?;
-    if save.format_version != SAVE_FORMAT_VERSION {
+    if bytes.len() as u64 > MAXIMUM_SAVE_BYTES + SAVE_HEADER_BYTES as u64 {
         return Err(format!(
-            "unsupported save version {} (expected {})",
-            save.format_version, SAVE_FORMAT_VERSION
+            "invalid save file: {} bytes exceeds the {} byte limit",
+            bytes.len(),
+            MAXIMUM_SAVE_BYTES
         ));
     }
-    Ok(save)
+    decode(&bytes)
 }
 
 #[cfg(test)]
@@ -168,9 +230,10 @@ mod tests {
 
     #[test]
     fn snapshot_round_trip_restores_semantic_and_mutable_catalog_state() {
-        let encoded = serde_json::to_vec(&example_save()).expect("save should serialize");
-        let mut decoded: SaveGame =
-            serde_json::from_slice(&encoded).expect("save should deserialize");
+        let encoded = encode(&example_save()).expect("save should serialize");
+        assert_eq!(&encoded[..SAVE_MAGIC.len()], &SAVE_MAGIC);
+        assert_ne!(encoded[SAVE_HEADER_BYTES], b'{');
+        let mut decoded = decode(&encoded).expect("save should deserialize");
         decoded.restore_catalogs();
 
         assert_eq!(decoded.game.difficulty, Difficulty::Original);
@@ -194,20 +257,29 @@ mod tests {
 
     #[test]
     fn unknown_format_version_is_rejected() {
-        let mut value = serde_json::to_value(example_save()).expect("save should serialize");
-        value["format_version"] = serde_json::Value::from(SAVE_FORMAT_VERSION + 1);
+        let mut encoded = encode(&example_save()).expect("save should serialize");
+        encoded[SAVE_MAGIC.len()..SAVE_HEADER_BYTES]
+            .copy_from_slice(&(SAVE_FORMAT_VERSION + 1).to_le_bytes());
         let path = std::env::temp_dir().join(format!(
-            "qmajik-save-version-{}-{}.json",
+            "qmajik-save-version-{}-{}.qms",
             std::process::id(),
             std::thread::current().name().unwrap_or("test")
         ));
-        fs::write(
-            &path,
-            serde_json::to_vec(&value).expect("value should serialize"),
-        )
-        .expect("temporary save should be writable");
+        fs::write(&path, encoded).expect("temporary save should be writable");
         let error = read(&path).err().expect("newer save must be rejected");
         let _ = fs::remove_file(path);
         assert!(error.contains("unsupported save version"));
+    }
+
+    #[test]
+    fn json_and_unrecognized_binary_files_are_rejected() {
+        assert!(decode(br#"{"format_version":1}"#)
+            .err()
+            .expect("JSON must be rejected")
+            .contains("binary signature"));
+        assert!(decode(&SAVE_MAGIC[..4])
+            .err()
+            .expect("a partial header must be rejected")
+            .contains("truncated binary header"));
     }
 }

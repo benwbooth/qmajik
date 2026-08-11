@@ -46,7 +46,7 @@ The most useful shared files are:
 |---|---|
 | `model.rs` | Typed identities and all persistent semantic records. |
 | `campaign.rs` | Deliberate Rust-edition start, quest, capacity, and progression policy kept outside recovered DOS logic. |
-| `savegame.rs` | Versioned full-world snapshots, immutable-catalog restoration, atomic single-slot writes, and XDG path policy. |
+| `savegame.rs` | Versioned binary full-world snapshots, immutable-catalog restoration, atomic single-slot writes, and XDG path policy. |
 | `platform.rs` | Narrow host-independent input, message, randomness, and sound contracts. |
 | `catalogs.rs` | Readable item, actor, action, string, and grant definitions recovered from the DOS data. |
 | `backend.rs` | Indexed framebuffer, drawing primitives, resource decoding, and queued keyboard/pointer host events. |
@@ -218,7 +218,11 @@ filesystem.
 ### Native save boundary
 
 The DOS build still has no save format. Native Rust serializes semantic state,
-not addresses or framebuffer pixels. `savegame.rs` captures `GameState`, both
+not addresses or framebuffer pixels. A `.qms` file starts with the eight-byte
+`QMAJIKSV` signature and a little-endian format version, followed by a
+fixed-width Serde/bincode payload limited to 64 MiB. This makes corrupt,
+foreign, trailing, and unsupported-version data fail validation before it can
+replace the live world. `savegame.rs` captures `GameState`, both
 entry-unit state owners, every mutable translated-unit state, allocator/free
 lists, the deterministic random-generator state, assigned catalog names, and
 positioned-effect scratch coordinates. `serde` support for `Rc<RefCell<_>>`
@@ -241,7 +245,9 @@ one permanent location in a 100-by-50 world atlas; panning never shifts or
 repaints those pixels when the camera crosses a cell boundary. Text, status,
 and message pixels always use a fixed 2x presentation scale. Window growth adds
 map area, while trackpad pinch continuously magnifies only the dungeon between
-1x and 4x.
+1x and 4x. Zoom recomputes the crop around the cursor's world-atlas pixel, and
+a narrow stateless magnetic band makes the preferred 2x scale easy to recover
+without trapping continued gestures at that scale.
 
 The native status strip also owns a 100-by-50 indexed minimap below the
 recovered statistics. It is rebuilt once per completed semantic sight/movement
