@@ -312,6 +312,40 @@ fn minimap_position_from_point(bounds: Rect, point: PixelPoint) -> Option<Positi
     ))
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// Signed distance from the grabbed minimap pixel to the camera rectangle's
+/// center. Retaining it prevents the view from snapping when an edge or corner
+/// of the cyan rectangle is dragged.
+struct MinimapDragOffset {
+    row: i16,
+    column: i16,
+}
+
+/// Capture the grab point only when the press starts on the cyan camera
+/// rectangle. A press elsewhere keeps the established click-to-center action.
+fn minimap_drag_offset(camera: Rect, pressed: Position) -> MinimapDragOffset {
+    let row = i32::from(pressed.row);
+    let column = i32::from(pressed.column);
+    if row < camera.x() || column < camera.y() || row >= camera.right() || column >= camera.bottom()
+    {
+        return MinimapDragOffset::default();
+    }
+    MinimapDragOffset {
+        row: i16::from(pressed.row) - (camera.x() + camera.width() as i32 / 2) as i16,
+        column: i16::from(pressed.column) - (camera.y() + camera.height() as i32 / 2) as i16,
+    }
+}
+
+/// Convert the current pointer pixel and retained grab offset into the map
+/// square that should occupy the main camera's center.
+fn minimap_drag_target(pointer: Position, offset: MinimapDragOffset) -> Position {
+    Position::new(
+        (i16::from(pointer.row) - offset.row).clamp(0, NATIVE_MINIMAP_WIDTH as i16 - 1) as u8,
+        (i16::from(pointer.column) - offset.column).clamp(0, NATIVE_MINIMAP_HEIGHT as i16 - 1)
+            as u8,
+    )
+}
+
 // Exact recovered new-game menu positions. Native-only choices follow below
 // the three DOS lines instead of collapsing their intentionally sparse rows.
 const TITLE_MENU_HEADING_ROW: i16 = 1;
@@ -609,6 +643,9 @@ struct PointerUiState {
     /// the native minimap. It is rebuilt once at the next input/present edge,
     /// never once per sight-ray square.
     minimap_dirty: bool,
+    /// Grab offset while the primary button drags the cyan minimap camera
+    /// rectangle. `None` distinguishes an ordinary map click held down.
+    minimap_drag_offset: Option<MinimapDragOffset>,
     /// Wall-clock cursor blink state. It never blocks the native input loop.
     player_cursor_visible: bool,
     player_cursor_toggle_at: Option<Instant>,
@@ -633,6 +670,7 @@ impl Default for PointerUiState {
             camera_geometry: None,
             camera_hover_resume_at: None,
             minimap_dirty: true,
+            minimap_drag_offset: None,
             player_cursor_visible: true,
             player_cursor_toggle_at: None,
         }
@@ -1019,6 +1057,21 @@ impl NativeRuntime {
         )
     }
 
+    /// Atlas origin currently visible at the upper-left of the native map.
+    /// Recovered menus use viewport-local coordinates, while the native map
+    /// surface contains the entire level, so their drawing origins must be
+    /// translated into the active crop before wgpu can display them.
+    fn native_camera_source_offset(&self) -> PixelPoint {
+        if self.pointer.camera_geometry.is_some() {
+            PixelPoint::new(
+                self.pointer.camera_x.floor() as i16,
+                self.pointer.camera_y.floor() as i16,
+            )
+        } else {
+            PixelPoint::default()
+        }
+    }
+
     /// Rebuild the complete minimap in one atlas upload. Map-cell callbacks
     /// merely mark it dirty, so a visibility sweep cannot trigger 5,000 tiny
     /// redraws while the recovered sight algorithm is still running.
@@ -1047,6 +1100,17 @@ impl NativeRuntime {
     fn minimap_position_at_pixel(&self, point: PixelPoint) -> Option<Position> {
         let geometry = self.pointer.camera_geometry?;
         minimap_position_from_point(self.native_minimap_bounds(geometry), point)
+    }
+
+    fn current_minimap_camera_rect(&self) -> Option<Rect> {
+        let geometry = self.pointer.camera_geometry?;
+        Some(minimap_camera_rect(
+            geometry,
+            self.pointer.camera_x,
+            self.pointer.camera_y,
+            f32::from(self.display.step_across.max(1)),
+            f32::from(self.display.step_down.max(1)),
+        ))
     }
 
     /// Recenter the native camera on a minimap square. This only changes the
@@ -1984,6 +2048,9 @@ impl NativeRuntime {
             self.backend.present();
         }
         let input = self.backend.poll_pointer_input();
+        if !input.left_button_down {
+            self.pointer.minimap_drag_offset = None;
+        }
         if self.pointer.menu.is_some() {
             let hovered_row = input.position.and_then(|point| {
                 Self::pointer_menu_row(self.pointer.menu.as_ref().unwrap(), point)
@@ -2015,14 +2082,33 @@ impl NativeRuntime {
             return None;
         }
 
-        if let Some(target) = input.click.and_then(|click| {
+        let minimap_press = input.click.and_then(|click| {
             (click.button == PointerButton::Left)
-                .then_some(click.position)
-                .flatten()
-                .and_then(|point| self.minimap_position_at_pixel(point))
-        }) {
+                .then_some(click.position?)
+                .and_then(|point| {
+                    self.minimap_position_at_pixel(point)
+                        .map(|position| (point, position))
+                })
+        });
+        if let Some((_point, position)) = minimap_press {
+            let offset = self
+                .current_minimap_camera_rect()
+                .map(|camera| minimap_drag_offset(camera, position))
+                .unwrap_or_default();
+            self.pointer.minimap_drag_offset = input.left_button_down.then_some(offset);
             self.update_pointer_hover(game, None, None);
-            self.center_native_camera_on(game, target);
+            self.center_native_camera_on(game, minimap_drag_target(position, offset));
+            return None;
+        }
+        if let (true, Some(offset), Some(position)) = (
+            input.left_button_down,
+            self.pointer.minimap_drag_offset,
+            input
+                .position
+                .and_then(|point| self.minimap_position_at_pixel(point)),
+        ) {
+            self.update_pointer_hover(game, None, None);
+            self.center_native_camera_on(game, minimap_drag_target(position, offset));
             return None;
         }
 
@@ -4295,12 +4381,13 @@ impl MenuGameServices for NativeRuntime {
     }
 
     fn clear_menu_rows(&mut self, rows: usize) {
+        let offset = self.native_camera_source_offset();
         for row in 1..=rows {
             for column in 0..24 {
                 self.backend.blit_bgi_image(
                     PixelPoint::new(
-                        self.display.step_across * (column + 1),
-                        self.display.step_down * row as i16,
+                        offset.x + self.display.step_across * (column + 1),
+                        offset.y + self.display.step_down * row as i16,
                     ),
                     &self.display.view_wipe_image,
                 );
@@ -4311,12 +4398,13 @@ impl MenuGameServices for NativeRuntime {
 
     fn render_menu_page(&mut self, prompt: &str, entries: &[RenderedMenuEntry]) {
         let line_height = self.display.character_height / 2 + 5;
+        let offset = self.native_camera_source_offset();
         let mut modal_rows = Vec::new();
         for (index, entry) in entries.iter().enumerate() {
             let text = format!("{}{}", entry.caption, entry.detail);
             let origin = PixelPoint::new(
-                self.display.step_across,
-                self.display.step_down + line_height * (index as i16 + 1),
+                offset.x + self.display.step_across,
+                offset.y + self.display.step_down + line_height * (index as i16 + 1),
             );
             display::draw_game_text_at(
                 &self.display,
@@ -4334,11 +4422,12 @@ impl MenuGameServices for NativeRuntime {
     }
 
     fn restore_menu_rows(&mut self, game: &GameState, rows: usize, saved_cells: &[Vec<u8>]) {
+        let offset = self.native_camera_source_offset();
         for row in 0..rows {
             for column in 0..24 {
                 let position = PixelPoint::new(
-                    self.display.step_across * (column as i16 + 1),
-                    self.display.step_down * (row as i16 + 1),
+                    offset.x + self.display.step_across * (column as i16 + 1),
+                    offset.y + self.display.step_down * (row as i16 + 1),
                 );
                 self.backend
                     .blit_bgi_image(position, &self.display.view_wipe_image);
@@ -5065,13 +5154,7 @@ impl GameInitServices for NativeRuntime {
     }
 
     fn draw_layered_viewport_border(&mut self) {
-        // The recovered DOS border frames fixed-size pages. Native gameplay
-        // composites map, status, and message fragments from a much larger
-        // atlas, where those white edge fragments are visual noise rather
-        // than a meaningful window boundary. Keep the frame on modal pages.
-        if self.pointer.camera_geometry.is_none() {
-            display::draw_layered_viewport_border(&self.display, &mut self.backend);
-        }
+        display::draw_layered_viewport_border(&self.display, &mut self.backend);
     }
 
     fn render_help_screen(&mut self, title: &str, entries: &[&str]) {
@@ -5304,6 +5387,38 @@ mod tests {
         assert_eq!(
             minimap_position_from_point(bounds, PixelPoint::new(2_075, 182)),
             None
+        );
+    }
+
+    #[test]
+    fn minimap_drag_preserves_the_grabbed_camera_corner() {
+        let camera = Rect::new(10, 5, 24, 16);
+        let offset = minimap_drag_offset(camera, Position::new(10, 5));
+        assert_eq!(
+            offset,
+            MinimapDragOffset {
+                row: -12,
+                column: -8
+            }
+        );
+        assert_eq!(
+            minimap_drag_target(Position::new(20, 10), offset),
+            Position::new(32, 18)
+        );
+
+        assert_eq!(
+            minimap_drag_offset(camera, Position::new(2, 2)),
+            MinimapDragOffset::default()
+        );
+        assert_eq!(
+            minimap_drag_target(
+                Position::new(99, 49),
+                MinimapDragOffset {
+                    row: -12,
+                    column: -8,
+                },
+            ),
+            Position::new(99, 49)
         );
     }
 

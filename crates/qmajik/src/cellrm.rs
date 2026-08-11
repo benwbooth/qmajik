@@ -7,7 +7,8 @@
 use crate::catalog_symbols::{EffectKindId, EffectTagId};
 use crate::model::{
     Actor, ActorModes, ActorStateFlags, Direction, EffectFlags, EffectRecord, EffectTag, GameInt,
-    GameState, Id, Item, ItemDescriptorFlags, ItemFlags, Position, TerrainKind,
+    GameState, Id, Item, ItemClass, ItemDescriptorFlags, ItemFlags, ItemKindCapabilities, Position,
+    TerrainKind,
 };
 use crate::platform::RandomSource;
 use crate::poolmem::{free_record_chain, release_creature_record, release_item_chain, PoolState};
@@ -120,6 +121,44 @@ fn stamp_item_chain(game: &mut GameState, mut cursor: Option<Id<Item>>, position
     }
 }
 
+fn item_has_capability(game: &GameState, item: Id<Item>, capability: ItemKindCapabilities) -> bool {
+    let item = game.items.get(item);
+    let Some(class) = ItemClass::from_index(item.item_class) else {
+        return false;
+    };
+    game.item_catalog
+        .classes
+        .iter()
+        .find(|definition| definition.class == class)
+        .and_then(|definition| definition.kinds.get(usize::from(item.kind)))
+        .is_some_and(|kind| kind.capabilities.contains(capability))
+}
+
+/// An open door is identified by both its catalog role and live container
+/// marker. The second test matters for legacy saves: older native builds could
+/// leave a stale `BlocksCell` record behind after opening the door.
+fn item_is_open_door(game: &GameState, item: Id<Item>) -> bool {
+    let effects = game.items.get(item).effects;
+    game.effects
+        .find_by_kind(effects, EffectKindId::Container.id())
+        .is_some()
+        && game
+            .effects
+            .find_by_kind(effects, EffectKindId::ClosedContainer.id())
+            .is_none()
+        && item_has_capability(game, item, ItemKindCapabilities::DOOR)
+}
+
+fn item_chain_has_open_door(game: &GameState, mut cursor: Option<Id<Item>>) -> bool {
+    while let Some(item) = cursor {
+        if item_is_open_door(game, item) {
+            return true;
+        }
+        cursor = game.items.get(item).next;
+    }
+    false
+}
+
 fn item_chain_has_blocker(game: &GameState, mut cursor: Option<Id<Item>>) -> bool {
     while let Some(item) = cursor {
         let record = game.items.get(item);
@@ -127,6 +166,7 @@ fn item_chain_has_blocker(game: &GameState, mut cursor: Option<Id<Item>>) -> boo
             .effects
             .find_by_kind(record.effects, EffectKindId::BlocksCell.id())
             .is_some()
+            && !item_is_open_door(game, item)
         {
             return true;
         }
@@ -656,9 +696,9 @@ fn checked_position(game: &GameState, row: GameInt, column: GameInt) -> Option<P
 }
 
 /// Answer whether a square can take a placed thing: rows 1..99 and
-/// columns 1..49 only; terrain 3 and 8 block, an occupying creature
-/// blocks, and so does any floor item bearing a kind-0x45c
-/// (blocks-placement) effect.
+/// columns 1..49 only; terrain 3 and 8 block unless an open door occupies the
+/// square, an occupying creature blocks, and so does any non-open-door floor
+/// item bearing a blocks-placement effect.
 /// C: `cellrm.c::cell_accepts_object`.
 // @c-function cell_accepts_object
 pub fn cell_accepts_object(game: &GameState, row: GameInt, column: GameInt) -> bool {
@@ -669,16 +709,15 @@ pub fn cell_accepts_object(game: &GameState, row: GameInt, column: GameInt) -> b
         return false;
     };
     let cell = game.map.cell(position);
-    cell.terrain != TerrainKind::WALLED
-        && cell.terrain != TerrainKind::WALL
+    (!matches!(cell.terrain, TerrainKind::WALLED | TerrainKind::WALL)
+        || item_chain_has_open_door(game, cell.floor_items))
         && cell.actor.is_none()
         && !item_chain_has_blocker(game, cell.floor_items)
 }
 
-/// Answer whether sight passes a square: bounds and terrain as above;
-/// any floor item whose effects carry kind 0x45c blocks.  Of the
-/// square's record list only the first record's kind is tested — the
-/// advance below it never loops, kept as recovered.
+/// Answer whether sight passes a square: bounds and terrain as above, with an
+/// open door overriding the wall tile beneath it; blocking floor items and
+/// cell effects stop the ray.
 /// C: `cellrm.c::cell_transmits_sight`.
 // @c-function cell_transmits_sight
 pub fn cell_transmits_sight(game: &GameState, row: GameInt, column: GameInt) -> bool {
@@ -689,8 +728,8 @@ pub fn cell_transmits_sight(game: &GameState, row: GameInt, column: GameInt) -> 
         return false;
     };
     let cell = game.map.cell(position);
-    cell.terrain != TerrainKind::WALLED
-        && cell.terrain != TerrainKind::WALL
+    (!matches!(cell.terrain, TerrainKind::WALLED | TerrainKind::WALL)
+        || item_chain_has_open_door(game, cell.floor_items))
         && !item_chain_has_blocker(game, cell.floor_items)
         && game
             .effects
@@ -1159,6 +1198,50 @@ mod tests {
         assert!(cell_accepts_object(&game, 10, 10));
         assert!(!cell_transmits_sight(&game, 10, 10));
         assert!(!cell_transmits_sight(&game, 0, 10));
+    }
+
+    #[test]
+    fn an_open_door_overrides_its_wall_tile_and_stale_blocker() {
+        let mut classes = vec![Vec::new(); 10];
+        classes[ItemClass::TerrainAndFixtures as usize] = vec![ItemKind {
+            variants: test_catalog_slice(vec![ItemVariant::default()]),
+            capabilities: ItemKindCapabilities::DOOR,
+            ..ItemKind::default()
+        }];
+        let mut game = game_with_map(100, 50);
+        game.item_catalog = ItemCatalog {
+            classes: test_item_classes(classes),
+            ..ItemCatalog::default()
+        };
+        let open = game.effects.insert(EffectRecord {
+            kind: EffectKindId::Container.id(),
+            ..EffectRecord::default()
+        });
+        let stale_blocker = game.effects.insert(EffectRecord {
+            kind: EffectKindId::BlocksCell.id(),
+            previous: Some(open),
+            ..EffectRecord::default()
+        });
+        game.effects.get_mut(open).next = Some(stale_blocker);
+        let position = Position::new(10, 10);
+        let door = game.items.insert(Item {
+            item_class: ItemClass::TerrainAndFixtures as u8,
+            kind: 0,
+            effects: Some(open),
+            row: position.row,
+            column: position.column,
+            ..Item::default()
+        });
+        let cell = game.map.cell_mut(position);
+        cell.terrain = TerrainKind::WALL;
+        cell.floor_items = Some(door);
+
+        assert!(cell_accepts_object(&game, 10, 10));
+        assert!(cell_transmits_sight(&game, 10, 10));
+
+        game.effects.get_mut(open).kind = EffectKindId::ClosedContainer.id();
+        assert!(!cell_accepts_object(&game, 10, 10));
+        assert!(!cell_transmits_sight(&game, 10, 10));
     }
 
     #[test]

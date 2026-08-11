@@ -247,8 +247,14 @@ The native status strip also owns a 100-by-50 indexed minimap below the
 recovered statistics. It is rebuilt once per completed semantic sight/movement
 update, not once per cell callback, and draws only remembered `ScreenCell`
 terrain plus the hero and current camera crop. Host pointer coordinates for
-that fixed strip map directly back to one dungeon square; a primary click
-recenters the camera without bypassing visibility, movement, or A* rules.
+that fixed strip map directly back to one dungeon square. A primary click
+recenters the camera, while holding and moving retains the offset from the
+grabbed cyan camera edge so dragging does not snap to its center. Neither path
+bypasses visibility, movement, or A* rules.
+
+The translated border hook remains in the call graph but is a native no-op on
+title, modal, and gameplay pages. That single policy prevents decorative white
+lines from resembling walls or flashing between differently composed screens.
 
 Camera input updates only three small wgpu blit rectangles and reuses the
 resident texture. The map uses one uniform scale on both axes; once the finite

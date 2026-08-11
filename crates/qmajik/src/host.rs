@@ -61,6 +61,15 @@ pub enum HostEvent {
         /// Wall-clock instant represented by SDL's event timestamp.
         occurred_at: Instant,
     },
+    /// A supported mouse button was released at an optional source coordinate.
+    PointerReleased {
+        /// Which semantic mouse button was released.
+        button: HostMouseButton,
+        /// Source coordinate, or `None` when release occurred in a black border.
+        position: Option<FramePoint>,
+        /// Wall-clock instant represented by SDL's event timestamp.
+        occurred_at: Instant,
+    },
     /// Wheel or two-finger scroll distance in native SDL units.
     Pan {
         /// Positive values move the camera toward larger screen-x map rows.
@@ -777,6 +786,24 @@ impl Host {
                     occurred_at: self.event_instant(timestamp),
                 })
             }
+            Event::MouseButtonUp {
+                timestamp,
+                mouse_btn,
+                x,
+                y,
+                ..
+            } => {
+                let button = match mouse_btn {
+                    MouseButton::Left => HostMouseButton::Left,
+                    MouseButton::Right => HostMouseButton::Right,
+                    _ => return,
+                };
+                Some(HostEvent::PointerReleased {
+                    button,
+                    position: self.pointer_position(x, y),
+                    occurred_at: self.event_instant(timestamp),
+                })
+            }
             Event::MouseWheel {
                 x,
                 y,
@@ -909,6 +936,7 @@ fn is_game_event(event_type: u32) -> bool {
         || event_type == sdl2::sys::SDL_EventType::SDL_KEYDOWN as u32
         || event_type == sdl2::sys::SDL_EventType::SDL_MOUSEMOTION as u32
         || event_type == sdl2::sys::SDL_EventType::SDL_MOUSEBUTTONDOWN as u32
+        || event_type == sdl2::sys::SDL_EventType::SDL_MOUSEBUTTONUP as u32
         || event_type == sdl2::sys::SDL_EventType::SDL_MOUSEWHEEL as u32
         || event_type == sdl2::sys::SDL_EventType::SDL_MULTIGESTURE as u32
 }
@@ -1283,6 +1311,13 @@ mod tests {
     fn queued_event_age_survives_the_sdl_tick_wrap() {
         assert_eq!(event_age_milliseconds(5_000, 4_125), 875);
         assert_eq!(event_age_milliseconds(100, u32::MAX - 49), 150);
+    }
+
+    #[test]
+    fn mouse_button_release_is_retained_for_continuous_drag_state() {
+        assert!(is_game_event(
+            sdl2::sys::SDL_EventType::SDL_MOUSEBUTTONUP as u32
+        ));
     }
 
     #[test]

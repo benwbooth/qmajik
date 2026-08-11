@@ -61,8 +61,6 @@ const SERIALIZED_WORD_BYTES: usize = 2;
 const BITS_PER_PACKED_BYTE: usize = 8;
 const PACKED_HIGH_BIT: u8 = 128;
 const PACKED_BIT_INDEX_MASK: usize = 7;
-const ACCENT_BORDER_INSETS: [i16; 2] = [2, 3];
-const DEEP_BORDER_INSETS: [i16; 2] = [4, 5];
 const TITLE_VIDEO_MODE_ROW: i16 = 6;
 const TITLE_ALTERNATE_MODE_ROW: i16 = 7;
 const TITLE_COPYRIGHT_ROW: i16 = 9;
@@ -982,34 +980,16 @@ pub fn draw_game_text_at(
     draw_game_text_at_position(state, game, backend, colour, position, text);
 }
 
-/// Frame the current viewport: rectangles in the outer and inner
-/// colours on every adapter; on EGA/VGA (video class 1) four more
-/// rings in the accent and deep colours.
+/// Retained translation hook for the recovered decorative page frame.
+///
+/// The native edition deliberately leaves every page unframed. A white edge
+/// looks like dungeon geometry, consumes useful pixels around modal pages,
+/// and flashed for one presentation between the title and the scrolling map.
+/// Keeping the hook as a no-op preserves the translated call structure while
+/// giving all native screens one consistent presentation policy.
 /// C: `display.c::draw_layered_viewport_border`.
 // @c-function draw_layered_viewport_border
-pub fn draw_layered_viewport_border(state: &DisplayState, backend: &mut impl DisplayBackend) {
-    let viewport = backend.current_viewport();
-    let bounds = PixelRect::new(0, 0, viewport.width(), viewport.height());
-    backend.draw_rectangle(bounds, state.text_colour);
-    backend.draw_rectangle(
-        PixelRect::new(1, 1, bounds.right - 1, bounds.bottom - 1),
-        state.inner_border_colour,
-    );
-    if state.video_class == VideoClass::Planar {
-        for inset in ACCENT_BORDER_INSETS {
-            backend.draw_rectangle(
-                PixelRect::new(inset, inset, bounds.right - inset, bounds.bottom - inset),
-                state.accent_border_colour,
-            );
-        }
-        for inset in DEEP_BORDER_INSETS {
-            backend.draw_rectangle(
-                PixelRect::new(inset, inset, bounds.right - inset, bounds.bottom - inset),
-                state.deep_border_colour,
-            );
-        }
-    }
-}
+pub fn draw_layered_viewport_border(_state: &DisplayState, _backend: &mut impl DisplayBackend) {}
 
 fn swap_graphics_buffers(state: &mut DisplayState) {
     std::mem::swap(&mut state.view_wipe_image, &mut state.alternate_wipe_image);
@@ -2272,7 +2252,7 @@ mod tests {
     }
 
     #[test]
-    fn vga_title_uses_the_full_majik_logo_resource() {
+    fn vga_title_uses_the_full_majik_logo_without_a_native_border() {
         let state = DisplayState::default();
         let mut backend = TestBackend {
             adapter: GraphicsAdapter::VgaStandard,
@@ -2296,7 +2276,7 @@ mod tests {
                 (vec![3], PLANAR_VGA_LOGO, PictureStyle::FullPalette),
             ]
         );
-        assert!(!backend.rectangles.is_empty());
+        assert!(backend.rectangles.is_empty());
     }
 
     #[test]

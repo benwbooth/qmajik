@@ -52,7 +52,7 @@ The full campaign deliberately starts gently, but it still uses the recovered co
 
 ## Reading the screen
 
-The large left-hand area is the map. The native edition omits the decorative DOS page border during gameplay so it cannot be mistaken for a wall or waste camera space. Each map cell is an exact 20 by 23 pixel VGA tile. The same cell can hold several logical layers:
+The large left-hand area is the map. The native edition omits the decorative DOS page border on every screen so it cannot be mistaken for a wall, waste camera space, or flash during page transitions. Each map cell is an exact 20 by 23 pixel VGA tile. The same cell can hold several logical layers:
 
 1. the floor or stone wall;
 2. a cloud, pool, trap, door, container, or other fixture;
@@ -93,6 +93,7 @@ The native Rust edition adds mouse controls without changing the preserved DOS g
 | Hover over a map cell | Outlines the exact dungeon cell under the pointer. The hit test follows the crisp nearest-neighbor image, so black letterbox borders are never part of the map. |
 | Left-click a map cell | Walks toward that cell one game turn at a time. A keyboard command interrupts the walk immediately, and a blocked step ends it instead of repeatedly walking into the obstacle. |
 | Left-click the minimap | Recenters the main camera on that dungeon square without moving the hero or spending a turn. Click the resulting main-map destination to walk there through the normal known-terrain pathfinder. |
+| Drag the cyan minimap rectangle | Pans the main camera continuously while preserving the point where you grabbed the rectangle. |
 | Right-click a map cell | Opens a clickable context menu. Every entry calls the same movement, examination, door, combat, inventory, status, save/load, options, or help routine as its keyboard equivalent. |
 | Left-click a context-menu row | Chooses that action. Examine receives the clicked map cell directly; Operate, Kick, Bash, and Jump receive the clicked adjacent direction. |
 | Click outside the menu or choose Cancel | Closes the menu without spending a turn. Right-clicking another cell moves the open menu to that cell. |

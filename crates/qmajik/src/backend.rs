@@ -88,6 +88,10 @@ pub struct PointerInput {
     pub moved_at: Option<Instant>,
     /// Oldest click waiting for gameplay.
     pub click: Option<PointerClick>,
+    /// Whether the primary button remains held after processing host events.
+    /// Continuous widgets such as the minimap camera rectangle use this state
+    /// instead of manufacturing repeated click events while the mouse moves.
+    pub left_button_down: bool,
 }
 
 /// Native window-camera changes waiting for the map-aware runtime.
@@ -425,6 +429,8 @@ pub struct NativeBackend {
     pointer_moved_at: Option<Instant>,
     /// Mouse presses waiting for the native gameplay UI.
     pointer_clicks: VecDeque<PointerClick>,
+    /// Current primary-button latch, cleared only by the matching release.
+    left_button_down: bool,
     /// Whether window size or zoom changed since gameplay last reflowed.
     view_changed: bool,
     /// Wheel motion retained until the map-aware runtime can pan semantic cells.
@@ -497,6 +503,7 @@ impl NativeBackend {
             pointer_position: None,
             pointer_moved_at: None,
             pointer_clicks: VecDeque::new(),
+            left_button_down: false,
             view_changed: true,
             horizontal_pan: 0.0,
             vertical_pan: 0.0,
@@ -621,6 +628,7 @@ impl NativeBackend {
             position: self.pointer_position,
             moved_at: self.pointer_moved_at,
             click: self.pointer_clicks.pop_front(),
+            left_button_down: self.left_button_down,
         }
     }
 
@@ -663,6 +671,7 @@ impl NativeBackend {
         self.pointer_position = None;
         self.pointer_moved_at = Some(Instant::now());
         self.pointer_clicks.clear();
+        self.left_button_down = false;
         self.pointer_tooltip = None;
         self.pen = PixelPoint::default();
         self.damage_complete_frame();
@@ -921,6 +930,23 @@ impl NativeBackend {
                         },
                         position,
                     });
+                    if button == HostMouseButton::Left {
+                        self.left_button_down = true;
+                    }
+                }
+                HostEvent::PointerReleased {
+                    button,
+                    position,
+                    occurred_at,
+                } => {
+                    let position = position.and_then(pixel_point);
+                    if self.pointer_position != position {
+                        self.pointer_position = position;
+                        self.pointer_moved_at = Some(occurred_at);
+                    }
+                    if button == HostMouseButton::Left {
+                        self.left_button_down = false;
+                    }
                 }
                 HostEvent::Pan {
                     horizontal,

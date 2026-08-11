@@ -8,6 +8,7 @@
 use crate::actorsys::destroy_actor;
 use crate::catalog_symbols::{ActionId, EffectKindId, EffectTagId};
 use crate::cellrm::{detach_object_chain, place_on_map, CellGameServices};
+use crate::itemall::detach_item_effect_run;
 use crate::menuall::{
     add_text_list_entry, clear_screen_entries, clone_object_record, draw_actor_inventory,
     insert_inventory_chain, notify_matching_items, select_ability_from_menu,
@@ -17,7 +18,7 @@ use crate::model::{
     action_definition_from_record_kind, ActionDefinitionId, Actor, ActorAttribute, ActorModes,
     ActorStateFlags, Direction, EffectFlags, EffectRecord, EventCallback, EventRecord, GameInt,
     GameState, GameWord, HumanVariant, Id, Item, ItemCategoryFlags, ItemDescriptorFlags, ItemFlags,
-    ItemKindCapabilities, Position, TerrainGlyph,
+    ItemKindCapabilities, Position, TerrainGlyph, TerrainKind,
 };
 use crate::navall::{direction_from_delta, direction_from_roll};
 use crate::platform::{GameKey, KeyCode, SoundEffect};
@@ -192,6 +193,23 @@ fn detach_item_effect(
     free_record_chain(&mut state.pool, &mut game.effects, Some(effect));
 }
 
+/// Remove every effect of one semantic kind from an item. This also repairs
+/// saves written by early native builds that left door collision records
+/// outside the closed-door chained run.
+fn detach_all_item_effects_of_kind(
+    state: &mut CommandState,
+    game: &mut GameState,
+    item: Id<Item>,
+    kind: EffectKindId,
+) {
+    while let Some(effect) = game
+        .effects
+        .find_by_kind(game.items.get(item).effects, kind.id())
+    {
+        detach_item_effect(state, game, item, effect);
+    }
+}
+
 fn append_effect_after(
     state: &mut CommandState,
     game: &mut GameState,
@@ -208,6 +226,54 @@ fn append_effect_after(
         game.effects.get_mut(next).previous = Some(id);
     }
     id
+}
+
+/// Complete a door's closed-state effect run after its leading container
+/// marker. The first two records chain into the blocker; the separate guard
+/// supplies the visible closed-door glyph through its field-upkeep tag.
+fn append_closed_door_effects(
+    state: &mut CommandState,
+    game: &mut GameState,
+    closed: Id<EffectRecord>,
+) {
+    game.effects
+        .get_mut(closed)
+        .flags
+        .insert(EffectFlags::CHAINED);
+    let operate = append_effect_after(
+        state,
+        game,
+        closed,
+        EffectRecord {
+            kind: EffectKindId::ClosedDoorCollision.id(),
+            magnitude: 1,
+            tag: EffectTagId::OnOperate.id(),
+            handler: DefinitionHandler::ShowClosedDoorMessage.id(),
+            flags: EffectFlags(EffectFlags::CHAINED),
+            ..EffectRecord::default()
+        },
+    );
+    let blocker = append_effect_after(
+        state,
+        game,
+        operate,
+        EffectRecord {
+            kind: EffectKindId::BlocksCell.id(),
+            magnitude: 1,
+            ..EffectRecord::default()
+        },
+    );
+    append_effect_after(
+        state,
+        game,
+        blocker,
+        EffectRecord {
+            kind: EffectKindId::DoorGuard.id(),
+            magnitude: CLOSED_DOOR_GUARD_MAGNITUDE,
+            tag: EffectTagId::FieldUpkeep.id(),
+            ..EffectRecord::default()
+        },
+    );
 }
 
 fn visible_logical_items(game: &GameState, mut cursor: Option<Id<Item>>) -> Vec<Id<Item>> {
@@ -836,6 +902,7 @@ pub fn open_locked_object(
     object: Id<Item>,
 ) -> bool {
     services.play_sound_effect(SoundEffect::BurstDescending);
+    let is_door = item_has_capability(game, object, ItemKindCapabilities::DOOR);
     let Some(closed) = game.effects.find_by_kind(
         game.items.get(object).effects,
         EffectKindId::ClosedContainer.id(),
@@ -937,7 +1004,15 @@ pub fn open_locked_object(
         let name = format_item_display_name(game, services, object);
         services.write_message_line(&format!("you open the{name}"));
     }
-    detach_item_effect(state, game, object, closed);
+    // Closed doors own a chained marker/operate-handler/blocker run. Removing
+    // just the head leaves the square impassable and makes the open door still
+    // answer "door is closed" on its next operate command.
+    detach_item_effect_run(&mut state.pool, game, object, closed);
+    if is_door {
+        detach_all_item_effects_of_kind(state, game, object, EffectKindId::ClosedDoorCollision);
+        detach_all_item_effects_of_kind(state, game, object, EffectKindId::BlocksCell);
+        detach_all_item_effects_of_kind(state, game, object, EffectKindId::DoorGuard);
+    }
     prepend_item_effect(
         state,
         game,
@@ -948,15 +1023,13 @@ pub fn open_locked_object(
             ..EffectRecord::default()
         },
     );
-    if let Some(guard) = game
-        .effects
-        .find_by_kind(game.items.get(object).effects, EffectKindId::DoorGuard.id())
-    {
-        detach_item_effect(state, game, object, guard);
-    }
     let position = game.items.get(object).position();
     if game.map.contains(position) {
-        game.map.cell_mut(position).screen.display_dirty = true;
+        let cell = game.map.cell_mut(position);
+        if is_door && matches!(cell.terrain, TerrainKind::WALLED | TerrainKind::WALL) {
+            cell.terrain = TerrainKind::OCCUPIED;
+        }
+        cell.screen.display_dirty = true;
     }
     let pace = services.pace_after_effects(game, actor);
     game.actors.get_mut(actor).stored_moves =
@@ -988,7 +1061,13 @@ pub fn close_special_object(
             game.actors.get(actor).stored_moves.wrapping_add(pace);
         return false;
     };
+    let is_door = item_has_capability(game, object, ItemKindCapabilities::DOOR);
     detach_item_effect(state, game, object, open);
+    if is_door {
+        detach_all_item_effects_of_kind(state, game, object, EffectKindId::ClosedDoorCollision);
+        detach_all_item_effects_of_kind(state, game, object, EffectKindId::BlocksCell);
+        detach_all_item_effects_of_kind(state, game, object, EffectKindId::DoorGuard);
+    }
     let closed = prepend_item_effect(
         state,
         game,
@@ -999,45 +1078,8 @@ pub fn close_special_object(
             ..EffectRecord::default()
         },
     );
-    if item_has_capability(game, object, ItemKindCapabilities::DOOR) {
-        game.effects
-            .get_mut(closed)
-            .flags
-            .insert(EffectFlags::CHAINED);
-        let operate = append_effect_after(
-            state,
-            game,
-            closed,
-            EffectRecord {
-                kind: EffectKindId::ClosedContainer.id(),
-                magnitude: 1,
-                tag: EffectTagId::OnOperate.id(),
-                handler: DefinitionHandler::ShowClosedDoorMessage.id(),
-                flags: EffectFlags(EffectFlags::CHAINED),
-                ..EffectRecord::default()
-            },
-        );
-        let blocker = append_effect_after(
-            state,
-            game,
-            operate,
-            EffectRecord {
-                kind: EffectKindId::BlocksCell.id(),
-                magnitude: 1,
-                ..EffectRecord::default()
-            },
-        );
-        append_effect_after(
-            state,
-            game,
-            blocker,
-            EffectRecord {
-                kind: EffectKindId::DoorGuard.id(),
-                magnitude: CLOSED_DOOR_GUARD_MAGNITUDE,
-                tag: EffectTagId::FieldUpkeep.id(),
-                ..EffectRecord::default()
-            },
-        );
+    if is_door {
+        append_closed_door_effects(state, game, closed);
         let position = game.items.get(object).position();
         if game.map.contains(position) {
             game.map.cell_mut(position).screen.display_dirty = true;
@@ -3003,5 +3045,57 @@ mod tests {
         let name = truncate_name("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN".to_owned());
         assert_eq!(name.len(), NAMING_NAME_MAXIMUM_BYTES);
         assert_eq!(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM");
+    }
+
+    #[test]
+    fn closed_door_effect_run_has_collision_blocker_and_visible_guard() {
+        let mut game = GameState::default();
+        let item = game.items.insert(Item::default());
+        let mut state = CommandState::default();
+        let closed = prepend_item_effect(
+            &mut state,
+            &mut game,
+            item,
+            EffectRecord {
+                kind: EffectKindId::ClosedContainer.id(),
+                magnitude: 1,
+                ..EffectRecord::default()
+            },
+        );
+
+        append_closed_door_effects(&mut state, &mut game, closed);
+
+        let collision = game.effects.get(closed).next.unwrap();
+        let blocker = game.effects.get(collision).next.unwrap();
+        let guard = game.effects.get(blocker).next.unwrap();
+        assert!(game
+            .effects
+            .get(closed)
+            .flags
+            .contains(EffectFlags::CHAINED));
+        assert_eq!(
+            game.effects.get(collision).kind,
+            EffectKindId::ClosedDoorCollision.id()
+        );
+        assert_eq!(game.effects.get(collision).tag, EffectTagId::OnOperate.id());
+        assert_eq!(
+            game.effects.get(collision).handler,
+            DefinitionHandler::ShowClosedDoorMessage.id()
+        );
+        assert!(game
+            .effects
+            .get(collision)
+            .flags
+            .contains(EffectFlags::CHAINED));
+        assert_eq!(
+            game.effects.get(blocker).kind,
+            EffectKindId::BlocksCell.id()
+        );
+        assert_eq!(game.effects.get(guard).kind, EffectKindId::DoorGuard.id());
+        assert_eq!(game.effects.get(guard).tag, EffectTagId::FieldUpkeep.id());
+        assert_eq!(
+            game.effects.get(guard).magnitude,
+            CLOSED_DOOR_GUARD_MAGNITUDE
+        );
     }
 }

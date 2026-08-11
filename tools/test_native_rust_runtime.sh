@@ -44,8 +44,9 @@ cargo build --release -p qmajik
 game="$repo_root/target/release/qmajik"
 
 # Stop at the title selector and lock its complete indexed framebuffer. This
-# catches regressions in the recovered rows, border, and bright-blue prompt
-# background while still allowing the native difficulty/load lines below.
+# catches regressions in the recovered rows and bright-blue prompt background,
+# including the native edition's deliberate absence of a decorative border,
+# while still allowing the native difficulty/load lines below.
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \
 QMAJIK_AUTOMATED_INPUT=xx QMAJIK_AUTOMATED_FAST=1 \
 QMAJIK_FRAME_DUMP="$title_frame" \
@@ -65,7 +66,7 @@ for _ in $(seq 1 100); do
 done
 test -s "$title_frame"
 title_hash=$(sha256sum "$title_frame" | cut -d' ' -f1)
-if [[ "$title_hash" != f864bf5b3fe9ae9425c5d1090b5851c4f3485ec05a4d24ccbad4c31e61b1ccbb ]]; then
+if [[ "$title_hash" != de2550bc95c08e50b31dc200d3c6857af822fd336030afd2933376fcbbf20ccb ]]; then
     echo "native Rust title frame changed: $title_hash" >&2
     exit 1
 fi
