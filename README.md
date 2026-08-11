@@ -57,8 +57,10 @@ and cross-translation-unit boundaries. SDL2 supplies the native window,
 keyboard, timing, and PC-speaker implementation; wgpu presents each completed
 indexed game frame through a nearest-neighbour GPU compositor.
 
-On the blue title menu, `d` cycles Story, Balanced, and Original difficulty;
-`s` begins the selected quest and `l` loads the single save slot. During play,
+On the blue title menu, new quests default to the recovered Original balance;
+`d` cycles Original, Story, and Balanced difficulty. `s` begins the selected
+quest and `l` loads the single save slot. Every preset retains the full
+level-one, zero-EPS campaign rather than the shareware bootstrap. During play,
 `v` saves and uppercase `L` loads. The default slot is
 `$XDG_DATA_HOME/qmajik/savegame.qms` or
 `$HOME/.local/share/qmajik/savegame.qms`; `QMAJIK_SAVE_PATH` overrides it.

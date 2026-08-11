@@ -5817,13 +5817,13 @@ mod tests {
 
     #[test]
     fn new_game_menu_preserves_the_recovered_dos_lines_and_rows() {
-        let lines = NativeRuntime::new_game_menu_lines(Difficulty::Balanced, None);
+        let lines = NativeRuntime::new_game_menu_lines(Difficulty::default(), None);
 
         assert_eq!(lines[0], (1, "QUICK MAJIK".to_owned()));
         assert_eq!(lines[1], (3, "(s)tart the game".to_owned()));
         assert_eq!(lines[2], (5, "<ESC> out of game".to_owned()));
         assert_eq!(TITLE_MENU_PROMPT, "Choose one > ");
-        assert_eq!(lines[3], (7, "(d)ifficulty: Balanced".to_owned()));
+        assert_eq!(lines[3], (7, "(d)ifficulty: Original".to_owned()));
         assert_eq!(lines[4], (9, "(l)oad saved game".to_owned()));
     }
 

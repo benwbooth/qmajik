@@ -29,12 +29,18 @@ The title sequence shows the dragon, the MajiK logo, and two information pages. 
 
 | Key | Title action |
 |---|---|
-| `d` | Cycle the selected difficulty through **Story**, **Balanced**, and **Original**. |
+| `d` | Cycle the selected difficulty through **Original**, **Story**, and **Balanced**. |
 | `s` | Start a new quest using the displayed difficulty. |
 | `l` | Load the saved quest, including its original difficulty and exact turn state. |
 | `Esc` | Exit the game. |
 
-**Balanced** is the default. **Original** means the recovered enemy population, aggression, rank, and hero-regeneration balance; it does not restore the incomplete shareware bootstrap. Every preset still starts a full level-one campaign with working stairs, obtainable Sapphires, and the restored ending.
+**Original** is the default. It restores the recovered enemy population,
+aggression, rank, and hero-regeneration formulas without restoring the
+incomplete shareware bootstrap. A new quest therefore still begins with a
+level-one hero at dungeon depth 1 and exactly 0 EPS, with working stairs,
+obtainable Sapphires, saves, and the restored ending. **Story** and **Balanced**
+remain available as explicit easier modes. An existing save retains the
+difficulty stored when that quest was created.
 
 The game then:
 

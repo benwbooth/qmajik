@@ -66,7 +66,7 @@ for _ in $(seq 1 100); do
 done
 test -s "$title_frame"
 title_hash=$(sha256sum "$title_frame" | cut -d' ' -f1)
-if [[ "$title_hash" != de2550bc95c08e50b31dc200d3c6857af822fd336030afd2933376fcbbf20ccb ]]; then
+if [[ "$title_hash" != f9d29ae726339b9199a95619812b9f2c8eea06b46ccf3b36a874352141cc43ee ]]; then
     echo "native Rust title frame changed: $title_hash" >&2
     exit 1
 fi

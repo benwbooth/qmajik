@@ -1514,9 +1514,10 @@ pub enum Difficulty {
     /// enemies and twice the recovered hero regeneration chance.
     Story,
     /// A midpoint intended for a level-one campaign without removing danger.
-    #[default]
     Balanced,
-    /// Exact enemy and regeneration formulas recovered from the DOS game.
+    /// Exact enemy and regeneration formulas recovered from the DOS game, and
+    /// the default for new full-campaign quests.
+    #[default]
     Original,
 }
 

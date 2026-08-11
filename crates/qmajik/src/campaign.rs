@@ -5,8 +5,10 @@
 //! leaves its victory anchor unobtainable. The native Rust game keeps the
 //! translated mechanics but supplies a level-one campaign, working stairs,
 //! recoverable quest pieces, an attainable ending, and selectable population
-//! curves. Keeping those deliberate changes here makes the fidelity boundary
-//! reviewable instead of disguising them as recovered constants.
+//! curves. New quests default to the recovered population and regeneration
+//! formulas; easier curves remain explicit opt-in choices. Keeping those
+//! deliberate changes here makes the fidelity boundary reviewable instead of
+//! disguising them as recovered constants.
 
 use crate::model::{Difficulty, GameInt, QuestItemRole};
 
@@ -185,6 +187,14 @@ mod tests {
             }
         );
         assert_eq!(hero_regeneration_threshold(Difficulty::Original), 2);
+    }
+
+    #[test]
+    fn full_campaign_defaults_to_original_balance_with_a_fresh_hero() {
+        assert_eq!(Difficulty::default(), Difficulty::Original);
+        assert_eq!(STARTING_DUNGEON_LEVEL, 1);
+        assert_eq!(STARTING_HERO_LEVEL, 1);
+        assert_eq!(STARTING_HERO_EXPERIENCE, 0);
     }
 
     #[test]
