@@ -744,6 +744,41 @@ impl NativeBackend {
         self.damage_frame(bounds);
     }
 
+    /// Copy a tightly packed rectangle of EGA palette indexes into the native
+    /// atlas and record one combined damage region. Native UI layers such as
+    /// the minimap can update thousands of tiny pixels without issuing one
+    /// damage merge per pixel.
+    pub fn blit_palette_pixels(
+        &mut self,
+        position: PixelPoint,
+        width: usize,
+        height: usize,
+        pixels: &[u8],
+    ) {
+        assert_eq!(
+            pixels.len(),
+            width.saturating_mul(height),
+            "palette rectangle dimensions must match its pixels"
+        );
+        if width == 0 || height == 0 {
+            return;
+        }
+        for y in 0..height {
+            for x in 0..width {
+                self.frame.put(
+                    PixelPoint::new(position.x + x as i16, position.y + y as i16),
+                    pixels[y * width + x],
+                );
+            }
+        }
+        self.damage_frame(PixelRect::new(
+            position.x,
+            position.y,
+            position.x.saturating_add(width as i16 - 1),
+            position.y.saturating_add(height as i16 - 1),
+        ));
+    }
+
     /// Set background colour.
     pub fn set_background_colour(&mut self, colour: u8) {
         self.background_colour = colour & 15;

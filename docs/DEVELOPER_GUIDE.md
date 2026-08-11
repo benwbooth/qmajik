@@ -243,6 +243,13 @@ and message pixels always use a fixed 2x presentation scale. Window growth adds
 map area, while trackpad pinch continuously magnifies only the dungeon between
 1x and 4x.
 
+The native status strip also owns a 100-by-50 indexed minimap below the
+recovered statistics. It is rebuilt once per completed semantic sight/movement
+update, not once per cell callback, and draws only remembered `ScreenCell`
+terrain plus the hero and current camera crop. Host pointer coordinates for
+that fixed strip map directly back to one dungeon square; a primary click
+recenters the camera without bypassing visibility, movement, or A* rules.
+
 Camera input updates only three small wgpu blit rectangles and reuses the
 resident texture. The map uses one uniform scale on both axes; once the finite
 world prevents a crop from growing further, unused window space is cleared to

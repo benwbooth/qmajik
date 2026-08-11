@@ -77,6 +77,13 @@ const DIAGONAL_PATH_COST: u16 = 14;
 /// status and five-line message panels.
 const NATIVE_STATUS_PANEL_WIDTH: u32 = 140;
 const NATIVE_MESSAGE_PANEL_HEIGHT: u32 = 140;
+/// One minimap pixel represents one semantic dungeon square. The complete
+/// 100-by-50 level therefore fits beneath the sidebar statistics at fixed 2x
+/// UI scale without reducing the recovered text size.
+const NATIVE_MINIMAP_WIDTH: usize = gameinit::MAP_ROWS;
+const NATIVE_MINIMAP_HEIGHT: usize = gameinit::MAP_COLUMNS;
+const NATIVE_MINIMAP_TOP_GAP: i16 = 4;
+const NATIVE_MINIMAP_FIRST_STATUS_ROW: i16 = 8;
 const MINIMUM_NATIVE_VIEW_ROWS: u8 = 8;
 const MINIMUM_NATIVE_VIEW_COLUMNS: u8 = 4;
 /// Map zoom is independent of the fixed 2x text and panel presentation.
@@ -206,6 +213,103 @@ fn adjusted_map_zoom(current: f32, factor: f32) -> f32 {
     } else {
         (current * factor).clamp(MINIMUM_NATIVE_MAP_ZOOM, MAXIMUM_NATIVE_MAP_ZOOM)
     }
+}
+
+/// Palette colour for one remembered minimap square. Unexplored cells remain
+/// black and semantic actor/item lists are deliberately ignored, preventing
+/// the native convenience view from revealing things the hero cannot see.
+fn minimap_cell_colour(game: &GameState, position: Position) -> u8 {
+    let cell = game.map.cell(position);
+    if matches!(cell.screen.glyph, 0 | b' ') {
+        DosColour::Black as u8
+    } else if matches!(cell.terrain, TerrainKind::WALLED | TerrainKind::WALL) {
+        DosColour::LightGray as u8
+    } else {
+        DosColour::Blue as u8
+    }
+}
+
+/// Minimap-space rectangle occupied by the current continuous camera crop.
+fn minimap_camera_rect(
+    geometry: NativeGameplayGeometry,
+    camera_x: f32,
+    camera_y: f32,
+    cell_width: f32,
+    cell_height: f32,
+) -> Rect {
+    let left = (camera_x / cell_width).floor().max(0.0) as i32;
+    let top = (camera_y / cell_height).floor().max(0.0) as i32;
+    let right = ((camera_x + geometry.source_map_width as f32) / cell_width)
+        .ceil()
+        .clamp(1.0, NATIVE_MINIMAP_WIDTH as f32) as i32;
+    let bottom = ((camera_y + geometry.source_map_height as f32) / cell_height)
+        .ceil()
+        .clamp(1.0, NATIVE_MINIMAP_HEIGHT as f32) as i32;
+    Rect::new(
+        left,
+        top,
+        u32::try_from((right - left).max(1)).unwrap_or(1),
+        u32::try_from((bottom - top).max(1)).unwrap_or(1),
+    )
+}
+
+/// Build the complete native minimap, including its camera outline and hero
+/// marker, without modifying recovered map state.
+fn native_minimap_pixels(
+    game: &GameState,
+    geometry: NativeGameplayGeometry,
+    camera_x: f32,
+    camera_y: f32,
+    cell_width: f32,
+    cell_height: f32,
+) -> Vec<u8> {
+    let mut pixels = vec![DosColour::Black as u8; NATIVE_MINIMAP_WIDTH * NATIVE_MINIMAP_HEIGHT];
+    for column in 0..NATIVE_MINIMAP_HEIGHT {
+        for row in 0..NATIVE_MINIMAP_WIDTH {
+            pixels[column * NATIVE_MINIMAP_WIDTH + row] =
+                minimap_cell_colour(game, Position::new(row as u8, column as u8));
+        }
+    }
+
+    let viewport = minimap_camera_rect(geometry, camera_x, camera_y, cell_width, cell_height);
+    let left = viewport.x().max(0) as usize;
+    let top = viewport.y().max(0) as usize;
+    let right = viewport.right().saturating_sub(1).max(0) as usize;
+    let bottom = viewport.bottom().saturating_sub(1).max(0) as usize;
+    for row in left..=right.min(NATIVE_MINIMAP_WIDTH - 1) {
+        pixels[top.min(NATIVE_MINIMAP_HEIGHT - 1) * NATIVE_MINIMAP_WIDTH + row] =
+            DosColour::BrightCyan as u8;
+        pixels[bottom.min(NATIVE_MINIMAP_HEIGHT - 1) * NATIVE_MINIMAP_WIDTH + row] =
+            DosColour::BrightCyan as u8;
+    }
+    for column in top..=bottom.min(NATIVE_MINIMAP_HEIGHT - 1) {
+        pixels[column * NATIVE_MINIMAP_WIDTH + left.min(NATIVE_MINIMAP_WIDTH - 1)] =
+            DosColour::BrightCyan as u8;
+        pixels[column * NATIVE_MINIMAP_WIDTH + right.min(NATIVE_MINIMAP_WIDTH - 1)] =
+            DosColour::BrightCyan as u8;
+    }
+
+    if let Some(hero) = game.hero {
+        let position = game.actors.get(hero).position;
+        pixels[usize::from(position.column) * NATIVE_MINIMAP_WIDTH + usize::from(position.row)] =
+            DosColour::BrightGreen as u8;
+    }
+    pixels
+}
+
+/// Translate a source-atlas pixel inside the minimap into its one-to-one
+/// dungeon coordinate. Right and bottom edges are exclusive, matching SDL's
+/// rectangle convention and preventing a click beside the map from wrapping.
+fn minimap_position_from_point(bounds: Rect, point: PixelPoint) -> Option<Position> {
+    let x = i32::from(point.x);
+    let y = i32::from(point.y);
+    if x < bounds.x() || y < bounds.y() || x >= bounds.right() || y >= bounds.bottom() {
+        return None;
+    }
+    Some(Position::new(
+        u8::try_from(x - bounds.x()).ok()?,
+        u8::try_from(y - bounds.y()).ok()?,
+    ))
 }
 
 // Exact recovered new-game menu positions. Native-only choices follow below
@@ -501,6 +605,10 @@ struct PointerUiState {
     /// Short native-only quiet period before framebuffer-backed hover
     /// decoration is rebuilt after continuous camera input.
     camera_hover_resume_at: Option<Instant>,
+    /// Semantic sight or movement updates have changed cells represented by
+    /// the native minimap. It is rebuilt once at the next input/present edge,
+    /// never once per sight-ray square.
+    minimap_dirty: bool,
     /// Wall-clock cursor blink state. It never blocks the native input loop.
     player_cursor_visible: bool,
     player_cursor_toggle_at: Option<Instant>,
@@ -524,6 +632,7 @@ impl Default for PointerUiState {
             map_zoom: INITIAL_NATIVE_MAP_ZOOM,
             camera_geometry: None,
             camera_hover_resume_at: None,
+            minimap_dirty: true,
             player_cursor_visible: true,
             player_cursor_toggle_at: None,
         }
@@ -868,6 +977,9 @@ impl NativeRuntime {
                 force_redraw,
             );
         }
+        if self.pointer.camera_geometry.is_some() {
+            self.draw_native_minimap(game);
+        }
     }
 
     fn map_presentation(&self, geometry: NativeGameplayGeometry) -> MapPresentation {
@@ -891,6 +1003,74 @@ impl NativeRuntime {
             message_source_y: geometry.message_source_y as i32,
             message_height: NATIVE_MESSAGE_PANEL_HEIGHT,
         }
+    }
+
+    /// Source-atlas rectangle occupied by the one-pixel-per-square minimap.
+    /// The recovered status rows stop immediately above this position.
+    fn native_minimap_bounds(&self, geometry: NativeGameplayGeometry) -> Rect {
+        let line_height = self.display.character_height / 2 + 5;
+        let top = NATIVE_MINIMAP_FIRST_STATUS_ROW * line_height + NATIVE_MINIMAP_TOP_GAP;
+        let horizontal_margin = (NATIVE_STATUS_PANEL_WIDTH as usize - NATIVE_MINIMAP_WIDTH) / 2;
+        Rect::new(
+            geometry.status_source_x as i32 + horizontal_margin as i32,
+            i32::from(top),
+            NATIVE_MINIMAP_WIDTH as u32,
+            NATIVE_MINIMAP_HEIGHT as u32,
+        )
+    }
+
+    /// Rebuild the complete minimap in one atlas upload. Map-cell callbacks
+    /// merely mark it dirty, so a visibility sweep cannot trigger 5,000 tiny
+    /// redraws while the recovered sight algorithm is still running.
+    fn draw_native_minimap(&mut self, game: &GameState) {
+        let Some(geometry) = self.pointer.camera_geometry else {
+            return;
+        };
+        let pixels = native_minimap_pixels(
+            game,
+            geometry,
+            self.pointer.camera_x,
+            self.pointer.camera_y,
+            f32::from(self.display.step_across.max(1)),
+            f32::from(self.display.step_down.max(1)),
+        );
+        let bounds = self.native_minimap_bounds(geometry);
+        self.backend.blit_palette_pixels(
+            PixelPoint::new(bounds.x() as i16, bounds.y() as i16),
+            NATIVE_MINIMAP_WIDTH,
+            NATIVE_MINIMAP_HEIGHT,
+            &pixels,
+        );
+        self.pointer.minimap_dirty = false;
+    }
+
+    fn minimap_position_at_pixel(&self, point: PixelPoint) -> Option<Position> {
+        let geometry = self.pointer.camera_geometry?;
+        minimap_position_from_point(self.native_minimap_bounds(geometry), point)
+    }
+
+    /// Recenter the native camera on a minimap square. This only changes the
+    /// presentation crop: the user can then inspect or click-to-walk through
+    /// the ordinary map, preserving visibility and pathfinding rules.
+    fn center_native_camera_on(&mut self, game: &mut GameState, target: Position) {
+        let Some(geometry) = self.pointer.camera_geometry else {
+            return;
+        };
+        self.pointer.walk_path.clear();
+        let cell_width = f32::from(self.display.step_across.max(1));
+        let cell_height = f32::from(self.display.step_down.max(1));
+        let target_x = (f32::from(target.row) + 0.5) * cell_width;
+        let target_y = (f32::from(target.column) + 0.5) * cell_height;
+        let current_x = self.pointer.camera_x + geometry.source_map_width as f32 / 2.0;
+        let current_y = self.pointer.camera_y + geometry.source_map_height as f32 / 2.0;
+        self.apply_native_view_input(
+            game,
+            NativeViewInput {
+                horizontal_pan: (target_x - current_x) * self.pointer.map_zoom,
+                vertical_pan: -(target_y - current_y) * self.pointer.map_zoom,
+                ..NativeViewInput::default()
+            },
+        );
     }
 
     /// Reflow the native-only camera after a window resize, pixel pan, or
@@ -1005,6 +1185,9 @@ impl NativeRuntime {
         self.backend
             .set_map_presentation(Some(self.map_presentation(geometry)));
         if !full_redraw {
+            if camera_input || self.pointer.minimap_dirty {
+                self.draw_native_minimap(game);
+            }
             self.backend.present();
             return;
         }
@@ -1016,6 +1199,9 @@ impl NativeRuntime {
         self.redraw_native_map_viewport(game, true);
         if let Some(hero) = game.hero {
             crate::typeall::refresh_actor_view_edges(game, self, hero);
+        }
+        if self.pointer.minimap_dirty {
+            self.draw_native_minimap(game);
         }
         crate::statview::draw_time(game, self);
         self.pointer.player_cursor_visible = true;
@@ -1793,6 +1979,10 @@ impl NativeRuntime {
     ) -> Option<PlayerPointerAction> {
         let view_input = self.backend.poll_native_view_input();
         self.apply_native_view_input(game, view_input);
+        if self.pointer.camera_geometry.is_some() && self.pointer.minimap_dirty {
+            self.draw_native_minimap(game);
+            self.backend.present();
+        }
         let input = self.backend.poll_pointer_input();
         if self.pointer.menu.is_some() {
             let hovered_row = input.position.and_then(|point| {
@@ -1822,6 +2012,17 @@ impl NativeRuntime {
                 }
                 self.close_pointer_menu();
             }
+            return None;
+        }
+
+        if let Some(target) = input.click.and_then(|click| {
+            (click.button == PointerButton::Left)
+                .then_some(click.position)
+                .flatten()
+                .and_then(|point| self.minimap_position_at_pixel(point))
+        }) {
+            self.update_pointer_hover(game, None, None);
+            self.center_native_camera_on(game, target);
             return None;
         }
 
@@ -3745,6 +3946,7 @@ impl CellGameServices for NativeRuntime {
         if self.pointer.hovered_cell == Some(position) {
             self.draw_pointer_hover(game, position);
         }
+        self.pointer.minimap_dirty = true;
     }
 
     fn draw_map_cell(&mut self, game: &GameState, position: Position, glyph: RenderedGlyph) {
@@ -3763,6 +3965,7 @@ impl CellGameServices for NativeRuntime {
         if self.pointer.hovered_cell == Some(position) {
             self.draw_pointer_hover(game, position);
         }
+        self.pointer.minimap_dirty = true;
     }
 }
 
@@ -4854,6 +5057,7 @@ impl GameInitServices for NativeRuntime {
             display::draw_game_glyph_at(&self.display, game, &mut self.backend, pixel, glyph);
         }
         if let Some(position) = map_position {
+            self.pointer.minimap_dirty = true;
             if self.pointer.hovered_cell == Some(position) {
                 self.draw_pointer_hover(game, position);
             }
@@ -4861,7 +5065,13 @@ impl GameInitServices for NativeRuntime {
     }
 
     fn draw_layered_viewport_border(&mut self) {
-        display::draw_layered_viewport_border(&self.display, &mut self.backend);
+        // The recovered DOS border frames fixed-size pages. Native gameplay
+        // composites map, status, and message fragments from a much larger
+        // atlas, where those white edge fragments are visual noise rather
+        // than a meaningful window boundary. Keep the frame on modal pages.
+        if self.pointer.camera_geometry.is_none() {
+            display::draw_layered_viewport_border(&self.display, &mut self.backend);
+        }
     }
 
     fn render_help_screen(&mut self, title: &str, entries: &[&str]) {
@@ -5027,6 +5237,74 @@ mod tests {
         assert_eq!(adjusted_map_zoom(1.0, 0.01), MINIMUM_NATIVE_MAP_ZOOM);
         assert_eq!(adjusted_map_zoom(2.0, 1.125), 2.25);
         assert_eq!(adjusted_map_zoom(4.0, 2.0), MAXIMUM_NATIVE_MAP_ZOOM);
+    }
+
+    #[test]
+    fn minimap_shows_only_remembered_terrain_and_the_hero() {
+        let mut game = GameState {
+            map: MapGrid::new(gameinit::MAP_ROWS, gameinit::MAP_COLUMNS),
+            ..GameState::default()
+        };
+        let remembered_floor = Position::new(70, 40);
+        let remembered_wall = Position::new(71, 40);
+        let hero_position = Position::new(72, 40);
+        game.map.cell_mut(remembered_floor).terrain = TerrainKind::FLOOR;
+        game.map.cell_mut(remembered_floor).screen.glyph = b'.';
+        game.map.cell_mut(remembered_wall).terrain = TerrainKind::WALL;
+        game.map.cell_mut(remembered_wall).screen.glyph = b'#';
+        game.map.cell_mut(hero_position).screen.glyph = b'@';
+        let hero = game.actors.insert(Actor {
+            position: hero_position,
+            ..Actor::default()
+        });
+        game.hero = Some(hero);
+
+        let pixels = native_minimap_pixels(
+            &game,
+            native_gameplay_geometry(640, 480, 20, 20, INITIAL_NATIVE_MAP_ZOOM),
+            200.0,
+            100.0,
+            20.0,
+            20.0,
+        );
+        let colour_at = |position: Position| {
+            pixels[usize::from(position.column) * NATIVE_MINIMAP_WIDTH + usize::from(position.row)]
+        };
+        assert_eq!(colour_at(Position::new(80, 40)), DosColour::Black as u8);
+        assert_eq!(colour_at(remembered_floor), DosColour::Blue as u8);
+        assert_eq!(colour_at(remembered_wall), DosColour::LightGray as u8);
+        assert_eq!(colour_at(hero_position), DosColour::BrightGreen as u8);
+    }
+
+    #[test]
+    fn minimap_camera_outline_tracks_the_continuous_crop() {
+        let geometry = native_gameplay_geometry(640, 480, 20, 20, INITIAL_NATIVE_MAP_ZOOM);
+        assert_eq!(
+            minimap_camera_rect(geometry, 200.0, 100.0, 20.0, 20.0),
+            Rect::new(10, 5, 24, 16)
+        );
+    }
+
+    #[test]
+    fn minimap_clicks_map_one_to_one_and_exclude_adjacent_pixels() {
+        let bounds = Rect::new(
+            2_040,
+            132,
+            NATIVE_MINIMAP_WIDTH as u32,
+            NATIVE_MINIMAP_HEIGHT as u32,
+        );
+        assert_eq!(
+            minimap_position_from_point(bounds, PixelPoint::new(2_075, 149)),
+            Some(Position::new(35, 17))
+        );
+        assert_eq!(
+            minimap_position_from_point(bounds, PixelPoint::new(2_140, 149)),
+            None
+        );
+        assert_eq!(
+            minimap_position_from_point(bounds, PixelPoint::new(2_075, 182)),
+            None
+        );
     }
 
     #[test]

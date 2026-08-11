@@ -52,7 +52,7 @@ The full campaign deliberately starts gently, but it still uses the recovered co
 
 ## Reading the screen
 
-The large bordered area is the map. Each map cell is an exact 20 by 23 pixel VGA tile. The same cell can hold several logical layers:
+The large left-hand area is the map. The native edition omits the decorative DOS page border during gameplay so it cannot be mistaken for a wall or waste camera space. Each map cell is an exact 20 by 23 pixel VGA tile. The same cell can hold several logical layers:
 
 1. the floor or stone wall;
 2. a cloud, pool, trap, door, container, or other fixture;
@@ -78,6 +78,8 @@ The side panel reports the currently focused creature, normally the hero. Its ab
 
 `EPS` can eventually become much larger than every other visible statistic without being corrupt. The level formula doubles early thresholds and later adds 262,144 at a time, so seven-digit totals are normal for an advanced character. A brand-new full-campaign hero should show `EPS:0`; the enormous starting value belongs only to the preserved historical demo rules.
 
+The complete-level minimap sits below the statistics. One minimap pixel is one dungeon square: black is unexplored, blue is remembered walkable space, light gray is remembered wall, bright green is the hero, and the cyan rectangle is the part shown by the main camera. It uses remembered terrain only; it never exposes unseen creatures or objects.
+
 The message panel at the bottom explains attacks, discoveries, item use, conditions, and failed commands. Read it carefully: many interactions consume a turn even when they fail.
 
 The map remembers explored cells separately from currently visible cells. Darkness, walls, closed doors, smoke, blindness, invisibility, concealment, and creature senses all affect what is drawn. Detection and mapping spells can reveal information that ordinary sight cannot.
@@ -90,6 +92,7 @@ The native Rust edition adds mouse controls without changing the preserved DOS g
 |---|---|
 | Hover over a map cell | Outlines the exact dungeon cell under the pointer. The hit test follows the crisp nearest-neighbor image, so black letterbox borders are never part of the map. |
 | Left-click a map cell | Walks toward that cell one game turn at a time. A keyboard command interrupts the walk immediately, and a blocked step ends it instead of repeatedly walking into the obstacle. |
+| Left-click the minimap | Recenters the main camera on that dungeon square without moving the hero or spending a turn. Click the resulting main-map destination to walk there through the normal known-terrain pathfinder. |
 | Right-click a map cell | Opens a clickable context menu. Every entry calls the same movement, examination, door, combat, inventory, status, save/load, options, or help routine as its keyboard equivalent. |
 | Left-click a context-menu row | Chooses that action. Examine receives the clicked map cell directly; Operate, Kick, Bash, and Jump receive the clicked adjacent direction. |
 | Click outside the menu or choose Cancel | Closes the menu without spending a turn. Right-clicking another cell moves the open menu to that cell. |
