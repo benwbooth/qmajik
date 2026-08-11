@@ -1884,6 +1884,16 @@ pub fn player_input_loop(
     }
     services.refresh_actor_view_edges(game, actor);
 
+    // Creature turns run between visits to this player-input routine. Their
+    // drawing reaches the software framebuffer immediately, but the native
+    // backend does not display it until a frame is presented. In particular,
+    // the final creature turns after a click-to-walk route used to remain
+    // invisible while this loop waited for input; pressing a movement key
+    // then appeared to make every creature start moving. Present the completed
+    // world state before polling either keyboard or pointer input. Backends
+    // skip this call cheaply when nothing has changed.
+    services.present_completed_frame();
+
     loop {
         let (key, pointer_step) = loop {
             // A real key cancels click-to-walk and dismisses a pointer menu,
@@ -2504,6 +2514,7 @@ mod tests {
         effect_result: GameInt,
         generated_fixtures: Vec<(TerrainFixtureKind, Position)>,
         replanted_at: Option<Position>,
+        presented_frames: usize,
     }
 
     impl RandomSource for Services {
@@ -2654,7 +2665,9 @@ mod tests {
             true
         }
         fn blink_player_cursor(&mut self, _game: &GameState, _actor: Id<Actor>) {}
-        fn present_completed_frame(&mut self) {}
+        fn present_completed_frame(&mut self) {
+            self.presented_frames += 1;
+        }
         fn clear_message_area(&mut self, _state: &mut MapState) {}
         fn render_viewport_cell(
             &mut self,
@@ -2879,6 +2892,29 @@ mod tests {
         assert_eq!(direction_from_delta(-8, 0), Some(Direction::West));
         assert_eq!(direction_from_delta(9, -2), Some(Direction::NorthEast));
         assert_eq!(direction_from_delta(0, 0), None);
+    }
+
+    #[test]
+    fn player_turn_presents_creature_changes_before_reading_the_next_command() {
+        let mut state = GameInitState::default();
+        let mut game = map_game();
+        let hero = game.actors.insert(Actor::default());
+        game.hero = Some(hero);
+        game.focus_actor = Some(hero);
+        game.map.cell_mut(Position::default()).actor = Some(hero);
+        let mut services = Services {
+            keys: VecDeque::from([direction_key(Direction::East)]),
+            ..Services::default()
+        };
+
+        assert_eq!(
+            player_input_loop(&mut state, &mut game, &mut services, hero),
+            0
+        );
+
+        // One presentation exposes creature turns already drawn before the
+        // input wait; the second exposes the player's newly completed move.
+        assert_eq!(services.presented_frames, 2);
     }
 
     #[test]
