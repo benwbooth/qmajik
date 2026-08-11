@@ -46,7 +46,7 @@ The most useful shared files are:
 |---|---|
 | `model.rs` | Typed identities and all persistent semantic records. |
 | `campaign.rs` | Deliberate Rust-edition start, quest, capacity, and progression policy kept outside recovered DOS logic. |
-| `savegame.rs` | Versioned binary full-world snapshots, immutable-catalog restoration, atomic single-slot writes, and XDG path policy. |
+| `savegame.rs` | Versioned binary full-world and visited-floor snapshots, immutable-catalog restoration, atomic single-slot writes, and XDG path policy. |
 | `platform.rs` | Narrow host-independent input, message, randomness, and sound contracts. |
 | `catalogs.rs` | Readable item, actor, action, string, and grant definitions recovered from the DOS data. |
 | `backend.rs` | Indexed framebuffer, drawing primitives, resource decoding, and queued keyboard/pointer host events. |
@@ -222,8 +222,9 @@ not addresses or framebuffer pixels. A `.qms` file starts with the eight-byte
 `QMAJIKSV` signature and a little-endian format version, followed by a
 fixed-width Serde/bincode payload limited to 64 MiB. This makes corrupt,
 foreign, trailing, and unsupported-version data fail validation before it can
-replace the live world. `savegame.rs` captures `GameState`, both
-entry-unit state owners, every mutable translated-unit state, allocator/free
+replace the live world. `savegame.rs` captures `GameState`, including the
+active map and every inactive `DungeonLevelState`, both entry-unit state
+owners, every mutable translated-unit state, allocator/free
 lists, the deterministic random-generator state, assigned catalog names, and
 positioned-effect scratch coordinates. `serde` support for `Rc<RefCell<_>>`
 lets pool handles serialize their contents; after deserialization the runtime
@@ -236,6 +237,13 @@ live world. An in-turn load returns a distinct scheduler outcome so the main
 loop restarts at the loaded clock instead of dispatching stale actors or
 advancing the discarded turn. `tools/test_native_rust_runtime.sh` exercises
 save/load both in one process and from the title menu in a fresh process.
+Inactive floors retain their map cells and intrusive actor, object, effect,
+and event roots in the same typed arenas. Stair travel swaps those roots after
+detaching the party, then shifts parked scheduler deadlines by the time spent
+away so off-level creatures and hazards remain frozen rather than taking
+invisible turns. Version-two binary saves decode through their historical
+world layout and migrate in memory to version three with an initially empty
+inactive-floor cache.
 
 ## Rendering and timing
 

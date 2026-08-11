@@ -116,7 +116,8 @@ pub enum HostEvent {
 /// asks for tones around ten kilohertz where hearing is least sensitive.
 const SPEAKER_LEVEL: f32 = 0.12;
 
-/// Text and non-map UI always use two physical pixels per recovered pixel.
+/// Text and non-map UI prefer two physical pixels per recovered pixel. A
+/// smaller full-page window scales uniformly to fit rather than cropping.
 pub(crate) const FIXED_PRESENTATION_SCALE: f32 = 2.0;
 /// Preserve the direction and multiplicative nature of a host pinch while
 /// reducing its travel so small trackpad gestures permit precise framing.
@@ -214,6 +215,24 @@ fn scaled_viewport(
         width,
         height,
     }
+}
+
+/// Prefer the native edition's crisp 2x full-page presentation, but fit the
+/// complete recovered framebuffer when the player makes the window smaller.
+/// Both axes share one factor, so title art and text never stretch.
+fn fixed_page_scale(
+    source_width: u32,
+    source_height: u32,
+    output_width: u32,
+    output_height: u32,
+) -> f32 {
+    if source_width == 0 || source_height == 0 || output_width == 0 || output_height == 0 {
+        return FIXED_PRESENTATION_SCALE;
+    }
+    FIXED_PRESENTATION_SCALE.min(
+        (output_width as f32 / source_width as f32)
+            .min(output_height as f32 / source_height as f32),
+    )
 }
 
 /// Convert an SDL window coordinate through physical presentation space into
@@ -678,6 +697,14 @@ impl Host {
         changed
     }
 
+    /// Report whether the GPU is composing the gameplay map crop rather than
+    /// one fixed full-screen page. Fixed title, story, and menu pages can be
+    /// safely recomposed immediately when the native window changes size;
+    /// gameplay waits for the runtime to reflow its semantic map geometry.
+    pub fn map_presentation_active(&self) -> bool {
+        self.map_presentation.is_some()
+    }
+
     /// Re-evaluate the live pointer after a presentation-only camera change;
     /// SDL does not emit motion when the world moves beneath a stationary
     /// cursor.
@@ -736,13 +763,9 @@ impl Host {
             blits.extend(status_blit((self.width, self.height), layout));
             blits.extend(message_blit((self.width, self.height), layout));
         } else {
-            let viewport = scaled_viewport(
-                self.width,
-                self.height,
-                output_width,
-                output_height,
-                FIXED_PRESENTATION_SCALE,
-            );
+            let scale = fixed_page_scale(self.width, self.height, output_width, output_height);
+            let viewport =
+                scaled_viewport(self.width, self.height, output_width, output_height, scale);
             let destination = Rect::new(viewport.x, viewport.y, viewport.width, viewport.height);
             blits.push(GpuBlit {
                 source: Rect::new(0, 0, self.width, self.height),
@@ -811,13 +834,14 @@ impl Host {
                 layout,
             );
         }
+        let scale = fixed_page_scale(self.width, self.height, output_size.0, output_size.1);
         framebuffer_point(
             x,
             y,
             window_size,
             output_size,
             (self.width, self.height),
-            FIXED_PRESENTATION_SCALE,
+            scale,
         )
     }
 
@@ -1244,6 +1268,22 @@ mod tests {
                 y: 100,
                 width: 800,
                 height: 600,
+            }
+        );
+    }
+
+    #[test]
+    fn fixed_pages_prefer_two_x_but_shrink_uniformly_to_fit() {
+        assert_eq!(fixed_page_scale(640, 480, 1_280, 962), 2.0);
+        assert_eq!(fixed_page_scale(640, 480, 1_920, 1_080), 2.0);
+        assert_eq!(fixed_page_scale(640, 480, 900, 700), 1.40625);
+        assert_eq!(
+            scaled_viewport(640, 480, 900, 700, fixed_page_scale(640, 480, 900, 700),),
+            ScaledViewport {
+                x: 0,
+                y: 12,
+                width: 900,
+                height: 675,
             }
         );
     }

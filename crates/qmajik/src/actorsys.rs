@@ -1597,7 +1597,7 @@ pub fn populate_level_actors(
             ) else {
                 continue;
             };
-            if services.random_below(LEVEL_GROWTH_ROLL) < rules.hunting_threshold {
+            if services.random_below(rules.hunting_roll_faces) < rules.hunting_threshold {
                 set_actor_state(game, new_actor, ActorStateFlags::HUNTING);
             } else {
                 set_actor_state(game, new_actor, ActorStateFlags::ASLEEP);

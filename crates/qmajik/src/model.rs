@@ -5,6 +5,7 @@
 //! serialized choice tables are structured collections. No gameplay code
 //! indexes a record through byte offsets or stores host pointers in integers.
 
+use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
 /// Leak an owned test fixture into an immutable catalog slice.
@@ -1413,6 +1414,28 @@ pub struct EventRecord {
 }
 
 #[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
+/// One inactive dungeon floor retained exactly as the player left it.
+///
+/// Records remain in the owning arenas in [`GameState`]; this snapshot keeps
+/// the map and intrusive-list roots that make those records reachable again.
+/// The party is detached before parking, so its live state can travel between
+/// floors without being duplicated or rolled back.
+pub struct DungeonLevelState {
+    /// Terrain, explored/display state, and per-cell record roots.
+    pub map: MapGrid,
+    /// Head of this floor's non-party creature chain.
+    pub creature_head: Option<Id<Actor>>,
+    /// Scheduled effects and maintenance callbacks belonging to this floor.
+    pub event_queue: Vec<Id<EventRecord>>,
+    /// Scheduler clock when the floor stopped being active.
+    pub parked_at_clock: GameClock,
+    /// Rubble glyph selected when this floor was generated.
+    pub chosen_rubble_glyph: u8,
+    /// Whether this floor uses the reduced/scattered population layout.
+    pub floor_scatter_enabled: bool,
+}
+
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
 /// Canonical persistent world state shared by all translated gameplay modules.
 pub struct GameState {
     /// Owning arena for every allocated actor record.
@@ -1435,6 +1458,9 @@ pub struct GameState {
     pub game_clock: GameClock,
     /// Current dungeon depth displayed as `DunLev`.
     pub dungeon_level: GameInt,
+    /// Previously visited floors keyed by dungeon depth. The active floor
+    /// remains in `map`, `creature_head`, and `event_queue`.
+    pub dungeon_levels: BTreeMap<GameInt, DungeonLevelState>,
     /// Progress through the restored native campaign ending.
     pub campaign_status: CampaignStatus,
     /// Enemy population and hero-recovery rules selected for this quest.

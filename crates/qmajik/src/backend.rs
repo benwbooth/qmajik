@@ -150,6 +150,13 @@ const fn native_present_work(
     }
 }
 
+/// Fixed full-screen pages need no semantic layout pass after a window
+/// resize, whereas the gameplay compositor must wait for its map-aware
+/// runtime reflow before showing the next frame.
+const fn resize_can_recompose_immediately(map_presentation_active: bool) -> bool {
+    !map_presentation_active
+}
+
 impl PointerTooltipOverlay {
     fn draw(&self, frame: &mut IndexedFrame, text_scale: (usize, usize)) {
         frame.fill_rectangle(self.bounds, DosColour::Blue as u8);
@@ -907,6 +914,7 @@ impl NativeBackend {
 
     fn process_events(&mut self, events: Vec<HostEvent>) {
         let mut redraw_requested = false;
+        let mut fixed_page_resized = false;
         for event in events {
             match event {
                 HostEvent::Key(key) => self.keys.push_back(game_key_code(key)),
@@ -969,6 +977,8 @@ impl NativeBackend {
                 }
                 HostEvent::ViewChanged => {
                     self.view_changed = true;
+                    fixed_page_resized |=
+                        resize_can_recompose_immediately(self.host.map_presentation_active());
                 }
                 HostEvent::Redraw => redraw_requested = true,
                 HostEvent::Quit => {
@@ -978,11 +988,12 @@ impl NativeBackend {
                 }
             }
         }
-        // A resize event asks the runtime to choose a new cell-complete map
-        // geometry. Do not expose the preceding framebuffer at the new output
-        // size for one swapchain image: the runtime redraw immediately after
-        // observing `view_changed` is the first coherent frame for that size.
-        if redraw_requested && !self.view_changed {
+        // Title, story, and other full-screen pages have fixed framebuffer
+        // geometry, so resizing only requires a cheap GPU recomposition. The
+        // gameplay map instead waits for the runtime to consume `view_changed`
+        // and choose its new cell-complete map geometry, avoiding one stale
+        // crop at the new output size.
+        if fixed_page_resized || (redraw_requested && !self.view_changed) {
             self.presentation_dirty = true;
             self.present();
         }
@@ -1424,6 +1435,12 @@ mod tests {
         );
         assert_eq!(native_present_work(true, false), NativePresentWork::Upload);
         assert_eq!(native_present_work(true, true), NativePresentWork::Upload);
+    }
+
+    #[test]
+    fn fixed_intro_pages_resize_immediately_but_gameplay_waits_for_reflow() {
+        assert!(resize_can_recompose_immediately(false));
+        assert!(!resize_can_recompose_immediately(true));
     }
 
     #[test]

@@ -118,8 +118,8 @@ Commands are case-sensitive. Uppercase and lowercase letters can mean different 
 | `Delete` | Wait | Rests for one turn without the period key's explicit interaction refresh. |
 | Shift plus directional keypad/arrow input | Pan map | Moves the viewport without moving the hero. The recovered command pans in larger jumps. |
 | `Insert` | Center map | Recenters the viewport on the hero. |
-| `<` | Go upstairs | While standing on an upstairs fixture, generates the previous depth and places the party at a downstairs fixture. Depth 1 is the upper boundary. |
-| `>` | Go downstairs | While standing on a downstairs fixture, generates the next depth and places the party at an upstairs fixture. |
+| `<` | Go upstairs | While standing on an upstairs fixture, restores the previous depth exactly as you left it and places the party at a downstairs fixture. Depth 1 is the upper boundary. |
+| `>` | Go downstairs | While standing on a downstairs fixture, restores an already visited depth or generates a new one, then places the party at an upstairs fixture. |
 
 Diagonal movement is real movement, not a viewport shortcut. Confusion can scramble a chosen direction into a random non-center direction.
 
@@ -149,7 +149,7 @@ The native Rust edition has one versioned binary save slot. Its default location
 - `$XDG_DATA_HOME/qmajik/savegame.qms` when `XDG_DATA_HOME` is set; otherwise
 - `$HOME/.local/share/qmajik/savegame.qms`.
 
-Set `QMAJIK_SAVE_PATH` to choose another file, which is useful for portable installations and automated tests. Saving first writes a temporary sibling and then atomically replaces the slot. The `.qms` file begins with a `QMAJIKSV` signature and explicit format version followed by a bounded binary Serde/bincode payload; JSON save files are not accepted. The snapshot includes the map, actors, items, effects, events, free lists, menus, party and deity state, current difficulty, mutable names, calendar, scheduler clock, and pseudo-random-generator state. Immutable item, monster, spell, and menu catalogs remain embedded in the executable and are reconstructed while loading.
+Set `QMAJIK_SAVE_PATH` to choose another file, which is useful for portable installations and automated tests. Saving first writes a temporary sibling and then atomically replaces the slot. The `.qms` file begins with a `QMAJIKSV` signature and explicit format version followed by a bounded binary Serde/bincode payload; JSON save files are not accepted. The snapshot includes the active map, every previously visited floor, actors, items, effects, events, free lists, menus, party and deity state, current difficulty, mutable names, calendar, scheduler clock, and pseudo-random-generator state. Doors, dropped or collected objects, defeated monsters, explored cells, and other floor mutations therefore survive both stair travel and save/load. Version-two binary saves migrate on load; their currently active floor is retained, and visited-floor persistence begins as play continues. Immutable item, monster, spell, and menu catalogs remain embedded in the executable and are reconstructed while loading.
 
 ### Inventory and equipment
 
@@ -519,12 +519,12 @@ Creature and item generation use rank/depth data. Deeper levels admit stronger d
 | Difficulty | Population target | Caps (normal / scattered) | Ordinary hunters | Generation rank | Bands begin after | Band followers hunting | Hero HP/MP regeneration |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Story | `depth + 5` | 24 / 16 | 30% | `depth / 4 + 1` | depth 18 | 20% | 20% per due tick |
-| Balanced | `floor(depth * 3 / 2) + 8` | 29 / 19 | 45% | `depth / 3 + 1` | depth 27 | 30% | 10% per due tick |
+| Balanced | `floor(depth * 7 / 4) + 8` | 29 / 19 | 47.5% | `depth / 3 + 1` | depth 27 | 30% | 10% per due tick |
 | Original | `depth * 2 + 8` | 30 / 20 | 50% | `depth / 3 + 1` | depth 30 | 30% | 10% per due tick |
 
-Monsters use the recovered 10% regeneration check on every preset. Original restores the exact recovered constants but retains the completed campaign content; Story preserves the gentler curve first used by the restored edition. Balanced now uses a 1.5x depth curve and near-original caps and aggression, placing its generated population strictly between Story and Original throughout the first 30 dungeon depths without returning to the original opening difficulty spike.
+Monsters use the recovered 10% regeneration check on every preset. Original restores the exact recovered constants but retains the completed campaign content; Story preserves the gentler curve first used by the restored edition. Balanced uses a 1.75x depth curve and 47.5% initial hunter chance: a deliberate half-step from the earlier Balanced setting toward Original, while its lower caps still prevent it from becoming the recovered population curve.
 
-Every generated floor has two upstairs and two downstairs fixtures. Stair travel regenerates the destination floor, carries the party across, and places it directly on a fixture leading back the way it came; the message log confirms the otherwise hero-covered return staircase. If an older save or recovered generation path lacks that fixture, the Rust campaign creates one before planting the party. A revisited quest depth replaces a missing Sapphire only when the number still in the world is below the cumulative allowance for the depth reached. This prevents a destroyed, abandoned, or already-saved-as-missing gem from making a campaign unwinnable without allowing stair cycling to duplicate rewards.
+Every newly generated floor has two upstairs and two downstairs fixtures. Stair travel parks the complete current floor, carries the party across, and either restores the destination or generates it only on the first visit. The party lands directly on the matching fixture leading back the way it came; the message log confirms the otherwise hero-covered return staircase. Inactive floor schedulers are frozen, so monsters and hazards do not take hidden turns while the party is elsewhere. Because the save slot includes these parked floors, opened doors, floor objects, defeated creatures, remembered terrain, and every other mutation remain intact across later sessions.
 
 Treat each descent as an expedition:
 
@@ -551,7 +551,7 @@ The reconstructed executable preserved the shape of a victory condition but not 
 
 Sapphires are deliberately separate, non-stackable fastener items. The Touchstone can hold thirteen followers; ordinary fastener anchors retain the recovered seven-follower limit. The validator checks semantic identities, not a magic shield variant number: the root must have the `Touchstone` quest role and every follower must be a Sapphire. Because the recovered rules have no replacement command for the missing commercial anchor, the Touchstone cannot be sold or sacrificed and ignores ordinary shield wear, corrosion, collision damage, and shattering.
 
-The native `v` and `L` commands make this a multi-session campaign. Sapphire regeneration remains a bounded recovery measure: the live total can never exceed the current depth's cumulative allowance, and the intended route supplies exactly one on each of thirteen consecutive depths.
+The native `v` and `L` commands make this a multi-session campaign. Each quest depth supplies its Sapphire only when that floor is first generated; later stair travel restores the same floor instead of manufacturing another copy. The live total therefore cannot exceed the cumulative allowance, and the intended route supplies exactly one on each of thirteen consecutive depths.
 
 ## Survival strategy
 

@@ -21,8 +21,8 @@ use crate::mapall::{
 };
 use crate::model::{
     ActionDefinitionFlags, Actor, ActorAttribute, ActorModes, ActorStateFlags, ActorTemperament,
-    Calendar, CampaignStatus, Direction, EffectFlags, EffectKind, EffectRecord, EffectTag,
-    EventCallback, EventRecord, GameClock, GameInt, GameState, GameWord, Id, Item,
+    Calendar, CampaignStatus, Direction, DungeonLevelState, EffectFlags, EffectKind, EffectRecord,
+    EffectTag, EventCallback, EventRecord, GameClock, GameInt, GameState, GameWord, Id, Item,
     ItemDescriptorFlags, ItemFlags, MapGrid, Position, TerrainFixtureKind, TerrainKind, Viewport,
 };
 use crate::platform::{GameKey, KeyCode, KeyInput, MessageSink, RandomSource};
@@ -558,9 +558,16 @@ fn initialize_level_at_fixture(
     services.refresh_creature_panel(game, hero);
     let saved_display_updates = game.map_showing;
     game.map_showing = false;
-    clear_level_events(state, game);
-    clear_terrain_grid(game);
-    services.generate_level_map(&mut state.map, game);
+    let restored_level = restore_parked_dungeon_level(game);
+    if restored_level {
+        // Preserve remembered glyphs and exploration while forcing the newly
+        // activated framebuffer surface to repaint every saved cell.
+        mark_terrain_grid(game);
+    } else {
+        clear_level_events(state, game);
+        clear_terrain_grid(game);
+        services.generate_level_map(&mut state.map, game);
+    }
     let required_fixture = arrival.or_else(|| {
         // On the first floor the upstairs fixture is the dungeon entrance,
         // not an ordinary return stair. Starting on that fixture makes the
@@ -609,9 +616,66 @@ fn initialize_level_at_fixture(
             - GameInt::from(game.viewport.columns) / VIEW_CENTER_DIVISOR,
     ) as u8;
     redraw_map_viewport(game, services, game.viewport.top, game.viewport.left, true);
-    crate::deitysys::ensure_level_events(game);
+    if !restored_level {
+        crate::deitysys::ensure_level_events(game);
+    }
     services.refresh_actor_view_edges(game, hero);
     game.map_showing = saved_display_updates;
+}
+
+/// Park the active floor after the party has been detached for stair travel.
+///
+/// Arena records are deliberately retained instead of serialized and rebuilt:
+/// their typed identities therefore remain valid across maps, saves, and an
+/// arbitrary number of return trips. Only the roots that make one floor live
+/// are exchanged when the player changes depth.
+fn park_active_dungeon_level(game: &mut GameState) {
+    let level = DungeonLevelState {
+        map: std::mem::replace(&mut game.map, MapGrid::new(MAP_ROWS, MAP_COLUMNS)),
+        creature_head: game.creature_head.take(),
+        event_queue: std::mem::take(&mut game.event_queue),
+        parked_at_clock: game.game_clock,
+        chosen_rubble_glyph: game.chosen_rubble_glyph,
+        floor_scatter_enabled: game.floor_scatter_enabled,
+    };
+    assert!(
+        game.dungeon_levels
+            .insert(game.dungeon_level, level)
+            .is_none(),
+        "the active dungeon floor must not also be parked"
+    );
+    game.floor_scatter_enabled = false;
+}
+
+/// Reactivate a previously visited floor and freeze its scheduler while away.
+///
+/// The global game clock continues with the travelling party. Adding the
+/// elapsed modular clock distance to the parked actors and events preserves
+/// every remaining delay without allowing monsters, fields, or level timers
+/// to age while their floor is inactive.
+fn restore_parked_dungeon_level(game: &mut GameState) -> bool {
+    let Some(level) = game.dungeon_levels.remove(&game.dungeon_level) else {
+        return false;
+    };
+    let elapsed = game.game_clock.wrapping_sub(level.parked_at_clock);
+    game.map = level.map;
+    game.creature_head = level.creature_head;
+    game.event_queue = level.event_queue;
+    game.chosen_rubble_glyph = level.chosen_rubble_glyph;
+    game.floor_scatter_enabled = level.floor_scatter_enabled;
+
+    for actor in game.creature_ids() {
+        game.actors.get_mut(actor).stored_moves = game
+            .actors
+            .get(actor)
+            .stored_moves
+            .wrapping_add(elapsed as GameWord);
+    }
+    for event in game.event_queue.iter().copied() {
+        game.event_records.get_mut(event).due_tick =
+            game.event_records.get(event).due_tick.wrapping_add(elapsed);
+    }
+    true
 }
 
 /// Remove recurring callbacks whose delay is derived from dungeon depth.
@@ -706,6 +770,7 @@ fn travel_by_stairs(
     let pace = services.pace_after_effects(game, hero);
     game.actors.get_mut(hero).stored_moves = game.actors.get(hero).stored_moves.wrapping_add(pace);
     services.prepare_party_for_level_transition(game, hero);
+    park_active_dungeon_level(game);
     match travel {
         StairTravel::Up => game.dungeon_level -= 1,
         StairTravel::Down => game.dungeon_level += 1,
@@ -2885,6 +2950,48 @@ mod tests {
             StairTravel::Down,
         ));
         assert_eq!(services.replanted_at, Some(second_return));
+    }
+
+    #[test]
+    fn parked_floor_restores_exact_mutations_and_freezes_its_schedulers() {
+        let mut game = map_game();
+        game.dungeon_level = 1;
+        game.game_clock = 100;
+        game.chosen_rubble_glyph = b'%';
+        game.floor_scatter_enabled = true;
+        let changed_position = Position::new(14, 8);
+        game.map.cell_mut(changed_position).terrain = TerrainKind::FLOOR;
+        let monster = game.actors.insert(Actor {
+            position: changed_position,
+            stored_moves: 120,
+            ..Actor::default()
+        });
+        game.creature_head = Some(monster);
+        game.map.cell_mut(changed_position).actor = Some(monster);
+        let event = game.event_records.insert(EventRecord {
+            due_tick: 130,
+            callback: EventCallback::LevelPeriodic,
+            ..EventRecord::default()
+        });
+        game.event_queue.push(event);
+
+        park_active_dungeon_level(&mut game);
+
+        assert!(game.creature_head.is_none());
+        assert!(game.event_queue.is_empty());
+        assert!(game.map.cell(changed_position).actor.is_none());
+        game.game_clock = 150;
+        assert!(restore_parked_dungeon_level(&mut game));
+
+        assert_eq!(game.map.cell(changed_position).terrain, TerrainKind::FLOOR);
+        assert_eq!(game.map.cell(changed_position).actor, Some(monster));
+        assert_eq!(game.creature_head, Some(monster));
+        assert_eq!(game.event_queue, [event]);
+        assert_eq!(game.actors.get(monster).stored_moves, 170);
+        assert_eq!(game.event_records.get(event).due_tick, 180);
+        assert_eq!(game.chosen_rubble_glyph, b'%');
+        assert!(game.floor_scatter_enabled);
+        assert!(!game.dungeon_levels.contains_key(&1));
     }
 
     #[test]

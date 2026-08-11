@@ -1621,9 +1621,9 @@ pub fn spawn_level_supplies(
 ///
 /// The shareware executable contains the thirteen-sapphire victory predicate
 /// but no reachable campaign distribution. Depths 2 through 14 each receive
-/// one identified sapphire. Regeneration replaces a lost gem only while the
-/// number of live Sapphires is below the cumulative allowance for this depth;
-/// stair cycling therefore cannot duplicate a completed depth's reward.
+/// one identified sapphire. Each floor is generated only on its first visit;
+/// the cumulative live-item allowance prevents later depths from duplicating
+/// rewards already held by the party or retained on a parked floor.
 pub fn spawn_campaign_sapphire(
     game: &mut GameState,
     services: &mut impl MapGameServices,
@@ -2307,7 +2307,7 @@ mod tests {
     }
 
     #[test]
-    fn sapphire_recovery_counts_only_live_matching_quest_gems() {
+    fn sapphire_generation_allowance_counts_only_live_matching_quest_gems() {
         let mut game = GameState::default();
         game.items.insert(crate::model::Item {
             item_class: ItemClass::Treasure as u8,

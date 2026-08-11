@@ -23,7 +23,9 @@ pub struct PopulationRules {
     pub normal_limit: GameInt,
     /// Maximum on levels using the reduced/scattered population mode.
     pub reduced_limit: GameInt,
-    /// One-based d20 results below this value begin awake and hunting.
+    /// Number of faces in the initial awake-and-hunting roll.
+    pub hunting_roll_faces: GameInt,
+    /// One-based results below this value begin awake and hunting.
     pub hunting_threshold: GameInt,
     /// Divisor converting dungeon depth into generated creature rank.
     pub generation_level_divisor: GameInt,
@@ -42,18 +44,20 @@ pub const fn population_rules(difficulty: Difficulty) -> PopulationRules {
             base_actors: 5,
             normal_limit: 24,
             reduced_limit: 16,
+            hunting_roll_faces: 20,
             hunting_threshold: 7,
             generation_level_divisor: 4,
             band_depth_start: 18,
             follower_hunting_threshold: 5,
         },
         Difficulty::Balanced => PopulationRules {
-            level_multiplier_numerator: 3,
-            level_multiplier_denominator: 2,
+            level_multiplier_numerator: 7,
+            level_multiplier_denominator: 4,
             base_actors: 8,
             normal_limit: 29,
             reduced_limit: 19,
-            hunting_threshold: 10,
+            hunting_roll_faces: 40,
+            hunting_threshold: 20,
             generation_level_divisor: 3,
             band_depth_start: 27,
             follower_hunting_threshold: 7,
@@ -64,6 +68,7 @@ pub const fn population_rules(difficulty: Difficulty) -> PopulationRules {
             base_actors: 8,
             normal_limit: 30,
             reduced_limit: 20,
+            hunting_roll_faces: 20,
             hunting_threshold: 11,
             generation_level_divisor: 3,
             band_depth_start: 30,
@@ -120,8 +125,9 @@ pub const fn depth_contains_sapphire(depth: GameInt) -> bool {
 
 /// Return how many quest Sapphires are legitimately available by `depth`.
 ///
-/// Map regeneration uses this cumulative ceiling to replace a lost quest gem
-/// without letting repeated stair travel duplicate the same depth's reward.
+/// First-time floor generation uses this cumulative ceiling so later quest
+/// depths add exactly one new gem without duplicating rewards already held on
+/// an active or parked floor.
 pub const fn unlocked_sapphire_count(depth: GameInt) -> usize {
     if depth < FIRST_SAPPHIRE_DUNGEON_LEVEL {
         0
@@ -171,6 +177,7 @@ mod tests {
                 base_actors: 8,
                 normal_limit: 30,
                 reduced_limit: 20,
+                hunting_roll_faces: 20,
                 hunting_threshold: 11,
                 generation_level_divisor: 3,
                 band_depth_start: 30,

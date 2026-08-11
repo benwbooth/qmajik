@@ -15,14 +15,19 @@ use crate::deitysys::DeityState;
 use crate::effacts::EffectActionState;
 use crate::gameinit::GameInitState;
 use crate::itemcmd::ItemCommandState;
-use crate::model::{GameState, Position};
+use crate::model::{
+    Actor, Arena, Calendar, CampaignStatus, Difficulty, EffectRecord, EventRecord, GameClock,
+    GameInt, GameState, Id, Item, MapGrid, Position, Viewport,
+};
 use crate::statall::StatState;
 
 /// Binary format identity, deliberately distinct from JSON and arbitrary
 /// bincode streams so invalid files fail before allocating decoded records.
 const SAVE_MAGIC: [u8; 8] = *b"QMAJIKSV";
-/// Second native format: version one was the development-only JSON snapshot.
-const SAVE_FORMAT_VERSION: u32 = 2;
+const PREVIOUS_BINARY_SAVE_VERSION: u32 = 2;
+/// Third native format: version one was the development-only JSON snapshot;
+/// version three adds exact snapshots of every previously visited floor.
+const SAVE_FORMAT_VERSION: u32 = 3;
 const SAVE_HEADER_BYTES: usize = SAVE_MAGIC.len() + std::mem::size_of::<u32>();
 const MAXIMUM_SAVE_BYTES: u64 = 64 * 1_024 * 1_024;
 const SAVE_FILE_NAME: &str = "savegame.qms";
@@ -42,6 +47,95 @@ pub(crate) struct SaveGame {
     pub(crate) random_state: u32,
     item_name_slots: Vec<String>,
     positioned_effect_origin: Position,
+}
+
+/// Version-two world layout, retained solely for one-way save migration.
+/// Its field order is the serialized `GameState` order before visited floors
+/// became persistent; immutable catalogs were skipped in that format too.
+#[derive(serde::Deserialize, serde::Serialize)]
+struct PreviousGameState {
+    actors: Arena<Actor>,
+    items: Arena<Item>,
+    effects: Arena<EffectRecord>,
+    event_records: Arena<EventRecord>,
+    event_queue: Vec<Id<EventRecord>>,
+    hero: Option<Id<Actor>>,
+    focus_actor: Option<Id<Actor>>,
+    creature_head: Option<Id<Actor>>,
+    game_clock: GameClock,
+    dungeon_level: GameInt,
+    campaign_status: CampaignStatus,
+    difficulty: Difficulty,
+    prompt_for_spell_level: bool,
+    chosen_rubble_glyph: u8,
+    viewport: Viewport,
+    floor_scatter_enabled: bool,
+    map_showing: bool,
+    calendar: Calendar,
+    map: MapGrid,
+}
+
+impl From<PreviousGameState> for GameState {
+    fn from(previous: PreviousGameState) -> Self {
+        Self {
+            actors: previous.actors,
+            items: previous.items,
+            effects: previous.effects,
+            event_records: previous.event_records,
+            event_queue: previous.event_queue,
+            hero: previous.hero,
+            focus_actor: previous.focus_actor,
+            creature_head: previous.creature_head,
+            game_clock: previous.game_clock,
+            dungeon_level: previous.dungeon_level,
+            campaign_status: previous.campaign_status,
+            difficulty: previous.difficulty,
+            prompt_for_spell_level: previous.prompt_for_spell_level,
+            chosen_rubble_glyph: previous.chosen_rubble_glyph,
+            viewport: previous.viewport,
+            floor_scatter_enabled: previous.floor_scatter_enabled,
+            map_showing: previous.map_showing,
+            calendar: previous.calendar,
+            map: previous.map,
+            ..GameState::default()
+        }
+    }
+}
+
+/// Complete version-two payload surrounding the previous world layout.
+#[derive(serde::Deserialize, serde::Serialize)]
+struct PreviousSaveGame {
+    format_version: u32,
+    game: PreviousGameState,
+    game_init: GameInitState,
+    runtime_game_init: GameInitState,
+    effects: EffectActionState,
+    command: CommandState,
+    item_command: ItemCommandState,
+    deities: DeityState,
+    stat: StatState,
+    random_state: u32,
+    item_name_slots: Vec<String>,
+    positioned_effect_origin: Position,
+}
+
+impl From<PreviousSaveGame> for SaveGame {
+    fn from(previous: PreviousSaveGame) -> Self {
+        Self {
+            format_version: SAVE_FORMAT_VERSION,
+            game: previous.game.into(),
+            game_init: previous.game_init,
+            runtime_game_init: previous.runtime_game_init,
+            effects: previous.effects,
+            command: previous.command,
+            item_command: previous.item_command,
+            deities: previous.deities,
+            stat: previous.stat,
+            random_state: previous.random_state,
+            item_name_slots: previous.item_name_slots,
+            positioned_effect_origin: previous.positioned_effect_origin,
+        }
+    }
 }
 
 impl SaveGame {
@@ -143,20 +237,33 @@ fn decode(bytes: &[u8]) -> Result<SaveGame, String> {
             .try_into()
             .expect("the fixed save header contains one complete version word"),
     );
-    if envelope_version != SAVE_FORMAT_VERSION {
+    if !matches!(
+        envelope_version,
+        PREVIOUS_BINARY_SAVE_VERSION | SAVE_FORMAT_VERSION
+    ) {
         return Err(format!(
-            "unsupported save version {envelope_version} (expected {SAVE_FORMAT_VERSION})"
+            "unsupported save version {envelope_version} (expected {PREVIOUS_BINARY_SAVE_VERSION} or {SAVE_FORMAT_VERSION})"
         ));
     }
-    let save: SaveGame = binary_options()
-        .deserialize(&bytes[SAVE_HEADER_BYTES..])
-        .map_err(|error| format!("invalid binary save payload: {error}"))?;
-    if save.format_version != envelope_version {
+    let (mut save, payload_version) = if envelope_version == PREVIOUS_BINARY_SAVE_VERSION {
+        let previous: PreviousSaveGame = binary_options()
+            .deserialize(&bytes[SAVE_HEADER_BYTES..])
+            .map_err(|error| format!("invalid version-two save payload: {error}"))?;
+        let payload_version = previous.format_version;
+        (SaveGame::from(previous), payload_version)
+    } else {
+        let save: SaveGame = binary_options()
+            .deserialize(&bytes[SAVE_HEADER_BYTES..])
+            .map_err(|error| format!("invalid binary save payload: {error}"))?;
+        let payload_version = save.format_version;
+        (save, payload_version)
+    };
+    if payload_version != envelope_version {
         return Err(format!(
-            "invalid save file: header version {envelope_version} does not match payload version {}",
-            save.format_version
+            "invalid save file: header version {envelope_version} does not match payload version {payload_version}",
         ));
     }
+    save.format_version = SAVE_FORMAT_VERSION;
     Ok(save)
 }
 
@@ -198,7 +305,9 @@ pub(crate) fn read(path: &Path) -> Result<SaveGame, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Difficulty, Item, ItemFlags, QuestItemRole};
+    use crate::model::{
+        Difficulty, DungeonLevelState, Item, ItemFlags, MapGrid, QuestItemRole, TerrainKind,
+    };
 
     fn example_save() -> SaveGame {
         let mut game = GameState {
@@ -215,6 +324,17 @@ mod tests {
             quest_role: QuestItemRole::Touchstone,
             ..Item::default()
         });
+        let mut first_floor = MapGrid::new(100, 50);
+        first_floor.cell_mut(Position::new(9, 4)).terrain = TerrainKind::FLOOR;
+        game.dungeon_levels.insert(
+            1,
+            DungeonLevelState {
+                map: first_floor,
+                parked_at_clock: 300,
+                chosen_rubble_glyph: b'%',
+                ..DungeonLevelState::default()
+            },
+        );
         SaveGame::capture(
             &game,
             &GameInitState::default(),
@@ -228,6 +348,45 @@ mod tests {
         )
     }
 
+    fn previous_save() -> PreviousSaveGame {
+        let save = example_save();
+        let game = save.game;
+        PreviousSaveGame {
+            format_version: PREVIOUS_BINARY_SAVE_VERSION,
+            game: PreviousGameState {
+                actors: game.actors,
+                items: game.items,
+                effects: game.effects,
+                event_records: game.event_records,
+                event_queue: game.event_queue,
+                hero: game.hero,
+                focus_actor: game.focus_actor,
+                creature_head: game.creature_head,
+                game_clock: game.game_clock,
+                dungeon_level: game.dungeon_level,
+                campaign_status: game.campaign_status,
+                difficulty: game.difficulty,
+                prompt_for_spell_level: game.prompt_for_spell_level,
+                chosen_rubble_glyph: game.chosen_rubble_glyph,
+                viewport: game.viewport,
+                floor_scatter_enabled: game.floor_scatter_enabled,
+                map_showing: game.map_showing,
+                calendar: game.calendar,
+                map: game.map,
+            },
+            game_init: save.game_init,
+            runtime_game_init: save.runtime_game_init,
+            effects: save.effects,
+            command: save.command,
+            item_command: save.item_command,
+            deities: save.deities,
+            stat: save.stat,
+            random_state: save.random_state,
+            item_name_slots: save.item_name_slots,
+            positioned_effect_origin: save.positioned_effect_origin,
+        }
+    }
+
     #[test]
     fn snapshot_round_trip_restores_semantic_and_mutable_catalog_state() {
         let encoded = encode(&example_save()).expect("save should serialize");
@@ -239,6 +398,17 @@ mod tests {
         assert_eq!(decoded.game.difficulty, Difficulty::Original);
         assert_eq!(decoded.game.dungeon_level, 12);
         assert_eq!(decoded.game.game_clock, 321);
+        let first_floor = decoded
+            .game
+            .dungeon_levels
+            .get(&1)
+            .expect("visited floors must survive a save round trip");
+        assert_eq!(
+            first_floor.map.cell(Position::new(9, 4)).terrain,
+            TerrainKind::FLOOR
+        );
+        assert_eq!(first_floor.parked_at_clock, 300);
+        assert_eq!(first_floor.chosen_rubble_glyph, b'%');
         assert_eq!(decoded.game.item_catalog.name_slots[0], "Stormglass");
         assert_eq!(
             decoded.game.type_catalog.positioned_effect_origin,
@@ -253,6 +423,26 @@ mod tests {
             QuestItemRole::Touchstone
         );
         assert_eq!(decoded.random_state, 305_419_896);
+    }
+
+    #[test]
+    fn version_two_binary_save_migrates_with_an_empty_visited_floor_cache() {
+        let previous = previous_save();
+        let payload = binary_options()
+            .serialize(&previous)
+            .expect("version-two fixture should serialize");
+        let mut encoded = Vec::new();
+        encoded.extend_from_slice(&SAVE_MAGIC);
+        encoded.extend_from_slice(&PREVIOUS_BINARY_SAVE_VERSION.to_le_bytes());
+        encoded.extend_from_slice(&payload);
+
+        let mut decoded = decode(&encoded).expect("version-two save should migrate");
+        decoded.restore_catalogs();
+
+        assert_eq!(decoded.format_version, SAVE_FORMAT_VERSION);
+        assert_eq!(decoded.game.dungeon_level, 12);
+        assert!(decoded.game.dungeon_levels.is_empty());
+        assert_eq!(decoded.game.item_catalog.name_slots[0], "Stormglass");
     }
 
     #[test]
