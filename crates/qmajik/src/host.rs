@@ -32,6 +32,24 @@ pub struct FramePoint {
     pub y: u32,
 }
 
+/// Exact map point beneath the mouse when a camera gesture is sampled.
+///
+/// Pointer hit testing normally returns an integer framebuffer pixel, which is
+/// appropriate for cells and buttons. Camera anchoring retains subpixel source
+/// and fixed-presentation coordinates so many small pinch updates cannot
+/// accumulate rounding drift away from the cursor.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MapPointerAnchor {
+    /// Horizontal point in the absolute map-atlas source texture.
+    pub source_x: f32,
+    /// Vertical point in the absolute map-atlas source texture.
+    pub source_y: f32,
+    /// Horizontal cursor point in fixed 2x logical presentation coordinates.
+    pub presentation_x: f32,
+    /// Vertical cursor point in fixed 2x logical presentation coordinates.
+    pub presentation_y: f32,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// Mouse buttons exposed to the native game UI.
 pub enum HostMouseButton {
@@ -287,6 +305,54 @@ fn presented_framebuffer_point(
         return Some(point);
     }
     message_blit(frame_size, layout).and_then(|blit| point_through_blit(output_x, output_y, blit))
+}
+
+/// Capture an unrounded map source point and its corresponding screen point.
+/// The half-pixel offset samples the centre of SDL's integer mouse coordinate.
+fn presented_map_pointer_anchor(
+    x: i32,
+    y: i32,
+    window_size: (u32, u32),
+    output_size: (u32, u32),
+    layout: MapPresentation,
+) -> Option<MapPointerAnchor> {
+    let (window_width, window_height) = window_size;
+    let (output_width, output_height) = output_size;
+    if x < 0
+        || y < 0
+        || window_width == 0
+        || window_height == 0
+        || output_width == 0
+        || output_height == 0
+    {
+        return None;
+    }
+
+    let output_x = (x as f64 + 0.5) * f64::from(output_width) / f64::from(window_width);
+    let output_y = (y as f64 + 0.5) * f64::from(output_height) / f64::from(window_height);
+    let destination = Host::fixed_destination(layout.map_destination);
+    let destination_left = f64::from(destination.x());
+    let destination_top = f64::from(destination.y());
+    let destination_width = f64::from(destination.width());
+    let destination_height = f64::from(destination.height());
+    if output_x < destination_left
+        || output_y < destination_top
+        || output_x >= destination_left + destination_width
+        || output_y >= destination_top + destination_height
+    {
+        return None;
+    }
+
+    let fraction_x = (output_x - destination_left) / destination_width;
+    let fraction_y = (output_y - destination_top) / destination_height;
+    Some(MapPointerAnchor {
+        source_x: (f64::from(layout.map_source.x())
+            + fraction_x * f64::from(layout.map_source.width())) as f32,
+        source_y: (f64::from(layout.map_source.y())
+            + fraction_y * f64::from(layout.map_source.height())) as f32,
+        presentation_x: (output_x / f64::from(FIXED_PRESENTATION_SCALE)) as f32,
+        presentation_y: (output_y / f64::from(FIXED_PRESENTATION_SCALE)) as f32,
+    })
 }
 
 fn logical_frame_size(output_width: u32, output_height: u32, zoom: f32) -> (u32, u32) {
@@ -618,6 +684,20 @@ impl Host {
     pub fn current_pointer_position(&self) -> Option<FramePoint> {
         let mouse = self._events.mouse_state();
         self.pointer_position(mouse.x(), mouse.y())
+    }
+
+    /// Sample the live mouse against the current map compositor without the
+    /// integer quantization used by ordinary hit testing.
+    pub fn current_map_pointer_anchor(&self) -> Option<MapPointerAnchor> {
+        let layout = self.map_presentation?;
+        let mouse = self._events.mouse_state();
+        presented_map_pointer_anchor(
+            mouse.x(),
+            mouse.y(),
+            self.window.size(),
+            self.window.drawable_size(),
+            layout,
+        )
     }
 
     fn fixed_destination(rect: Rect) -> Rect {
@@ -1230,6 +1310,43 @@ mod tests {
         // used to panic while eagerly calculating a negative message row.
         assert_eq!(
             presented_framebuffer_point(0, 0, (1_280, 960), (1_280, 960), (640, 480), layout,),
+            None
+        );
+    }
+
+    #[test]
+    fn map_zoom_anchor_retains_subpixel_source_and_screen_coordinates() {
+        let layout = MapPresentation {
+            map_source: Rect::new(220, 120, 480, 320),
+            map_destination: Rect::new(20, 20, 480, 321),
+            status_source_x: 2_020,
+            status_width: 140,
+            message_source_y: 1_020,
+            message_height: 140,
+        };
+        let anchor = presented_map_pointer_anchor(250, 150, (640, 481), (1_280, 962), layout)
+            .expect("the high-DPI pointer lies inside the map destination");
+
+        assert!((anchor.presentation_x - 250.5).abs() < f32::EPSILON);
+        assert!((anchor.presentation_y - 150.5).abs() < f32::EPSILON);
+        let fraction_x = (anchor.presentation_x - layout.map_destination.x() as f32)
+            / layout.map_destination.width() as f32;
+        let fraction_y = (anchor.presentation_y - layout.map_destination.y() as f32)
+            / layout.map_destination.height() as f32;
+        assert!(
+            (anchor.source_x
+                - (layout.map_source.x() as f32 + fraction_x * layout.map_source.width() as f32))
+                .abs()
+                < f32::EPSILON * 8.0
+        );
+        assert!(
+            (anchor.source_y
+                - (layout.map_source.y() as f32 + fraction_y * layout.map_source.height() as f32))
+                .abs()
+                < f32::EPSILON * 8.0
+        );
+        assert_eq!(
+            presented_map_pointer_anchor(10, 10, (640, 481), (1_280, 962), layout),
             None
         );
     }

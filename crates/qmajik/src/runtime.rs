@@ -47,7 +47,7 @@ use crate::worldsys::{self, WorldGameServices};
 
 use crate::backend::{spin_delay_milliseconds, NativeBackend, NativeViewInput, PointerButton};
 use crate::catalog_symbols::{EffectKindId, EffectTagId};
-use crate::host::{MapPresentation, FIXED_PRESENTATION_SCALE};
+use crate::host::{MapPointerAnchor, MapPresentation, FIXED_PRESENTATION_SCALE};
 use dispatch::DefinitionHandler;
 use sdl2::rect::Rect;
 
@@ -233,65 +233,55 @@ fn adjusted_map_zoom(current: f32, factor: f32) -> f32 {
 /// the stationary cursor. Source and destination rectangles are both needed:
 /// the finite map can stop filling a very large window at low magnification.
 fn camera_origin_for_pointer_zoom(
-    previous: MapPresentation,
     next: MapPresentation,
-    pointer: PixelPoint,
+    anchor: MapPointerAnchor,
     map_atlas_origin: PixelPoint,
 ) -> Option<(f32, f32)> {
-    let pointer_x = i32::from(pointer.x);
-    let pointer_y = i32::from(pointer.y);
-    if pointer_x < previous.map_source.x()
-        || pointer_y < previous.map_source.y()
-        || pointer_x >= previous.map_source.right()
-        || pointer_y >= previous.map_source.bottom()
-    {
-        return None;
-    }
-
-    let anchored_axis = |pointer: f32,
-                         previous_source_start: i32,
-                         previous_source_extent: u32,
-                         previous_destination_start: i32,
-                         previous_destination_extent: u32,
+    let anchored_axis = |source: f32,
+                         presentation: f32,
                          next_source_extent: u32,
                          next_destination_start: i32,
                          next_destination_extent: u32,
                          atlas_origin: i16| {
-        let previous_fraction =
-            (pointer - previous_source_start as f32) / previous_source_extent.max(1) as f32;
-        let destination = previous_destination_start as f32
-            + previous_fraction * previous_destination_extent.max(1) as f32;
         let next_fraction =
-            (destination - next_destination_start as f32) / next_destination_extent.max(1) as f32;
+            (presentation - next_destination_start as f32) / next_destination_extent.max(1) as f32;
         (0.0..=1.0).contains(&next_fraction).then(|| {
-            pointer - next_fraction * next_source_extent.max(1) as f32 - f32::from(atlas_origin)
+            source - next_fraction * next_source_extent.max(1) as f32 - f32::from(atlas_origin)
         })
     };
 
     Some((
         anchored_axis(
-            pointer_x as f32 + 0.5,
-            previous.map_source.x(),
-            previous.map_source.width(),
-            previous.map_destination.x(),
-            previous.map_destination.width(),
+            anchor.source_x,
+            anchor.presentation_x,
             next.map_source.width(),
             next.map_destination.x(),
             next.map_destination.width(),
             map_atlas_origin.x,
         )?,
         anchored_axis(
-            pointer_y as f32 + 0.5,
-            previous.map_source.y(),
-            previous.map_source.height(),
-            previous.map_destination.y(),
-            previous.map_destination.height(),
+            anchor.source_y,
+            anchor.presentation_y,
             next.map_source.height(),
             next.map_destination.y(),
             next.map_destination.height(),
             map_atlas_origin.y,
         )?,
     ))
+}
+
+/// Restore the fractional camera remainder omitted by the integer source
+/// rectangle submitted to wgpu. Without this correction, every incremental
+/// pinch resamples an already-rounded source and the subpixel errors can add
+/// up to a visibly displaced cell over a long gesture.
+fn continuous_pointer_zoom_anchor(
+    mut anchor: MapPointerAnchor,
+    camera_x: f32,
+    camera_y: f32,
+) -> MapPointerAnchor {
+    anchor.source_x += camera_x - camera_x.floor();
+    anchor.source_y += camera_y - camera_y.floor();
+    anchor
 }
 
 /// Palette colour for one remembered minimap square. Unexplored cells remain
@@ -1233,9 +1223,12 @@ impl NativeRuntime {
         let cell_width = f32::from(self.display.step_across.max(1));
         let cell_height = f32::from(self.display.step_down.max(1));
         let previous_geometry = self.pointer.camera_geometry;
-        let zoom_pointer = (input.zoom_factor != 1.0)
-            .then(|| self.backend.pointer_position())
-            .flatten();
+        let zoom_anchor = (input.zoom_factor != 1.0)
+            .then(|| self.backend.map_pointer_anchor())
+            .flatten()
+            .map(|anchor| {
+                continuous_pointer_zoom_anchor(anchor, self.pointer.camera_x, self.pointer.camera_y)
+            });
         let camera_input = input.frame_size.is_some()
             || input.horizontal_pan != 0.0
             || input.vertical_pan != 0.0
@@ -1265,8 +1258,6 @@ impl NativeRuntime {
             self.pointer.camera_y = f32::from(game.viewport.left) * cell_height;
         }
 
-        let previous_presentation =
-            previous_geometry.map(|geometry| self.map_presentation(geometry));
         let old_zoom = self.pointer.map_zoom;
         self.pointer.map_zoom = adjusted_map_zoom(old_zoom, input.zoom_factor);
         let zoom_changed = self.pointer.map_zoom != old_zoom;
@@ -1291,9 +1282,8 @@ impl NativeRuntime {
         let anchored_origin = zoom_changed
             .then(|| {
                 camera_origin_for_pointer_zoom(
-                    previous_presentation?,
                     self.map_presentation(geometry),
-                    zoom_pointer?,
+                    zoom_anchor?,
                     PixelPoint::new(cell_width as i16, cell_height as i16),
                 )
             })
@@ -5517,9 +5507,13 @@ mod tests {
             ..previous
         };
         let origin = camera_origin_for_pointer_zoom(
-            previous,
             next,
-            PixelPoint::new(459, 279),
+            MapPointerAnchor {
+                source_x: 459.5,
+                source_y: 279.5,
+                presentation_x: 499.0,
+                presentation_y: 339.0,
+            },
             PixelPoint::new(20, 20),
         )
         .expect("the cursor is over the old and new map destinations");
@@ -5527,13 +5521,63 @@ mod tests {
         assert!((origin.1 - 179.75).abs() < 0.001);
         assert_eq!(
             camera_origin_for_pointer_zoom(
-                previous,
                 next,
-                PixelPoint::new(2_050, 100),
+                MapPointerAnchor {
+                    source_x: 459.5,
+                    source_y: 279.5,
+                    presentation_x: 2_050.0,
+                    presentation_y: 100.0,
+                },
                 PixelPoint::new(20, 20),
             ),
             None
         );
+    }
+
+    #[test]
+    fn repeated_pointer_zoom_does_not_accumulate_integer_crop_drift() {
+        let presentation_x = 499.0;
+        let presentation_y = 339.0;
+        let destination = Rect::new(20, 20, 960, 640);
+        let fraction_x = (presentation_x - destination.x() as f32) / destination.width() as f32;
+        let fraction_y = (presentation_y - destination.y() as f32) / destination.height() as f32;
+        let atlas_origin = PixelPoint::new(20, 20);
+        let mut camera_x: f32 = 200.25;
+        let mut camera_y: f32 = 100.75;
+        let initial_width = 480;
+        let initial_height = 320;
+        let expected_source_x =
+            f32::from(atlas_origin.x) + camera_x + fraction_x * initial_width as f32;
+        let expected_source_y =
+            f32::from(atlas_origin.y) + camera_y + fraction_y * initial_height as f32;
+
+        for step in 1..=100 {
+            let source_width = initial_width - step * 2;
+            let source_height = initial_height - step;
+            let rendered_anchor = MapPointerAnchor {
+                source_x: f32::from(atlas_origin.x)
+                    + camera_x.floor()
+                    + fraction_x * (source_width + 2) as f32,
+                source_y: f32::from(atlas_origin.y)
+                    + camera_y.floor()
+                    + fraction_y * (source_height + 1) as f32,
+                presentation_x,
+                presentation_y,
+            };
+            let continuous = continuous_pointer_zoom_anchor(rendered_anchor, camera_x, camera_y);
+            assert!((continuous.source_x - expected_source_x).abs() < 0.001);
+            assert!((continuous.source_y - expected_source_y).abs() < 0.001);
+            let next = MapPresentation {
+                map_source: Rect::new(0, 0, source_width, source_height),
+                map_destination: destination,
+                status_source_x: 0,
+                status_width: 0,
+                message_source_y: 0,
+                message_height: 0,
+            };
+            (camera_x, camera_y) =
+                camera_origin_for_pointer_zoom(next, continuous, atlas_origin).unwrap();
+        }
     }
 
     #[test]

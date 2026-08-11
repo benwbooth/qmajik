@@ -17,7 +17,9 @@ use sdl2::rect::Rect;
 use crate::display::{
     DisplayBackend, DosColour, GraphicsAdapter, GraphicsMode, PictureBlit, PixelPoint, PixelRect,
 };
-use crate::host::{FramePoint, Host, HostEvent, HostMouseButton, MapPresentation};
+use crate::host::{
+    FramePoint, Host, HostEvent, HostMouseButton, MapPointerAnchor, MapPresentation,
+};
 use crate::platform::{GameKey, KeyCode, KeyInput, MessageSink};
 
 // Recovered EGA framebuffer and the native window's initial 2x presentation.
@@ -692,6 +694,11 @@ impl NativeBackend {
     /// repaint hover feedback without stealing a press from gameplay.
     pub fn pointer_position(&self) -> Option<PixelPoint> {
         self.pointer_position
+    }
+
+    /// Return a fresh subpixel map/screen pair for cursor-anchored zoom.
+    pub fn map_pointer_anchor(&self) -> Option<MapPointerAnchor> {
+        self.host.current_map_pointer_anchor()
     }
 
     /// Return when SDL most recently moved the pointer to another source
