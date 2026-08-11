@@ -1223,6 +1223,14 @@ impl NativeRuntime {
         let cell_width = f32::from(self.display.step_across.max(1));
         let cell_height = f32::from(self.display.step_down.max(1));
         let previous_geometry = self.pointer.camera_geometry;
+        let previous_crop = previous_geometry.map(|geometry| {
+            (
+                (self.pointer.camera_x / cell_width).floor() as u8,
+                (self.pointer.camera_y / cell_height).floor() as u8,
+                geometry.view_rows,
+                geometry.view_columns,
+            )
+        });
         let zoom_anchor = (input.zoom_factor != 1.0)
             .then(|| self.backend.map_pointer_anchor())
             .flatten()
@@ -1335,6 +1343,13 @@ impl NativeRuntime {
         game.viewport.rows = geometry.view_rows;
         game.viewport.columns = geometry.view_columns;
         self.pointer.camera_geometry = Some(geometry);
+        let crop_changed = previous_crop
+            != Some((
+                game.viewport.top,
+                game.viewport.left,
+                game.viewport.rows,
+                game.viewport.columns,
+            ));
 
         if full_redraw {
             self.backend
@@ -1347,6 +1362,20 @@ impl NativeRuntime {
         self.backend
             .set_map_presentation(Some(self.map_presentation(geometry)));
         if !full_redraw {
+            if crop_changed {
+                // Sight changes outside the recovered DOS crop update the
+                // remembered glyph but correctly skip its small framebuffer.
+                // The native host retains a complete atlas, so repaint the new
+                // crop before wgpu exposes it. Hover restoration must never be
+                // the first operation that paints an already remembered cell.
+                let (top, left, rows, columns) = (
+                    game.viewport.top,
+                    game.viewport.left,
+                    game.viewport.rows,
+                    game.viewport.columns,
+                );
+                gameinit::redraw_map_surface(game, self, top, left, rows, columns, true);
+            }
             if camera_input || self.pointer.minimap_dirty {
                 self.draw_native_minimap(game);
             }

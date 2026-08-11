@@ -130,6 +130,7 @@ def inline_markup(text: str) -> str:
     # Preserve only text from Markdown links. Relative links refer to sections
     # already included in this single PDF; external URLs remain clickable.
     links: dict[str, str] = {}
+    code_spans: dict[str, str] = {}
 
     def save_link(match: re.Match[str]) -> str:
         key = f"@@LINK{len(links)}@@"
@@ -141,11 +142,22 @@ def inline_markup(text: str) -> str:
         return key
 
     text = re.sub(r"\[([^]]+)]\(([^)]+)\)", save_link, text)
+
+    # Protect code before interpreting asterisks as emphasis. Mathematical
+    # expressions such as `depth * 2 + 8` are ordinary Markdown code spans,
+    # not an italic delimiter pair that should cross the Courier font tag.
+    def save_code_span(match: re.Match[str]) -> str:
+        key = f"@@CODE{len(code_spans)}@@"
+        code_spans[key] = f'<font name="Courier">{html.escape(match.group(1))}</font>'
+        return key
+
+    text = re.sub(r"`([^`]+)`", save_code_span, text)
     text = html.escape(text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
     text = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<i>\1</i>", text)
-    text = re.sub(r"`([^`]+)`", r'<font name="Courier">\1</font>', text)
     for key, replacement in links.items():
+        text = text.replace(key, replacement)
+    for key, replacement in code_spans.items():
         text = text.replace(key, replacement)
     return text
 
@@ -267,6 +279,17 @@ STYLES = {
         textColor=RED_INK,
         spaceBefore=9,
         spaceAfter=5,
+        keepWithNext=True,
+    ),
+    "Heading4": ParagraphStyle(
+        "Heading4",
+        parent=BASE_STYLES["Heading3"],
+        fontName=SERIF_BOLD,
+        fontSize=9.8,
+        leading=12,
+        textColor=BLUE_INK,
+        spaceBefore=7,
+        spaceAfter=4,
         keepWithNext=True,
     ),
     "Bullet": ParagraphStyle(
@@ -578,7 +601,7 @@ def markdown_flowables(path: Path, available_width: float, reference: bool = Fal
             )
             output.append(Spacer(1, 8))
             continue
-        heading = re.match(r"^(#{1,3})\s+(.+)$", stripped)
+        heading = re.match(r"^(#{1,4})\s+(.+)$", stripped)
         if heading:
             flush_paragraph()
             level = len(heading.group(1))

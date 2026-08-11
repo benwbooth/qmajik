@@ -245,6 +245,51 @@ invisible turns. Version-two binary saves decode through their historical
 world layout and migrate in memory to version three with an initially empty
 inactive-floor cache.
 
+## World generation and floor lifetime
+
+The complete player-facing algorithm, including layout probabilities, carving
+shapes, connectivity repair, depth modifiers, stocking, and persistence, is in
+[How a dungeon floor is generated](PLAYER_GUIDE.md#how-a-dungeon-floor-is-generated).
+The implementation is split by recovered ownership rather than hidden behind a
+monolithic native generator:
+
+```text
+gameinit::initialize_level_at_fixture
+  -> restore_parked_dungeon_level, when this depth was visited
+  -> MapGameServices::generate_level_map, on the first visit only
+       -> mapall::generate_level_map
+            -> settlement, corridor-web, or varied-layout carving
+            -> worldsys::populate_generated_items
+            -> actorsys::populate_level_actors
+            -> mapall::spawn_level_supplies
+            -> mapall::spawn_campaign_sapphire
+  -> replant_party on the required staircase
+  -> rebuild sight and presentation state
+```
+
+`mapall.rs` owns grid construction and deliberately preserves the generator's
+temporary terrain vocabulary. `WALLED` is uncarved material, `PLAIN` is newly
+carved floor, `OCCUPIED` marks connected floor (and shares the finalized
+`FLOOR` value), and `WALL` is an explicit wall or pillar marker. Closing passes
+normalize these states before gameplay. Object manufacture and placement stay
+in `worldsys.rs`; creature creation and difficulty population rules stay in
+`actorsys.rs`. This division keeps catalog lookup, intrusive-list ownership,
+and arena allocation on their ordinary semantic paths during generation.
+
+The random API is intentionally one-based: `random_below(n)` returns `1..=n`.
+Never simplify a recovered comparison as if it returned `0..n`; for example,
+`random_below(20) < 3` is a two-in-twenty result. Draw order is also observable
+state. Apparently unused recovered rolls remain when removing one would change
+every later room, object, or creature selected from the same RNG stream.
+
+There is no per-depth seed. `GameState::dungeon_levels` is therefore the
+authority for a visited floor, not a regeneration recipe. Stair travel detaches
+the party, parks the complete active floor, and swaps in the destination's
+roots. An inactive floor retains typed arena identities; its actor and event
+deadlines are shifted on restoration so elapsed global time does not grant it
+hidden turns. Save format version three serializes the active floor, all parked
+floors, and RNG state together.
+
 ## Rendering and timing
 
 Gameplay renders into an indexed logical framebuffer using the original
@@ -256,6 +301,14 @@ map area, while trackpad pinch continuously magnifies only the dungeon between
 1x and 4x. Zoom recomputes the crop around the cursor's world-atlas pixel, and
 a narrow stateless magnetic band makes the preferred 2x scale easy to recover
 without trapping continued gestures at that scale.
+
+Because the atlas covers the complete floor while the recovered DOS framebuffer
+covers only its cropped viewport, a sight update may change an off-camera
+`ScreenCell::glyph` without drawing that atlas location. Whenever pan, zoom, or
+resize changes the semantic crop, the native compositor repaints the new crop
+from those remembered glyphs before presenting it. The hover outline only
+decorates already synchronized pixels; moving the pointer cannot become the
+first operation that reveals a stale atlas cell.
 
 The native status strip also owns a 100-by-50 indexed minimap below the
 recovered statistics. It is rebuilt once per completed semantic sight/movement

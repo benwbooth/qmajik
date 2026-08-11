@@ -512,7 +512,13 @@ Do not infer an effect solely from colour. Use `S`, identify magic, message text
 
 ## Dungeon generation and exploration
 
-The map is 100 rows by 50 columns. Generation combines rooms/buildings, corridors, walls, rubble/floor variants, doors, objects, traps, fields, and a depth-scaled actor population. The Rust campaign intentionally changes a few generation parameters, so exact seeded frame parity with the historical ports is not expected after starting play.
+Each dungeon floor is a 100-by-50 grid. In the recovered coordinate system,
+the 100 **rows run horizontally** and the 50 **columns run vertically**, the
+opposite of the convention used by most modern graphics code. Generation
+combines rooms or buildings, corridors, walls, rubble/floor variants, doors,
+objects, traps, fields, and a depth-scaled actor population. The Rust campaign
+intentionally changes a few population parameters, so exact seeded frame
+parity with the historical ports is not expected after starting play.
 
 Creature and item generation use rank/depth data. Deeper levels admit stronger definitions and richer objects. Difficulty changes only the deliberate native population and hero-recovery tuning:
 
@@ -524,7 +530,186 @@ Creature and item generation use rank/depth data. Deeper levels admit stronger d
 
 Monsters use the recovered 10% regeneration check on every preset. Original restores the exact recovered constants but retains the completed campaign content; Story preserves the gentler curve first used by the restored edition. Balanced uses a 1.75x depth curve and 47.5% initial hunter chance: a deliberate half-step from the earlier Balanced setting toward Original, while its lower caps still prevent it from becoming the recovered population curve.
 
-Every newly generated floor has two upstairs and two downstairs fixtures. Stair travel parks the complete current floor, carries the party across, and either restores the destination or generates it only on the first visit. The party lands directly on the matching fixture leading back the way it came; the message log confirms the otherwise hero-covered return staircase. Inactive floor schedulers are frozen, so monsters and hazards do not take hidden turns while the party is elsewhere. Because the save slot includes these parked floors, opened doors, floor objects, defeated creatures, remembered terrain, and every other mutation remain intact across later sessions.
+### How a dungeon floor is generated
+
+The generator is a sequence of passes over semantic map cells, not a picture
+generator. A cell independently owns base terrain, a chain of floor objects, an
+optional actor, a chain of field effects, and remembered display state. The VGA
+renderer chooses a picture only after those gameplay records exist.
+
+The generator's random primitive is a one-based die: `random_below(20)` returns
+1 through 20, not 0 through 19. Consequently, a test such as `roll < 3` accepts
+only 1 and 2. This detail matters when reading the recovered probabilities.
+
+At a high level, a first visit performs these stages:
+
+```text
+erase the old grid and choose one rubble picture
+choose and carve one of three layout families
+normalize temporary carving states into final floor and wall terrain
+add ordinary objects and any layout-specific fields or hoards
+populate monsters according to the selected difficulty
+place two upstairs and two downstairs fixtures
+place the depth's campaign Sapphire, when depth is 2 through 14
+plant the party on the required entrance or return staircase
+```
+
+The layout family is selected with two sequential d20 rolls:
+
+| Layout family | Selection | Overall chance | Character |
+|---|---|---:|---|
+| Structured settlement | First d20 is 1-2 | 10% | Open ground divided by regular buildings and guaranteed access points. |
+| Corridor web | First roll fails, second d20 is 1-2 | 9% | Random point-to-point corridors cut through a solid map. |
+| Varied dungeon | Both rare-layout checks fail | 81% | A connected maze or vein substrate overlaid with irregular rooms. |
+
+The corridor web is 9%, rather than 10%, because its roll occurs only after
+the 10% settlement check has failed: 10% of the remaining 90% is 9%. The varied dungeon is
+the remaining 81%.
+
+#### Temporary terrain states
+
+Generation begins by razing all 5,000 cells to the uncarved `WALLED` state and
+releasing any actor, item, or effect lists left by the previous active map.
+Carving routines then use four semantic states:
+
+| Working state | Meaning during generation | Final meaning |
+|---|---|---|
+| `WALLED` | Uncarved solid material | Ordinary wall after generation. |
+| `PLAIN` | Newly reset or carved open cell | Converted to ordinary floor. |
+| `OCCUPIED` / `FLOOR` | Open cell already claimed by a path or connected region | Ordinary floor; the two names intentionally share one recovered value. |
+| `WALL` | Explicit carved wall, pillar, or border marker | Interior cells become ordinary wall; the outer ring remains the hard boundary. |
+
+The names reflect the generator's recovered working states, not four terrain
+tiles that the player can distinguish. Closing passes fold `PLAIN` into floor
+and interior `WALL` into the normal wall state.
+
+#### Structured settlement layout
+
+The settlement first floods the interior open and restores the outer border.
+It then walks a four-by-nine lattice whose anchors are ten cells apart:
+
+- Where two horizontal blocks remain, a d10 result of 1-5 builds a 20-by-10
+  structure and consumes both blocks. It has a 35% chance to contain a 6-by-6
+  building, which in turn has a 60% chance to be paired with another small
+  building in the adjacent block.
+- Otherwise a block has a 75% chance to receive a 10-by-10 building and an
+  independent 35% chance to receive a 6-by-6 building.
+- The small building contains a depth-scaled hoard at its centre.
+- Every building wall rolls for doors. If a square or large structure makes no
+  door candidate, fallback doors are placed at wall midpoints. A small building
+  receives a midpoint fallback when required.
+
+This family skips the ordinary loose-item stocking pass, although building
+hoards, stairs, quest objects, and creature loot still exist. Its actor pass
+chooses one eligible creature family for the floor and varies templates within
+that family according to generation rank.
+
+#### Corridor-web layout
+
+The corridor web retains the solid razed map and joins `depth + 10` pairs of
+random interior coordinates. Each connector advances one cell at a time along
+the longer remaining axis, producing a recovered integer line rather than a
+modern pathfinder route. Carving starts when the line first enters solid
+material. The pass recognizes wall-flanked choke points and can furnish them
+with door objects; deeper floors make incidental doors much rarer. One path in
+twenty also throws short side "sparks" that roughen the corridor edge.
+
+After the paths are normalized, this family receives ordinary item stocking.
+Like the settlement, its actor pass reuses one eligible creature family across
+the level.
+
+#### Varied-dungeon layout
+
+The common layout has the most elaborate construction pipeline.
+
+1. **Build a connected substrate.** An equal d4 chooses one of four walkers:
+   a bouncing corridor maze, a self-avoiding rook-direction vein, a
+   self-avoiding diagonal vein, or a self-avoiding eight-direction vein. The
+   bouncing walker has a budget of 30 times the depth, plus 10 steps, and starts
+   at coordinate (1, 25). A vein has 50 times the depth, plus 100 attempts, and starts at the
+   map centre (50, 25). Veins change direction on three rolls in ten; after 17
+   blocked attempts they relocate to an existing open cell and continue.
+2. **Plan rooms.** The generator makes 11-30 draws into a five-by-eight room
+   lattice. Duplicate draws collapse, so the number of actual rooms can be
+   smaller. The lattice keeps room centres away from the boundary and spreads
+   them across the full 100-by-50 floor.
+3. **Carve one shape per planned room.** A d9 selects the shape. At depths 1-7,
+   the ninth result falls back to the wide circular room; from depth 8 onward
+   it becomes a stocked enclosure.
+
+| d9 | Room operation |
+|---:|---|
+| 1 | Rectangle with independently rolled edges; deeper floors may leave random pillars. |
+| 2 | Wide circular blast, usually radius 4-9 but radius 10-19 on one roll in twenty. |
+| 3 | Circular room with a smaller solid inner disk. |
+| 4 | Bent directional corridor or wedge made from repeated cross-sections. |
+| 5 | Irregular rectangle whose second pass leaves a smaller solid block. |
+| 6 | Cross- or X-shaped spoke room, sometimes with short random side sparks. |
+| 7 | Four right-angled corridor arms plus a depth-scaled hoard at the centre. |
+| 8 | Compact circular room, radius 3-6. |
+| 9 | From depth 8: an 11-by-11 enclosure with seven shop-stock objects and a generated cell entity. |
+
+4. **Repair connectivity.** Every room operation reports whether it touched
+   the existing open substrate. If none did, the first planned room is joined
+   to a randomly selected substrate cell. Every remaining isolated room is
+   then connected to the nearest already connected room by Manhattan distance.
+   These joining corridors use the same choke-point door rules as the corridor
+   web.
+5. **Apply deep-floor modifiers.** Past depth 20, selected room cells receive
+   negative light records whose strength increases by depth band. Past depth
+   10, three results in forty enable the rare floor-scatter mode: 25 open cells
+   receive chained map-field, position, and upkeep records. Past depth 20,
+   nine results in twenty also attach a generated cell entity to each such
+   field. The scatter flag selects the lower monster-population cap shown in
+   the difficulty table.
+6. **Normalize.** Temporary carved floor and interior wall markers become the
+   ordinary terrain states used by movement, sight, and rendering.
+
+The connectivity pass guarantees that every planned varied-layout room joins
+the initial connected substrate. It is a structural connectivity repair, not
+a proof that every tactical situation is safe: doors, monsters, fields,
+darkness, and player-created changes still affect a route during play.
+
+#### Objects, monsters, stairs, and quest placement
+
+The two non-settlement layouts next run the recovered loose-item stocker. Its
+nominal iteration target is eight times the depth, plus 10, with the recovered maximum guard
+at 40. Shallow floors favour ordinary equipment and can force useful light or
+cover items; deeper floors broaden the class mix. Item power is based on a d8
+plus three-fifths of the depth (rounded down), minus 4; the ordinary manufacturing code then chooses
+the variant, quality, enchantments, properties, quantity, blessing, or curse.
+Some objects become the visible anchor of a pile, and an increasing depth
+chance conceals a new pile beneath rubble or a wall-like appearance.
+
+Monster generation happens after item generation. The difficulty table above
+defines its population curve, caps, hunter chance, and generation rank. The
+varied layout rolls a creature family for each ordinary monster; the two rare
+layouts reuse one family. On sufficiently deep floors, a high-ranked monster
+can become a band leader with up to ten nearby followers. Followers may be
+seeded asleep or hunting, and the final follower causes a hoard to be dropped
+at the leader's location.
+
+Finally, every first-time floor receives two upstairs and two downstairs
+objects on passable, unoccupied cells. They are real floor objects rather than
+special terrain codes, which is why object operation and collision rules also
+matter around doors and fixtures. Depths 2-14 additionally receive one
+identified Sapphire, subject to the campaign-wide check that prevents duplicate
+quest rewards.
+
+#### Randomness, revisiting, and saved games
+
+World generation is deterministic only from the **complete** pseudo-random
+generator state and the exact sequence of draws. The game does not derive an
+independent seed from a dungeon depth, so regenerating depth 3 later from only
+the original quest seed would not necessarily reproduce the old depth 3.
+
+The Rust campaign therefore does not regenerate visited floors. Stair travel
+parks the exact map, actors, items, effects, events, rubble choice, and scatter
+mode for the departing depth. Returning restores that snapshot and lands the
+party on the same row-major stair ordinal leading back. Scheduler deadlines are
+shifted by the time spent away, so an inactive floor is frozen rather than
+running monsters and hazards off screen. The binary save includes both the RNG
+state and every parked floor, preserving the same rule across program restarts.
 
 Treat each descent as an expedition:
 
