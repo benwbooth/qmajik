@@ -165,3 +165,9 @@ These directories are intentionally ignored and may be removed at any time:
 The former 8086/DOS hybrid-port crates and their research worktrees are
 preserved at Git tag `all-oracles-rust-port-complete`. They are not required to
 build or verify the maintained DOS, modern C, or native Rust games.
+
+## License
+
+The code and documentation here are [MIT licensed](LICENSE). That license does not
+cover the original Quik Majik Adventure game, its data, or its art, which are not
+included and remain the property of their owners.
