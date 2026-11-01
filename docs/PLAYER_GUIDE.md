@@ -1,6 +1,5 @@
 # Quik Majik Adventure player guide
 
-![A fighter's original VGA map symbol](assets/player-guide/monsters/species-00-variant-01-fighter.svg)
 
 This guide documents the native Rust **full-campaign edition** of **Quik Majik Adventure**. Its rules come from the checksum-exact 1991 DOS reconstruction, the translated gameplay source, typed catalogs, original `README.DOC`, and original VGA resources. The Rust edition supplies the missing campaign progression and ending while the DOS and modern C editions remain faithful historical builds. Deliberate differences are called out instead of being presented as recovered facts.
 
@@ -67,8 +66,6 @@ The large left-hand area is the map. The native edition omits the decorative DOS
 
 The renderer chooses the highest-priority visible layer. A symbol disappearing beneath a creature does not mean the item or fixture vanished.
 
-![Stone wall](assets/player-guide/map/terrain-05-stone-wall.svg)
-![Rubble](assets/player-guide/map/terrain-04-rubble.svg)
 
 The side panel reports the currently focused creature, normally the hero. Its abbreviations are terse because the DOS renderer reserves only a narrow text column:
 
@@ -737,8 +734,6 @@ The reconstructed executable preserved the shape of a victory condition but not 
 4. Pick up each Sapphire and use `w` on it. Its fastener property attaches it to the worn Touchstone rather than occupying another equipment slot.
 5. Once the chain holds all thirteen Sapphires, the dungeon's curse breaks and the game presents the completed-campaign ending.
 
-![Shield/touchstone family](assets/player-guide/items/class-03-kind-03-shield.svg)
-![Gem family](assets/player-guide/items/class-07-kind-01-gem.svg)
 
 Sapphires are deliberately separate, non-stackable fastener items. The Touchstone can hold thirteen followers; ordinary fastener anchors retain the recovered seven-follower limit. The validator checks semantic identities, not a magic shield variant number: the root must have the `Touchstone` quest role and every follower must be a Sapphire. Because the recovered rules have no replacement command for the missing commercial anchor, the Touchstone cannot be sold or sacrificed and ignores ordinary shield wear, corrosion, collision damage, and shattering.
 

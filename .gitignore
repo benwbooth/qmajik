@@ -11,3 +11,6 @@ __pycache__/
 /recomp/**/*.TXT
 /recomp/**/*.MAP
 /recomp/build/
+
+# The original game is not distributed here; put your own copy in original/game/qmajik/.
+/original/

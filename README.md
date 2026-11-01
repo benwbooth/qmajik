@@ -1,9 +1,8 @@
 # Quik Majik Adventure
 
-This repository preserves and ports *Quik Majik Adventure* (1991) in three
-related forms:
+This repository ports *Quik Majik Adventure* (1991). It does not include the
+original game: see [Game files](#game-files). It has two related forms:
 
-- the original 16-bit DOS game and data files;
 - a checksum-exact Turbo C 2.01 reconstruction, also compilable as 32-bit and
   64-bit SDL3 C;
 - a module-for-module 64-bit Rust translation using wgpu for video and SDL2
@@ -15,9 +14,6 @@ related forms:
 
 | Path | Contents |
 | --- | --- |
-| `original/game/qmajik/` | Original DOS executable and runtime data files |
-| `original/archive/` | Immutable imported game archive |
-| `original/exodos/` | Original eXoDOS launcher metadata |
 | `recomp/source/` | Nineteen checksum-exact Turbo C game translation units and shared headers |
 | `recomp/modern/` | Modern C compatibility, SDL3 I/O, timing, and 64-bit runtime state |
 | `recomp/manifests/` | Function-level reconstruction evidence |
@@ -25,7 +21,6 @@ related forms:
 | `crates/recomp/` | Turbo C, OMF, TLINK, and executable-comparison tooling |
 | `analysis/` | Current executable call graph and entrypoint catalog |
 | `docs/` | Illustrated player guide, exhaustive generated catalogs, and source guide |
-| `output/pdf/` | Rendered old-school illustrated player manual |
 | `tools/` | Build, audit, parity, and checksum gates |
 
 The modern C builds do not contain separate decompilations. Both compile
@@ -37,6 +32,15 @@ recomp/source + i686 Clang + SDL3    -> 32-bit modern C game
 recomp/source + x86-64 Clang + SDL3  -> 64-bit modern C game
 recomp/source translated modulewise + campaign.rs -> 64-bit Rust full campaign
 ```
+
+## Game files
+
+The original executable, data files, and art are not distributed here. Copy your
+own game files into `original/game/qmajik/` (ignored by git) before building: the
+Rust build embeds `VGAPIC`, `VGATERR`, `DRAG1.EGA`, `DRAG2.EGA`, `MAJLOGO.EGA`, and
+`RUMORS.H` from that folder and fails without them. Checksum, parity, and manual
+tools also expect the original game there, and some expect captures that are not
+included.
 
 ## Run the Rust game
 
@@ -75,8 +79,6 @@ signature rather than JSON.
 - [Source guide](docs/DEVELOPER_GUIDE.md) explains the three maintained builds,
   all gameplay modules, the semantic 64-bit data model, platform shims,
   constants and enum policy, rendering, timing, and verification invariants.
-- [Illustrated PDF](output/pdf/qmajik-player-manual.pdf) presents the player
-  guide and exhaustive catalogs as an original early-1990s fantasy manual.
 
 Regenerate the exact VGA illustrations and catalog Markdown with:
 
