@@ -1,5 +1,18 @@
 {
   "nodes": {
+    "game": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793492943,
+        "narHash": "sha256-fN9JUafGWg1JoWAWWs6UBhiScprx2TY9sFT5NF70KpQ=",
+        "path": "/home/ben/src/qmajik/original/game/qmajik",
+        "type": "path"
+      },
+      "original": {
+        "path": "/home/ben/src/qmajik/original/game/qmajik",
+        "type": "path"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1782723713,
@@ -18,6 +31,7 @@
     },
     "root": {
       "inputs": {
+        "game": "game",
         "nixpkgs": "nixpkgs"
       }
     }
